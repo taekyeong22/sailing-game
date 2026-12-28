@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>돛단배 유랑</title>
+<meta name="claude:search" content="3D 돛단배 항해 게임. 황포돛배를 몰고 바람을 읽으며 바다를 떠다니고, 여덟 섬과 유리병 편지를 찾는다. 낮과 밤이 바뀌는 로우폴리 바다 풍경. A relaxing low-poly 3D sailing and exploration game in Korean, with wind, islands, dolphins and a day-night cycle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Song+Myung&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="바다 위의 돛단배"></canvas>
+
+<main id="title">
+  <h1>돛단배 유랑</h1>
+  <p>바람을 타고 여덟 섬과 열두 통의 편지를 찾아 떠다니는 바다. 서두를 일은 없습니다.</p>
+  <button id="start">돛 올리기</button>
+  <p id="nogl" hidden>이 브라우저에서는 3D 화면(WebGL)을 켤 수 없어 게임을 시작하지 못했습니다.</p>
+</main>
+
+<div id="hud">
+  <section id="nav">
+    <canvas id="compass" width="264" height="264" role="img" aria-label="나침반"></canvas>
+    <div><b id="spd">0노트</b><span id="windN">옆바람</span><span id="near"></span></div>
+  </section>
+  <section id="log">
+    <p><span id="nI"></span><span id="nB"></span></p>
+    <button id="bookBtn">항해일지</button><button id="soundBtn">소리 끄기</button>
+  </section>
+  <section id="note" role="status"><h2 id="noteT"></h2><p id="noteB"></p></section>
+  <section id="helm">
+    <button data-k="l" aria-label="왼쪽으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button data-k="r" aria-label="오른쪽으로"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </section>
+  <section id="sail">
+    <div id="gauge"><i id="sailBar"></i></div>
+    <div><button data-k="u">돛 올림</button><button data-k="d">돛 내림</button></div>
+  </section>
+  <p id="keys">←→ 키 · ↑↓ 돛 · 드래그 둘러보기 · 휠 확대 · M 일지 · N 소리 · H 화면만 보기</p>
+</div>
+
+<dialog id="book" aria-labelledby="bookT">
+  <header><h2 id="bookT">항해일지</h2><button id="bookX">닫기</button></header>
+  <svg id="chart" viewBox="-560 -560 1120 1120" role="img" aria-label="해도"></svg>
+  <h3>발견한 섬</h3><ul id="islands"></ul>
+  <h3>병 속의 편지</h3><ul id="letters"></ul>
+  <button id="reset">처음부터 다시 항해하기</button>
+</dialog>
+
+<script src="vendor/three.min.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/world.js"></script>
+<script src="src/boat.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
