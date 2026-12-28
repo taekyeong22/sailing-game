@@ -6,17 +6,6 @@
 
 설치나 빌드 없이 `index.html`을 브라우저에서 열면 됩니다. `main`에 올리면 GitHub Pages(https://taekyeong22.github.io/sailing-game/)에 배포됩니다.
 
-## 유리병 편지 설정 (한 번만, 무료)
-
-설정 전에는 **연습 모드**라서 편지가 그 기기에만 남습니다.
-
-1. 개인 Gmail 계정으로 [새 구글 시트](https://sheets.new)를 만든다.
-2. 메뉴의 **확장 프로그램 → Apps Script**를 열고, 내용을 모두 지운 뒤 `apps-script/Code.gs`를 붙여넣고 저장한다.
-3. **배포 → 새 배포 → 유형: 웹 앱**. 실행 계정은 **나**, 액세스 권한은 **모든 사용자**로 두고 배포한다. 권한 확인 창이 뜨면 허용한다.
-4. 나온 웹 앱 주소(`…/exec`)를 `src/bottles.js`의 `URL_`에 넣는다.
-
-편지는 시트의 `letters` 탭에 쌓인다. 이상한 글은 그 줄을 지우면 된다. 신고가 3번 쌓인 글은 자동으로 숨겨진다.
-
 ## 조작
 
 | 동작 | 키보드·마우스 | 터치 |
@@ -36,8 +25,6 @@
 - `src/world.js` 바다, 하늘, 섬, 유리병, 갈매기와 돌고래
 - `src/boat.js` 배와 돛
 - `src/sound.js` 합성 효과음과 가락
-- `src/bottles.js` 다른 사람과 주고받는 유리병 편지
-- `apps-script/Code.gs` 편지를 저장하는 구글 시트 스크립트
 - `src/main.js` 조작, 카메라, 화면 정보, 저장
 - `vendor/` three.js 0.159 (MIT)
 
