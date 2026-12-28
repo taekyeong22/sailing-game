@@ -117,6 +117,8 @@ const World = (() => {
           float near=exp(-dist*.011), e=.35, r0=rip(p.xz);
           g+=vec2(rip(p.xz+vec2(e,0))-r0,rip(p.xz+vec2(0,e))-r0)/e*(.1+.5*near);
           g*=.25+.75*exp(-dist*.006); // 먼 곳의 잔물결이 어른거리지 않게
+          { float e2=.12, f0=n(p.xz*2.7+uT*vec2(.9,-.6));
+            g+=vec2(n((p.xz+vec2(e2,0))*2.7+uT*vec2(.9,-.6))-f0, n((p.xz+vec2(0,e2))*2.7+uT*vec2(.9,-.6))-f0)/e2*.09*near; }
           vec3 N=normalize(vec3(-g.x*1.25,1.,-g.y*1.25));
           float sh=0.,foam=0.;
           for(int i=0;i<${ISLANDS.length};i++){ vec2 q=p.xz-uIsl[i].xy; float a=atan(q.y,q.x), s=uIsl[i].w;
@@ -127,12 +129,19 @@ const World = (() => {
           float hgt=p.y/(1.6*uAmp);
           vec3 c=mix(uDeep,uLit,clamp(.36+hgt*.36+N.x*.3+sh*.55,0.,1.));
           c=mix(c,uLit*1.5+vec3(.02,.06,.04)*(1.-uNight),sh*.6);
-          float fr=.04+.8*pow(1.-max(dot(N,V),0.),4.);
+          float crest=smoothstep(-.15,.9,hgt), thru=pow(max(dot(V,-normalize(vec3(uSun.x,0.,uSun.z))),0.),2.);
+          c+=uLit*vec3(.5,1.25,1.)*crest*(.12+.55*thru)*(1.-uNight)*(1.-sh);
+          float fr=.02+.95*pow(1.-max(dot(N,V),0.),4.);
           vec3 Rf=reflect(-V,N); vec3 sky=mix(uHor,uTop,1.-pow(1.-max(Rf.y,0.),3.));
-          c=mix(c,sky,clamp(fr,0.,.8));
+          c=mix(c,sky,clamp(fr,0.,.9));
           vec3 L=uNight>.5?normalize(vec3(-uSun.x,abs(uSun.y)*.8+.18,-uSun.z)):uSun;
           float sp=max(dot(Rf,L),0.);
-          c+=(uNight>.5?vec3(.35,.4,.5):uSunCol)*(pow(sp,320.)*1.6+pow(sp,40.)*.22)*abs(uNight*2.-1.);
+          vec3 lc=uNight>.5?vec3(.55,.65,.85):uSunCol;
+          c+=lc*(pow(sp,600.)*5.+pow(sp,120.)*.9+pow(sp,18.)*.2)*abs(uNight*2.-1.);
+          // 햇빛(달빛)이 드리운 길 위의 윤슬
+          float lane=pow(max(dot(normalize(-V.xz),normalize(L.xz)),0.),24.);
+          float tw=n(p.xz*2.2+uT*vec2(1.3,.4))*n(p.xz*3.1-uT*vec2(.5,1.6));
+          c+=lc*smoothstep(.5,.72,tw)*lane*3.*smoothstep(8.,45.,dist)*exp(-dist*.003)*abs(uNight*2.-1.);
           float cap=smoothstep(.42,.95,hgt+r0*.75-.28)*smoothstep(.56,.72,n(p.xz*vec2(1.5,1.1)+uT*.3))*near;
           foam=max(foam,cap*.75);
           vec2 q=p.xz-uBoat.xy; float cs=cos(uBoat.z),sn=sin(uBoat.z);
