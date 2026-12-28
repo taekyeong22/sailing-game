@@ -25,7 +25,7 @@
   </section>
   <section id="log">
     <p><span id="nI"></span><span id="nB"></span></p>
-    <button id="bookBtn">항해일지</button><button id="soundBtn">소리 끄기</button>
+    <button id="throwBtn">병 띄우기</button><button id="bookBtn">항해일지</button><button id="soundBtn">소리 끄기</button>
   </section>
   <section id="note" role="status"><h2 id="noteT"></h2><p id="noteB"></p></section>
   <section id="helm">
@@ -44,7 +44,21 @@
   <svg id="chart" viewBox="-560 -560 1120 1120" role="img" aria-label="해도"></svg>
   <h3>발견한 섬</h3><ul id="islands"></ul>
   <h3>병 속의 편지</h3><ul id="letters"></ul>
+  <div id="friendBox" hidden><h3>다른 뱃사람의 편지</h3><ul id="friends"></ul></div>
   <button id="reset">처음부터 다시 항해하기</button>
+</dialog>
+
+<dialog id="write" aria-labelledby="writeT">
+  <form id="writeForm">
+    <h2 id="writeT">병에 편지 담기</h2>
+    <p id="practice" hidden><b>연습 모드</b>: 아직 시트를 연결하지 않아, 편지가 이 기기에만 남습니다.</p>
+    <p>지금 배가 있는 곳 가까이에 띄웁니다. 다른 뱃사람이 주울 수 있어요.</p>
+    <textarea id="writeText" maxlength="100" rows="4" aria-label="편지"></textarea>
+    <p id="writeN">0 / 100자</p>
+    <p class="small">누구나 읽을 수 있습니다. 이름·연락처 같은 개인정보는 적지 마세요.</p>
+    <p id="writeMsg" role="alert"></p>
+    <div><button type="button" id="writeX">취소</button><button id="writeGo">바다에 띄우기</button></div>
+  </form>
 </dialog>
 
 <script src="vendor/three.min.js"></script>
@@ -52,6 +66,7 @@
 <script src="src/world.js"></script>
 <script src="src/boat.js"></script>
 <script src="src/sound.js"></script>
+<script src="src/bottles.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

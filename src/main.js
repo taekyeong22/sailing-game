@@ -6,7 +6,7 @@
 
   // ---------- 저장 ----------
   const boat = { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 };
-  const st = { day: 0.285, wind: 0, isl: [], bot: [], sound: true, done: false };
+  const st = { day: 0.285, wind: 0, isl: [], bot: [], mine: [], got: [], sound: true, done: false };
   let hasSave = false;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -14,6 +14,8 @@
       Object.assign(boat, { x: s.x, z: s.z, heading: s.heading });
       st.day = s.day; st.wind = s.wind; st.sound = s.sound !== false; st.done = !!s.done;
       st.isl = (s.isl || []).filter(i => World.ISLANDS[i]); st.bot = (s.bot || []).filter(i => World.BOTTLES[i]);
+      st.mine = (Array.isArray(s.mine) ? s.mine : []).filter(i => typeof i === 'string');
+      st.got = (Array.isArray(s.got) ? s.got : []).filter(g => g && typeof g.id === 'string' && typeof g.text === 'string');
       hasSave = true;
     }
   } catch {}
@@ -35,6 +37,23 @@
   sunL.castShadow = true; sunL.shadow.mapSize.set(1024, 1024); sunL.shadow.bias = -0.002; sunL.shadow.normalBias = 0.05;
   Object.assign(sunL.shadow.camera, { left: -9, right: 9, top: 11, bottom: -9, near: 1, far: 90 });
   scene.add(hemi, sunL, sunL.target);
+
+  // 다른 뱃사람의 병: 첫 병의 모양을 본떠 만든다
+  const floats = new Map();
+  const drop = id => { const f = floats.get(id); if (f) { scene.remove(f.mesh); f.beam.material.dispose(); floats.delete(id); } };
+  const cast = l => {
+    const mesh = bottles[0].mesh.clone(), beam = mesh.children[1];
+    beam.material = beam.material.clone(); mesh.visible = true; mesh.position.set(l.x, 0, l.z); scene.add(mesh);
+    floats.set(l.id, { ...l, mesh, beam });
+  };
+  const fetchLetters = async () => {
+    try {
+      // 연습 모드에서는 내가 띄운 병도 주울 수 있다
+      const list = Letters.afloat(await Letters.list(), Letters.practice ? [] : st.mine, st.got).slice(0, 20), keep = new Set(list.map(l => l.id));
+      [...floats.keys()].filter(id => !keep.has(id)).forEach(drop);
+      list.filter(l => !floats.has(l.id)).forEach(cast);
+    } catch {} // 연결이 안 되면 혼자 떠다닌다
+  };
 
   // 물살
   const soft = document.createElement('canvas'); soft.width = soft.height = 64;
@@ -61,7 +80,7 @@
   const keys = {}, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!playing) return;
+    if (!playing || write.open) return;
     if (MAP[e.code] && !book.open) { keys[MAP[e.code]] = 1; e.preventDefault(); }
     if (e.repeat) return;
     if (e.code === 'KeyM') toggleBook(); else if (e.code === 'KeyN') toggleSound(); else if (e.code === 'KeyH') document.body.classList.toggle('bare');
@@ -91,10 +110,34 @@
     noteT -= dt; if (noteT < -0.4 && queue.length) { const [a, b] = queue.shift(); $('noteT').textContent = a; $('noteB').textContent = b; noteT = 6; }
     $('note').classList.toggle('show', noteT > 0);
   };
-  const book = $('book');
+  const book = $('book'), write = $('write');
   const toggleBook = () => { if (book.open) book.close(); else { letGo(); drawBook(); book.showModal(); } };
   $('bookBtn').onclick = toggleBook; $('bookX').onclick = () => book.close(); book.addEventListener('click', e => { if (e.target === book) book.close(); });
   const toggleSound = () => { st.sound = !st.sound; Sound.set(st.sound); label(); save(); };
+  let sentAt = -Infinity, sending = false;
+  const typed = () => { $('writeN').textContent = `${$('writeText').value.length} / ${Letters.MAX}자`; };
+  $('practice').hidden = !Letters.practice;
+  $('throwBtn').onclick = () => { letGo(); $('writeMsg').textContent = ''; typed(); write.showModal(); };
+  $('writeText').oninput = typed; $('writeX').onclick = () => write.close();
+  $('writeForm').onsubmit = async e => {
+    e.preventDefault();
+    if (sending) return;
+    const text = Letters.clean($('writeText').value), wait = Math.ceil(30 - (performance.now() - sentAt) / 1000);
+    if (!text) { $('writeMsg').textContent = '편지를 적어 주세요.'; return; }
+    if (wait > 0 && !Letters.practice) { $('writeMsg').textContent = `${wait}초 뒤에 다시 띄울 수 있어요.`; return; }
+    sending = true; $('writeGo').disabled = true; $('writeMsg').textContent = '띄우는 중…';
+    try {
+      // 바로 주워지지 않게 뱃머리 앞쪽에 띄운다
+      const id = await Letters.send(text, boat.x + Math.sin(boat.heading) * 22, boat.z + Math.cos(boat.heading) * 22);
+      st.mine = [...st.mine, id].slice(-200);
+      sentAt = performance.now(); $('writeText').value = ''; write.close(); save();
+      note('병을 띄웠습니다', Letters.practice ? '뱃머리 앞에 띄웠어요. 다가가서 주워 보세요.' : '언젠가 다른 뱃사람이 주울 거예요.'); Sound.pickup();
+      if (Letters.practice) fetchLetters();
+    } catch (err) {
+      $('writeMsg').textContent = err.message === 'busy' ? '지금은 병이 너무 많아요. 잠시 뒤에 띄워 주세요.' : '띄우지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+    }
+    sending = false; $('writeGo').disabled = false;
+  };
   const label = () => { $('soundBtn').textContent = st.sound ? '소리 끄기' : '소리 켜기'; };
   $('soundBtn').onclick = toggleSound; label(); Sound.set(st.sound);
   const count = () => { $('nI').textContent = `섬 ${st.isl.length}/${World.ISLANDS.length}`; $('nB').textContent = `유리병 ${st.bot.length}/${World.BOTTLES.length}`; };
@@ -110,11 +153,22 @@
     const li = t => { const e = document.createElement('li'); e.textContent = t; return e; };
     $('islands').replaceChildren(...(st.isl.length ? st.isl.map(i => li(`${World.ISLANDS[i].name}. ${World.ISLANDS[i].text}`)) : [li('아직 발견한 섬이 없어요. 나침반의 빈 동그라미를 따라가 보세요.')]));
     $('letters').replaceChildren(...(st.bot.length ? st.bot.map(i => li(World.BOTTLES[i].text)) : [li('아직 주운 병이 없어요. 물 위로 솟은 빛줄기 아래에 떠 있어요.')]));
+    $('friendBox').hidden = !st.got.length;
+    $('friends').replaceChildren(...st.got.map(g => {
+      const e = li(g.text), b = document.createElement('button');
+      b.textContent = '신고';
+      b.onclick = async () => {
+        b.disabled = true;
+        try { await Letters.report(g.id); st.got = st.got.filter(o => o.id !== g.id); st.mine.push(g.id); save(); drawBook(); }
+        catch { b.disabled = false; b.textContent = '신고 실패, 다시'; }
+      };
+      e.append(b); return e;
+    }));
   };
   let sure = 0;
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
-    st.isl = []; st.bot = []; st.done = false; st.day = 0.285; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 });
+    st.isl = []; st.bot = []; st.got = []; st.done = false; st.day = 0.285; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 });
     bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } count(); save(); book.close();
   };
 
@@ -136,6 +190,7 @@
 
   const begin = () => {
     playing = true; document.body.classList.add('play'); $('title').inert = true; Sound.start(); cv.focus?.();
+    fetchLetters(); setInterval(() => { if (!document.hidden) fetchLetters(); }, 120000);
     if (!hasSave) { note('돛을 올렸습니다', '좌우로 키를 돌리고, 위아래로 돛을 조절하세요.'); note('바람 읽기', '나침반의 하늘색 화살이 바람입니다. 옆에서 받을 때 가장 빨라요.'); }
   };
   $('start').onclick = begin; if (hasSave) $('start').textContent = '이어서 항해하기';
@@ -162,6 +217,10 @@
       if (!b.mesh.visible) continue;
       const y = Sim.waveHeight(b.x, b.z, clock, amp); b.mesh.position.y = y - 0.1; b.mesh.rotation.set(Math.sin(clock + b.i) * 0.2, clock * 0.3 + b.i, Math.cos(clock * 0.8 + b.i) * 0.2); b.beam.material.opacity = 0.16 + Math.sin(clock * 2 + b.i) * 0.06;
       if (playing && Math.hypot(b.x - boat.x, b.z - boat.z) < 7.5) { b.mesh.visible = false; st.bot.push(b.i); note('병 속의 편지', b.text); Sound.pickup(); count(); pop = 1; save(); }
+    }
+    for (const f of floats.values()) {
+      f.mesh.position.y = Sim.waveHeight(f.x, f.z, clock, amp) - 0.1; f.mesh.rotation.y = clock * 0.3; f.beam.material.opacity = 0.16 + Math.sin(clock * 2 + f.x) * 0.06;
+      if (playing && Math.hypot(f.x - boat.x, f.z - boat.z) < 7.5) { st.got = [...st.got, { id: f.id, text: Letters.clean(f.text) }].slice(-100); drop(f.id); note(Letters.practice ? '연습 편지' : '누군가의 편지', Letters.clean(f.text)); Sound.pickup(); pop = 1; save(); }
     }
     if (playing && !st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length) { st.done = true; st.day = 0.8; note('바다를 모두 만났습니다', '바다 위로 풍등이 떠오릅니다. 이제 마음껏 떠다니세요.'); Sound.arrive(); release(); save(); }
     if (lanterns) { const u = lanterns.userData, a = clock - u.t0; u.p.forEach(([x, z, y, v, o], i) => { tmp.position.set(x + Math.sin(a * 0.3 + o) * 4 + a * 0.6, y + a * v, z + Math.cos(a * 0.25 + o) * 4); tmp.updateMatrix(); lanterns.setMatrixAt(i, tmp.matrix); }); lanterns.instanceMatrix.needsUpdate = true; if (a > 170) { scene.remove(lanterns); lanterns = null; } }
@@ -221,7 +280,7 @@
     const dt = clamp(raw, 0, 0.05);
     // 느린 기기에서는 해상도를 낮춘다
     slow = raw > 0.03 && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1); if (slow > 70 && quality > 0.5) { quality -= 0.25; slow = 0; resize(); }
-    if (!book.open) step(dt);
+    if (!book.open && !write.open) step(dt);
     gl.render(scene, cam);
   };
   requestAnimationFrame(frame);
