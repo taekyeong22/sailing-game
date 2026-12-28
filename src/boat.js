@@ -26,13 +26,13 @@ const makeBoat = () => {
   const rig = new T.Group(); rig.position.set(0, 0, 0.7); root.add(rig);
   const NX = 10, NY = 14, W = 5.4, H = 7.4, FORE = 1.5, BASE = 1.9;
   const sg = new T.PlaneGeometry(1, 1, NX, NY), sp = sg.attributes.position, colors = [];
-  const A = new T.Color('#d9822b'), B = new T.Color('#c26a1f');
+  const A = new T.Color('#f3e6c8'), B = new T.Color('#e9d8b2');
   for (let i = 0; i < sp.count; i++) { const c = Math.floor(i / (NX + 1)) % 2 ? A : B; colors.push(c.r, c.g, c.b); }
   sg.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  const cloth = new T.Mesh(sg, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, emissive: 0x7a3a08, emissiveIntensity: 0.28 }));
+  const cloth = new T.Mesh(sg, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, emissive: 0x8a744c, emissiveIntensity: 0.25 }));
   cloth.frustumCulled = false; rig.add(cloth);
   const bg = new T.CylinderGeometry(0.055, 0.055, W + 0.3, 6), battens = [];
-  for (let i = 0; i <= 5; i++) battens.push(add(rig, bg, i === 0 || i === 5 ? dark : pale, 0, 0, 0, m => { m.rotation.x = Math.PI / 2; }));
+  for (let i = 0; i < 2; i++) battens.push(add(rig, new T.CylinderGeometry(0.05, 0.05, 1, 6), dark, 0, 0, 0));
   const flag = add(root, new T.PlaneGeometry(1.5, 0.42, 6, 1), new T.MeshLambertMaterial({ color: 0xd8412f, side: T.DoubleSide }), 0, 10.4, 0.7), fp = flag.geometry.attributes.position;
   const fx = [...Array(fp.count)].map((_, i) => fp.getX(i) + 0.75);
 
@@ -61,14 +61,20 @@ const makeBoat = () => {
     rig.rotation.y = yaw;
     const h = Math.max(0.05, hoist) * H, luff = off < 0.7 ? 0.22 : 0.05;
     const shape = (u, v) => puff * 0.95 * Math.sin(u * Math.PI) * (0.35 + 0.65 * Math.sin(v * Math.PI * 0.85)) * hoist + Math.sin(t * 7 + u * 9 + v * 4) * luff * u * hoist;
-    for (let j = 0, i = 0; j <= NY; j++) for (let q = 0; q <= NX; q++, i++) { const u = q / NX, v = 1 - j / NY; sp.setXYZ(i, shape(u, v), BASE + v * h + (1 - u) * v * -0.5 + u * v * 0.5, FORE - u * W); }
+    const at = (u, v) => {
+      const wide = 0.86 + 0.34 * Math.sin(v * Math.PI * 0.85) - 0.42 * v * v * v;
+      const y = BASE + v * h * (0.9 + 0.2 * u) - Math.sin(u * Math.PI) * 0.45 * (1 - v) * hoist + Math.sin(u * Math.PI) * 0.28 * v * v * v;
+      return [shape(u, v) * 1.35, y, FORE - 0.25 * v - u * W * wide];
+    };
+    for (let j = 0, i = 0; j <= NY; j++) for (let q = 0; q <= NX; q++, i++) sp.setXYZ(i, ...at(q / NX, 1 - j / NY));
     sp.needsUpdate = true; sg.computeVertexNormals();
-    battens.forEach((m, i) => { const v = i / 5; m.position.set(shape(0.5, v) * 0.55, BASE + v * h, FORE - W / 2); m.rotation.x = Math.PI / 2 + 0.185 * v; });
+    battens.forEach((m, i) => { const a = new T.Vector3(...at(0, i)), b = new T.Vector3(...at(1, i)), d = b.clone().sub(a);
+      m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(1, d.length() + 0.25, 1); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); });
     flag.rotation.y = rel - Math.PI / 2;
     for (let i = 0; i < fp.count; i++) { fp.setX(i, fx[i]); fp.setZ(i, Math.sin(t * 9 - fx[i] * 5) * 0.16 * fx[i]); }
     fp.needsUpdate = true;
     oar.rotation.y = b.turn * 0.9; man.rotation.y = b.turn * 0.5;
     light.intensity = night * (55 + Math.sin(t * 9) * 3); lamp.emissiveIntensity = 0.1 + night * 1.8;
   };
-  return { root, update };
+  return { root, update, crew: v => { man.visible = v; oar.visible = v; } };
 };

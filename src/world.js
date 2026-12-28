@@ -19,18 +19,18 @@ const World = (() => {
   ISLANDS.forEach((s, i) => { s.i = i; s.seed = i * 2.3 + 0.7; });
 
   const BOTTLES = [
-    [25, 95, '어디로 가는지 몰라도 괜찮아요. 바람은 알고 있으니까요.'],
-    [-75, 60, '오늘 하늘이 예뻐서, 누구에게든 말하고 싶었어요.'],
-    [160, 130, '이 병을 주운 사람에게: 점심은 먹었나요?'],
-    [180, -90, '돛을 조금 내리면 들리는 소리가 있습니다.'],
-    [-20, -120, '섬을 하나 찾았다. 이름은 네가 지어 줘.'],
+    [25, 95, '첫 번째 편지. 어디로 가는지 몰라도 괜찮아요. 바람은 알고 있으니까요.'],
+    [-75, 60, '[시] 파도는 왔다가 / 발자국만 데려가고 / 나는 남겨 두었다.'],
+    [160, 130, '[수수께끼] 닦을수록 젖는 것은? …답은 수건. 바다에선 잘 안 말라요.'],
+    [180, -90, '[항해일지] 47일째. 돛을 조금 내리니 물고기 뛰는 소리가 들렸다. 저녁은 또 고등어.'],
+    [-20, -120, '[보물지도] 바위 문이 있는 섬에 가면, 해 지는 쪽을 보고 앉아 보게.'],
     [-300, 20, '고래를 봤다고 했더니 아무도 믿지 않았다. 너는 믿어 줄래?'],
-    [40, -330, '천천히 가는 배가 더 많은 것을 본다.'],
-    [-300, -240, '별이 많은 밤에는 불을 끄고 떠 있어 보세요.'],
-    [350, 170, '모래에 쓴 이름은 지워졌지만, 쓴 날은 남았어요.'],
-    [-20, 370, '답장은 필요 없어요. 다시 띄워 보내 주세요.'],
-    [230, 400, '돌아갈 곳이 있어서 멀리 갈 수 있었다.'],
-    [-370, 260, '여기까지 온 당신은 이미 좋은 뱃사람입니다.'],
+    [40, -330, '[요리법] 모닥불, 소금, 갓 잡은 생선 하나. 그리고 서두르지 않는 마음.'],
+    [-300, -240, '[별 안내] 불을 끄고 누우면 별이 세 배로 늘어납니다. 직접 세어 봤어요.'],
+    [350, 170, '[속보] 갈매기섬 갈매기, 뱃사공의 주먹밥을 훔치고 시치미.'],
+    [-20, 370, '[악보] 솔 미 미, 파 레 레. 기타가 있다면 섬에 앉아 쳐 보세요.'],
+    [230, 400, '[할머니의 말] 비 온 뒤 바다는 말이 많고, 달밤의 바다는 말을 아낀단다.'],
+    [-370, 260, '여기까지 온 당신은 이미 좋은 뱃사람입니다. 답장 대신 한숨 푹 쉬어요.'],
   ].map(([x, z, text], i) => ({ x, z, text, i }));
 
   // 섬 안쪽으로 얼마나 들어왔는지. 0이면 물가, 음수면 바다.
@@ -63,6 +63,9 @@ const World = (() => {
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 d; uniform vec3 uTop,uHor,uSun,uSunCol; uniform float uNight,uT;
       float h(vec3 p){ return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5); }
+      float h2(vec2 q){ q=fract(q*vec2(.1031,.1030)); q+=dot(q,q.yx+33.33); return fract((q.x+q.y)*q.x*43.); }
+      float n2(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+      float fbm(vec2 q){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*n2(q); q=mat2(1.6,1.2,-1.2,1.6)*q; a*=.5; } return s; }
       void main(){ vec3 n=normalize(d); float y=max(n.y,0.);
         vec3 c=mix(uHor,uTop,1.-pow(1.-y,3.2));
         float s=max(dot(n,uSun),0.);
@@ -74,6 +77,14 @@ const World = (() => {
         vec3 g=n*150.; vec3 id=floor(g); vec3 f=fract(g)-.5; float r=h(id);
         float st=step(.988,r)*smoothstep(.32,.0,length(f))*(.6+.4*sin(uT*2.+r*900.));
         c+=st*uNight*smoothstep(.02,.25,n.y)*(1.-disc)*1.5;
+        if(n.y>0.){ vec2 q=n.xz/(n.y+.22)*2.1+vec2(uT*.006,0.);
+          float wp=fbm(q*2.1)*.55, base=fbm(q+wp), d=smoothstep(.5,.66,base)*smoothstep(.01,.09,n.y);
+          float lit=clamp((base-fbm(q+uSun.xz*.16+wp))*4.+.65,0.,1.);
+          vec3 cc=mix(mix(uHor,uTop,.25)*.95, vec3(1.)*mix(vec3(1.),uSunCol,.45)*1.08, lit);
+          cc=mix(cc,uHor*.55+uTop*.3,uNight);
+          c=mix(c,cc,d*.93);
+          float ci=smoothstep(.45,.9,fbm(vec2(q.x*.5,q.y*2.6)+7.))*smoothstep(.2,.5,n.y);
+          c=mix(c,mix(vec3(1.),uTop*1.6,uNight),ci*.22*(1.-d)); }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -133,6 +144,13 @@ const World = (() => {
           c+=uLit*vec3(.5,1.25,1.)*crest*(.12+.55*thru)*(1.-uNight)*(1.-sh);
           float fr=.02+.95*pow(1.-max(dot(N,V),0.),4.);
           vec3 Rf=reflect(-V,N); vec3 sky=mix(uHor,uTop,1.-pow(1.-max(Rf.y,0.),3.));
+          { vec2 w=p.xz*.42+N.xz*1.6; w+=vec2(n(w*.9+uT*.35),n(w*.9+7.-uT*.3))*1.3;
+            float k1=1.-abs(n(w+uT*vec2(.22,.1))*2.-1.), k2=1.-abs(n(w*1.7-uT*vec2(.1,.26))*2.-1.);
+            float caus=pow(k1*k2,5.), clear=exp(-dist*.028)*(1.-uNight);
+            float bed=n(p.xz*.16+N.xz*2.)*.65+n(p.xz*.55+N.xz*3.)*.35;
+            c=mix(c,mix(uDeep*.9,uLit*1.25+vec3(.09,.09,.02),smoothstep(.35,.72,bed)),clear*.55);
+            c=mix(c,vec3(.55,.78,.62),sh*sh*.55*(1.-uNight));
+            c+=vec3(.75,1.,.92)*caus*(clear*.75+sh*.5*(1.-uNight)); }
           c=mix(c,sky,clamp(fr,0.,.9));
           vec3 L=uNight>.5?normalize(vec3(-uSun.x,abs(uSun.y)*.8+.18,-uSun.z)):uSun;
           float sp=max(dot(Rf,L),0.);
@@ -161,7 +179,7 @@ const World = (() => {
   // ---------- 섬 ----------
   const glow = new T.MeshLambertMaterial({ color: 0x6b4a2a, emissive: 0xffa63d, emissiveIntensity: 0 });
   const PAL = {
-    base: ['#ead7a0', '#8fb35a', '#5f9150', '#8a8378'],
+    base: ['#e6d8b4', '#8fb35a', '#5f9150', '#8a8378'],
     flower: ['#f0dfb4', '#a5c265', '#7dab58', '#9a9184'],
     volcano: ['#5b5350', '#6d8a4a', '#5a5049', '#463c3a'],
     sand: ['#f3e2b0', '#f0dba2', '#e8cf90', '#e8cf90'],
@@ -264,18 +282,6 @@ const World = (() => {
     return { group: G, update: (t, night) => { glow.emissiveIntensity = night * 1.6; anim.forEach(f => f(t, night)); } };
   };
 
-  // ---------- 구름 ----------
-  const makeClouds = () => {
-    const g = new T.Group(), mat = lambert(0xffffff, { fog: false, emissive: 0xffffff, emissiveIntensity: 0.25, flatShading: false }), geo = new T.IcosahedronGeometry(1, 2);
-    for (let i = 0; i < 17; i++) {
-      const c = new T.Group(), a = i / 17 * 6.283 + rnd() * 0.3, d = 640 + rnd() * 330, n = 4 + Math.floor(rnd() * 4);
-      c.position.set(Math.cos(a) * d, 90 + rnd() * 150, Math.sin(a) * d); c.rotation.y = -a + Math.PI / 2;
-      for (let j = 0; j < n; j++) { const u = (j / (n - 1) - 0.5) * 2, k = 14 + (1 - u * u) * 20 + rnd() * 7; add(c, geo, mat, u * n * 13, k * 0.35, rnd() * 10, m => m.scale.set(k * 1.35, k * 0.62, k * 0.8)); }
-      g.add(c);
-    }
-    return { group: g, mat };
-  };
-
   // ---------- 유리병 ----------
   // 위로 갈수록 옅어지는 빛줄기 (가산 혼합이라 검정은 투명해진다)
   const beamGeo = new T.CylinderGeometry(1.1, 0.6, 26, 12, 8, true);
@@ -330,8 +336,8 @@ const World = (() => {
   // ---------- 하루의 빛 ----------
   // 해 높이에 따른 색: 밤, 노을, 낮
   const LIGHT = {
-    top: ['#0a1838', '#3f5f9e', '#2f86c9'], hor: ['#1f3a5c', '#f6ad7b', '#bfe3e6'], sun: ['#7f9bd0', '#ff9a4d', '#fff0cf'],
-    deep: ['#06182c', '#17506a', '#0b6480'], lit: ['#12405a', '#3f9a9b', '#2cb1ab'], amb: ['#5b78ab', '#c9a7a8', '#cfe6ee'],
+    top: ['#0a1838', '#3f5f9e', '#3a86cc'], hor: ['#1f3a5c', '#f6ad7b', '#b7daef'], sun: ['#7f9bd0', '#ff9a4d', '#fff0cf'],
+    deep: ['#06182c', '#17506a', '#056a92'], lit: ['#12405a', '#3f9a9b', '#22b9b4'], amb: ['#5b78ab', '#c9a7a8', '#cfe6ee'],
   };
   for (const k in LIGHT) LIGHT[k] = LIGHT[k].map(C);
   const mix3 = (out, [n, d, y], e) => e < 0.08 ? out.lerpColors(n, d, smooth(-0.24, 0.04, e)) : out.lerpColors(d, y, smooth(0.08, 0.42, e));
@@ -347,5 +353,5 @@ const World = (() => {
     return { e, night, sun, col };
   };
 
-  return { ISLANDS, BOTTLES, inland, ground, groundAt, skyU, seaU, makeSky, makeSea, makeIslands, makeClouds, makeBottles, makeGulls, makeDolphins, daylight, add, lambert };
+  return { ISLANDS, BOTTLES, inland, ground, groundAt, skyU, seaU, makeSky, makeSea, makeIslands, makeBottles, makeGulls, makeDolphins, daylight, add, lambert };
 })();

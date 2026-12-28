@@ -56,6 +56,7 @@ button.on,button.on:hover{background:#b9540f}
 #book button{background:var(--ink)}
 #reset{margin-top:20px}
 
+#mixer{right:16px;top:70px;width:260px;padding:12px 18px;background:var(--paper);color:var(--ink);border-radius:8px;box-shadow:0 8px 0 rgba(8,42,56,.25);z-index:2}
 @media(max-width:700px){
   #compass{width:104px;height:104px}
   #nav{gap:8px;left:10px;top:10px}
@@ -64,12 +65,38 @@ button.on,button.on:hover{background:#b9540f}
   #log{right:10px;top:10px;width:112px}
   #log p{display:grid;gap:0;padding:7px 12px;font-size:14px;width:100%}
   #log button{width:100%;padding:0 8px;font-size:15px}
-  #note{top:190px}
+  #note{top:244px}
+  #mixer{right:10px;top:244px}
 }
 @media(max-width:700px) and (orientation:portrait){
   #title{left:20px;right:20px;top:auto;bottom:0;width:auto;text-align:center;padding-bottom:36px;color:var(--paper);text-shadow:0 1px 10px rgba(4,30,42,.7)}
   #title h1{font-size:60px;margin-bottom:10px}
 }
 @media(max-height:480px){#title h1{font-size:44px;margin-bottom:8px}#title p{font-size:16px;margin-bottom:12px}#note{top:12px}}
+#fishBtn{background:#b9540f;color:#fff8e8}
+#hud #landBtn{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);min-height:52px;padding:0 28px;background:#b9540f;color:#fff8e8;white-space:nowrap}
+#rest{left:0;right:0;bottom:16px;display:grid;justify-items:center;gap:8px;padding:0 12px;pointer-events:none}
+#rest p{padding:6px 14px;border-radius:10px;background:var(--glass)}
+#rest div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:auto}
+#rest button[aria-pressed=true]{background:#b9540f}
+#fish{left:50%;bottom:150px;transform:translateX(-50%);width:min(320px,calc(100vw - 24px));padding:14px 20px;text-align:center;background:var(--paper);color:var(--ink);border-radius:8px;box-shadow:0 8px 0 rgba(8,42,56,.25)}
+#fish h2{font-size:24px}
+#fish div{display:flex;gap:8px;margin-top:10px}
+#fish button{flex:1}
+#pullBtn{background:#b9540f}
+#mixer label{display:flex;align-items:center;gap:10px;min-height:40px}
+#mixer input{flex:1;accent-color:#b9540f}
+#mixer div{display:flex;gap:8px;margin-top:6px}
+#mixer button{flex:1}
+.rest #nav,.rest #helm,.rest #sail,.rest #keys,.rest #fishBtn{display:none!important}
+.fishing #helm,.fishing #sail,.fishing #landBtn{display:none!important}
+#hud #fish{left:16px;top:16px;bottom:auto;transform:none}
+.fishing #nav{display:none!important}
+@media(max-width:700px){#hud #fish{left:10px;top:10px;width:min(320px,calc(100vw - 142px));padding:12px}#fish button{padding:0 6px}}
+.mixing #fish{display:none}
+.fishing #keys{display:none}
+@media(min-width:701px) and (max-width:860px){#log{max-width:calc(100vw - 350px)}#note{top:128px}#mixer{top:128px}}
+@media(max-width:700px){#hud #landBtn{bottom:144px}}
+@media(max-height:480px){#mixer{top:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(min-width:701px) and (max-width:1100px){#note{left:auto;right:16px;top:70px;width:min(380px,calc(100vw - 320px));transform:translateY(-12px)}#note.show{transform:none}}
