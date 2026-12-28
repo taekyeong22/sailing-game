@@ -25,8 +25,8 @@
     <div><b id="spd">0노트</b><span id="windN">옆바람</span><span id="near"></span></div>
   </section>
   <section id="log">
-    <p><span id="nI"></span><span id="nB"></span></p>
-    <button id="fishBtn">낚시하기</button><button id="bookBtn">항해일지</button><button id="soundBtn" aria-expanded="false">소리 설정</button>
+    <button id="countBtn" title="모은 것 보기"><span id="nI"></span><span id="nB"></span></button>
+    <button id="bookBtn">항해일지</button><button id="soundBtn" aria-expanded="false">소리 설정</button>
   </section>
   <section id="note" role="status"><h2 id="noteT"></h2><p id="noteB"></p></section>
   <section id="helm">
@@ -38,9 +38,10 @@
     <div><button data-k="u">돛 올림</button><button data-k="d">돛 내림</button></div>
   </section>
   <button id="landBtn" hidden>섬에 내리기</button>
-  <section id="rest" hidden>
-    <p id="restT"></p>
-    <div><button id="sitBtn">앉기</button><button id="lieBtn">눕기</button><button id="guitarBtn">기타 치기</button><button id="fireBtn">모닥불</button><button id="restFishBtn">낚시</button><button id="backBtn">배로 돌아가기</button></div>
+  <section id="rest">
+    <button id="actBtn" aria-expanded="false" aria-controls="sheet" aria-label="행동 메뉴 열기">▲</button>
+    <div id="sheet"><p id="restT">항해 메뉴</p>
+    <div><button id="sitBtn">앉기</button><button id="lieBtn">눕기</button><button id="guitarBtn">기타 치기</button><button id="fireBtn">모닥불</button><button id="restFishBtn">낚시하기</button><button id="backBtn">배로 돌아가기</button></div></div>
   </section>
   <section id="fish" hidden role="status"><h2 id="fishT"></h2><p id="fishP"></p><div><button id="pullBtn">당기기</button><button id="stopBtn">그만하기</button></div></section>
   <section id="mixer" hidden aria-label="소리 설정">
@@ -53,6 +54,12 @@
   </section>
   <p id="keys">←→ 키 · ↑↓ 돛 · 드래그 둘러보기 · 휠 확대 · M 일지 · N 소리 · H 화면만 보기</p>
 </div>
+
+<dialog id="coll" aria-labelledby="collT">
+  <header><h2 id="collT">모은 것</h2><button id="collX">닫기</button></header>
+  <div id="tabs"><button id="tabI"></button><button id="tabB"></button></div>
+  <ul id="collList"></ul>
+</dialog>
 
 <dialog id="book" aria-labelledby="bookT">
   <header><h2 id="bookT">항해일지</h2><button id="bookX">닫기</button></header>

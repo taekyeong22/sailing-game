@@ -27,8 +27,8 @@ button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
 #nav b{font:400 26px/1.2 "Song Myung",serif;font-variant-numeric:tabular-nums}
 #near{color:#ffd76a}
 #log{right:16px;top:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-#log p{display:flex;gap:14px;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--glass);transition:background .4s,color .4s}
-#log.pop p{background:#ffd76a;color:var(--ink)}
+#log #countBtn{display:flex;gap:14px;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--glass);transition:background .4s,color .4s}
+#log.pop #countBtn{background:#ffd76a;color:var(--ink)}
 #note{left:50%;top:76px;transform:translate(-50%,-12px);width:min(440px,calc(100vw - 32px));padding:16px 24px 18px;text-align:center;background:var(--paper);color:var(--ink);border-radius:4px;box-shadow:0 8px 0 rgba(8,42,56,.25);opacity:0;transition:.5s;pointer-events:none}
 #note.show{opacity:1;transform:translate(-50%,0)}
 #note h2{font-size:26px;line-height:1.3}
@@ -63,7 +63,7 @@ button.on,button.on:hover{background:#b9540f}
   #nav div{padding:7px 10px;font-size:14px}
   #nav b{font-size:21px}
   #log{right:10px;top:10px;width:112px}
-  #log p{display:grid;gap:0;padding:7px 12px;font-size:14px;width:100%}
+  #log #countBtn{display:grid;gap:0;padding:7px 12px;font-size:14px;width:100%}
   #log button{width:100%;padding:0 8px;font-size:15px}
   #note{top:244px}
   #mixer{right:10px;top:244px}
@@ -73,12 +73,7 @@ button.on,button.on:hover{background:#b9540f}
   #title h1{font-size:60px;margin-bottom:10px}
 }
 @media(max-height:480px){#title h1{font-size:44px;margin-bottom:8px}#title p{font-size:16px;margin-bottom:12px}#note{top:12px}}
-#fishBtn{background:#b9540f;color:#fff8e8}
-#hud #landBtn{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);min-height:52px;padding:0 28px;background:#b9540f;color:#fff8e8;white-space:nowrap}
-#rest{left:0;right:0;bottom:16px;display:grid;justify-items:center;gap:8px;padding:0 12px;pointer-events:none}
-#rest p{padding:6px 14px;border-radius:10px;background:var(--glass)}
-#rest div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:auto}
-#rest button[aria-pressed=true]{background:#b9540f}
+#hud #landBtn{position:fixed;left:50%;bottom:160px;transform:translateX(-50%);min-height:52px;padding:0 28px;background:#b9540f;color:#fff8e8;white-space:nowrap}
 #fish{left:50%;bottom:150px;transform:translateX(-50%);width:min(320px,calc(100vw - 24px));padding:14px 20px;text-align:center;background:var(--paper);color:var(--ink);border-radius:8px;box-shadow:0 8px 0 rgba(8,42,56,.25)}
 #fish h2{font-size:24px}
 #fish div{display:flex;gap:8px;margin-top:10px}
@@ -88,7 +83,7 @@ button.on,button.on:hover{background:#b9540f}
 #mixer input{flex:1;accent-color:#b9540f}
 #mixer div{display:flex;gap:8px;margin-top:6px}
 #mixer button{flex:1}
-.rest #nav,.rest #helm,.rest #sail,.rest #keys,.rest #fishBtn{display:none!important}
+.rest #nav,.rest #helm,.rest #sail,.rest #keys{display:none!important}
 .fishing #helm,.fishing #sail,.fishing #landBtn{display:none!important}
 #hud #fish{left:16px;top:16px;bottom:auto;transform:none}
 .fishing #nav{display:none!important}
@@ -96,7 +91,38 @@ button.on,button.on:hover{background:#b9540f}
 .mixing #fish{display:none}
 .fishing #keys{display:none}
 @media(min-width:701px) and (max-width:860px){#log{max-width:calc(100vw - 350px)}#note{top:128px}#mixer{top:128px}}
-@media(max-width:700px){#hud #landBtn{bottom:144px}}
+@media(max-width:700px){#hud #landBtn{bottom:164px}}
 @media(max-height:480px){#mixer{top:8px}}
+#rest{left:0;right:0;bottom:0;display:grid;justify-items:center;gap:8px;pointer-events:none}
+#rest>*{pointer-events:auto}
+#actBtn{width:72px;margin-bottom:104px;border-radius:22px;font-size:18px}
+.rest #actBtn{margin-bottom:14px}
+.sheet #actBtn{margin-bottom:0}
+#sheet{display:none;width:min(520px,100%);padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px));background:var(--paper);color:var(--ink);border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(4,30,42,.25);text-align:center}
+.sheet #sheet{display:block;animation:up .25s}
+@keyframes up{from{transform:translateY(100%)}}
+#sheet>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+#sheet button{min-height:52px;padding:0 4px;background:#0f4152}
+#sheet button[aria-pressed=true],body:not(.rest) #restFishBtn{background:#b9540f}
+body:not(.rest) #sheet button:not(#restFishBtn){display:none}
+body:not(.rest) #restFishBtn{grid-column:2}
+.fishing:not(.rest) #rest{display:none!important}
+.sheet #note{opacity:0}
+.sheet #keys{visibility:hidden}
+.mixing #actBtn{display:none}
+.sheet #landBtn,.sheet #helm,.sheet #sail{display:none!important}
+.fishing #note{visibility:hidden}
+@media(max-width:700px){.rest #note{top:auto;bottom:76px}}
+#coll{width:min(460px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:18px 20px;border:0;border-radius:8px;background:var(--paper);color:var(--ink);overflow:auto}
+#coll::backdrop{background:rgba(4,24,34,.6)}
+#coll header{display:flex;justify-content:space-between;align-items:center}
+#coll h2{font-size:28px}
+#coll button{background:var(--ink)}
+#tabs{display:flex;gap:8px;margin:12px 0}
+#tabs button{flex:1;background:#e8d9b4;color:var(--ink)}
+#tabs button[aria-pressed=true]{background:#b9540f;color:#fff8e8}
+#collList{list-style:none;padding:0}
+#collList li{display:grid;padding:10px 0;border-top:1px solid #d8c59a}
+#collList li.dim{opacity:.55}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(min-width:701px) and (max-width:1100px){#note{left:auto;right:16px;top:70px;width:min(380px,calc(100vw - 320px));transform:translateY(-12px)}#note.show{transform:none}}
