@@ -154,6 +154,10 @@ body:not(.rest) #sheet>div button{min-width:120px}
 #palGrid i{font-style:normal;font-size:28px;line-height:56px}
 #pals #alone{width:100%;margin-top:8px;background:#b9540f}
 @media(orientation:landscape) and (max-height:500px){#palGrid{grid-template-columns:repeat(8,1fr)}#meet{bottom:calc(56px + env(safe-area-inset-bottom))}#pals{padding:10px 16px}#pals h2{font-size:20px}#palGrid{margin:8px 0}#pals #palGrid button{min-height:64px;font-size:11px}#palGrid img{max-width:52px}#palGrid i{line-height:44px}#pals #alone{margin-top:4px}#pals p{margin:0}}
+#boatBtn{position:fixed;width:52px;height:52px;padding:0;border-radius:50%;background:var(--paper);box-shadow:0 4px 0 rgba(8,42,56,.3);font-size:26px;line-height:52px}
+#boatBtn:hover{background:var(--paper)}
+#boatBtn[hidden],.bare #boatBtn,.fishing #boatBtn,.sheet #boatBtn,.mixing #boatBtn{display:none}
+#boatBtn i{position:absolute;left:50%;top:50%;margin:-9px 0 0 -7px;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:14px solid #b9540f}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(min-width:701px) and (max-width:1100px){#note{left:auto;right:16px;top:70px;width:min(380px,calc(100vw - 320px));transform:translateY(-12px)}#note.show{transform:none}}
 

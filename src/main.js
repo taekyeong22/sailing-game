@@ -275,6 +275,53 @@
   for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { stopFishing(); camp.set(p); pressed(); });
   act('fireBtn', () => { camp.toggleFire(); pressed(); });
 
+  // ---------- 배가 화면 밖일 때의 화살표 ----------
+  const boatBtn = $('boatBtn'), toBoat = new T.Vector3(), seen = new T.Vector3();
+  let turning = false;
+  const atShore = () => Math.hypot(camp.position.x - shore.x, camp.position.z - shore.z) < 2;
+  boatBtn.onclick = () => {
+    if (!shore) return;
+    boatBtn.blur(); turning = true;
+    if (atShore()) { const p = pitch; pitch = 0.44; camA0 = moor(); pitch = p; } // 기본 각도에서 보이게 배를 다시 댄다
+    else { camp.goTo(shore.x, shore.z, true); pressed(); }
+  };
+  // 시점은 툭 바뀌지 않고 천천히 돌아온다. 화면을 끌면 멈춘다.
+  const easeView = dt => {
+    if (!turning) return;
+    if (!shore || drag) { turning = false; return; }
+    const k = 1 - Math.exp(-dt * 4);
+    yaw -= yaw * k;
+    if (!atShore()) return;
+    pitch += (0.44 - pitch) * k; zoom += (1 - zoom) * k; camA = wrap(camA + wrap(camA0 - camA) * k);
+    if (Math.abs(yaw) + Math.abs(pitch - 0.44) + Math.abs(zoom - 1) + Math.abs(wrap(camA0 - camA)) < 0.02) turning = false;
+  };
+  const pointBoat = () => {
+    let show = !!shore && !angler;
+    if (show) {
+      cam.updateMatrixWorld(true); ship.root.updateMatrixWorld(true);
+      ship.root.localToWorld(toBoat.set(0, 1.2, 0));
+      seen.copy(toBoat).project(cam);
+      show = !(seen.z < 1 && Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1);
+    }
+    boatBtn.hidden = !show;
+    if (!show) return;
+    // 카메라에서 본 방향으로 화면 가장자리에 둔다
+    toBoat.applyMatrix4(cam.matrixWorldInverse);
+    const len = Math.hypot(toBoat.x, toBoat.y) || 1, dx = toBoat.x / len, dy = toBoat.y / len, w = innerWidth, h = innerHeight, tall = w < h;
+    const cx = w / 2, cy = h / 2, side = tall ? 52 : 90, left = side, right = w - side, top = tall ? 190 : 80, bottom = h - (tall ? 135 : 105);
+    const t = Math.min(dx > 0 ? (right - cx) / dx : dx < 0 ? (left - cx) / dx : 1e9, dy > 0 ? (cy - top) / dy : dy < 0 ? (cy - bottom) / dy : 1e9);
+    const x = cx + dx * t; let y = cy - dy * t;
+    // 안내 창과 함께하기 창은 가리지 않는다
+    for (const id of ['note', 'meet']) {
+      const e = $(id);
+      if (id === 'note' ? !e.classList.contains('show') || document.body.classList.contains('meeting') : e.hidden) continue;
+      const r = e.getBoundingClientRect();
+      if (x + 26 > r.left && x - 26 < r.right && y + 26 > r.top && y - 26 < r.bottom) y = r.top > h / 2 ? r.top - 34 : r.bottom + 34;
+    }
+    boatBtn.style.left = `${x - 26}px`; boatBtn.style.top = `${y - 26}px`;
+    boatBtn.lastElementChild.style.transform = `rotate(${Math.atan2(-dy, dx)}rad) translateX(34px)`;
+  };
+
   // ---------- 동물 친구 ----------
   const pals = $('pals');
   const choose = i => { st.pal = i; friends.setPal(i); save(); };
@@ -466,6 +513,7 @@
     camL.x += (lx - camL.x) * kl; camL.z += (lz - camL.z) * kl; camL.y += (ly - camL.y) * kl; snap = false;
     cam.position.copy(camP); cam.lookAt(camL);
     // 섬에서는 바다 쪽 비스듬히에서 사람을 따라간다
+    easeView(dt);
     if (shore) {
       const s = camp.island, m = camp.position;
       // 걷는 동안에만 시점이 따라 돈다. 내린 자리 근처에서는 배가 보이는 각도로.
@@ -480,6 +528,7 @@
 
     // 계기
     if (playing) showNote(dt);
+    pointBoat();
     hud -= dt; if (hud < 0) {
       hud = 0.1; drawCompass(wind); $('windN').textContent = Sim.windName(rel); $('spd').textContent = `${(boat.speed * 0.8).toFixed(1)}노트`; $('sailBar').style.height = `${boat.sail * 100}%`;
       const n = World.ISLANDS.filter(s => !st.isl.includes(s.i)).map(s => Math.max(0, Math.hypot(s.x - boat.x, s.z - boat.z) - s.r)).sort((p, q) => p - q)[0];
