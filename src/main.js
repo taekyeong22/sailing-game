@@ -99,19 +99,35 @@
   let tap = null, trimming = null, pinch = 0;
   const fingers = new Map(), aim2 = new T.Raycaster(), ndc = new T.Vector2();
   const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  const closer = k => { zoom = clamp(zoom * k, 0.35, 2.4); };
+  // pan: 확대한 화면을 옮긴 거리(픽셀). k배 멀어지면서 from에 있던 곳이 to로 오게 한다.
+  const pan = { x: 0, y: 0 };
+  const limitPan = () => {
+    const k = Math.max(0, 1 / zoom - 1) * 0.5; // 확대한 만큼만 옮길 수 있고, 줄이면 가운데로 돌아온다
+    pan.x = clamp(pan.x, -innerWidth * k, innerWidth * k); pan.y = clamp(pan.y, -innerHeight * k, innerHeight * k);
+  };
+  const closer = (k, from, to = from) => {
+    const before = zoom; zoom = clamp(zoom * k, 0.35, 2.4);
+    const s = before / zoom, cx = innerWidth / 2, cy = innerHeight / 2;
+    pan.x = to.x - cx - (from.x - cx - pan.x) * s; pan.y = to.y - cy - (from.y - cy - pan.y) * s;
+    limitPan();
+    // 바다의 카메라는 천천히 따라오므로, 손가락 밑이 미끄러지지 않게 거리를 바로 맞춘다
+    if (!shore) { const r = zoom / before; camP.set(boat.x + (camP.x - boat.x) * r, 2.5 + (camP.y - 2.5) * r, boat.z + (camP.z - boat.z) * r); }
+  };
+  const middle = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  let mid = null;
+  const recenter = () => { pan.x = pan.y = 0; };
   // 바다에서 돛을 잡았는가
   const onSail = e => {
     if (shore || angler || !playing || boat.sail < 0.05 || document.body.classList.contains('sheet')) return false;
     ship.root.updateMatrixWorld(true); ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); aim2.setFromCamera(ndc, cam);
     return ship.hitSail(aim2, cam, e.clientX, e.clientY);
   };
-  const release2 = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; if (trimming && trimming.id === e.pointerId) trimming = null; };
+  const release2 = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; else { pinch = spread(); mid = middle(); } if (trimming && trimming.id === e.pointerId) trimming = null; };
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId);
     if (e.isPrimary) fingers.clear(); // 놓친 손가락 기록은 버린다
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (fingers.size > 1) { drag = tap = trimming = null; pinch = spread(); return; }
+    if (fingers.size > 1) { drag = tap = trimming = null; pinch = spread(); mid = middle(); return; }
     tap = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
     // 돛 끝이 화면에서 끈 쪽으로 따라오도록, 보는 각도에 맞춰 방향을 정해 둔다
     if (onSail(e)) { trimming = { id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now(), dir: Math.cos(yaw - ship.sailYaw) < 0 ? -1 : 1, moved: false }; drag = tap = null; return; }
@@ -149,7 +165,7 @@
   });
   cv.addEventListener('pointermove', e => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (fingers.size > 1) { const d = spread(); if (pinch > 0 && d > 0) closer(pinch / d); pinch = d; return; }
+    if (fingers.size > 1) { const d = spread(), m = middle(); if (pinch > 0 && d > 0) closer(pinch / d, mid, m); pinch = d; mid = m; return; }
     if (trimming && trimming.id === e.pointerId) {
       const dx = e.clientX - trimming.x;
       if (!trimming.moved && Math.abs(dx) < 6) return;
@@ -160,7 +176,7 @@
     if (!drag || e.pointerId !== drag.id) return; yaw = wrap(yaw - (e.clientX - drag.x) * 0.006); pitch = clamp(pitch + (e.clientY - drag.y) * 0.004, 0.06, 1.1); drag.x = e.clientX; drag.y = e.clientY; idle = 0; });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, e => { drag = null; release2(e); }));
   addEventListener('gesturestart', e => e.preventDefault()); // 화면 전체가 확대되지 않게
-  cv.addEventListener('wheel', e => { e.preventDefault(); closer(Math.exp(e.deltaY * 0.001)); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); closer(Math.exp(e.deltaY * 0.001), { x: e.clientX, y: e.clientY }); }, { passive: false });
 
   // ---------- 화면 정보 ----------
   let taught = false;
@@ -294,11 +310,11 @@
     const tall = innerWidth < innerHeight;
     if (tall === wasTall) return;
     wasTall = tall;
-    if (shore && !angler && Math.hypot(camp.position.x - shore.x, camp.position.z - shore.z) < 12) { yaw = 0; camA = camA0 = moor(); }
+    if (shore && !angler && Math.hypot(camp.position.x - shore.x, camp.position.z - shore.z) < 12) { yaw = 0; recenter(); cam.clearViewOffset(); camA = camA0 = moor(); }
   });
   const goAshore = () => {
     const s = nearIsland(); if (!s || shore) return;
-    stopFishing(); letGo(); openSheet(false); openWx(false); openMap(false); boat.speed = 0; boat.turn = 0;
+    stopFishing(); letGo(); openSheet(false); openWx(false); openMap(false); boat.speed = 0; boat.turn = 0; recenter(); cam.clearViewOffset();
     shore = camp.land(s, boat.x, boat.z); ship.crew(false); yaw = 0; pitch = 0.44; zoom = 1; camA = camA0 = moor();
     $('restT').textContent = `${s.name}에서 쉬는 중`; $('restFishBtn').textContent = '낚시'; $('landBtn').hidden = true; document.body.classList.add('rest'); pressed();
     friends.land(s.i);
@@ -308,7 +324,7 @@
     note(greet ? `${s.name} 사람들이 반겨줘요` : `${s.name}에 내렸어요`, st.pals.includes(s.i) ? '땅을 누르면 걸어가요. 배를 누르면 다시 탑니다.' : `이 섬에는 ${Animals.LIST[s.i][1]} 친구가 살아요. 배를 누르면 다시 탑니다.`);
   };
   const goAboard = () => {
-    letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
+    letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); recenter(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
     $('restT').textContent = '항해 메뉴'; $('restFishBtn').textContent = '낚시하기'; document.body.classList.remove('rest');
   };
   $('landBtn').onclick = goAshore; $('actBtn').onclick = () => openSheet(!document.body.classList.contains('sheet'));
@@ -325,14 +341,14 @@
   const atShore = () => Math.hypot(camp.position.x - shore.x, camp.position.z - shore.z) < 2;
   boatBtn.onclick = () => {
     if (!shore) return;
-    boatBtn.blur(); turning = true;
+    boatBtn.blur(); turning = true; recenter(); cam.clearViewOffset();
     if (atShore()) { const p = pitch; pitch = 0.44; camA0 = moor(); pitch = p; } // 기본 각도에서 보이게 배를 다시 댄다
     else { camp.goTo(shore.x, shore.z, true); pressed(); }
   };
   // 시점은 툭 바뀌지 않고 천천히 돌아온다. 화면을 끌면 멈춘다.
   const easeView = dt => {
     if (!turning) return;
-    if (!shore || drag) { turning = false; return; }
+    if (!shore || drag || fingers.size > 1) { turning = false; return; }
     const k = 1 - Math.exp(-dt * 4);
     yaw -= yaw * k;
     if (!atShore()) return;
@@ -351,7 +367,8 @@
     if (!show) return;
     // 카메라에서 본 방향으로 화면 가장자리에 둔다
     toBoat.applyMatrix4(cam.matrixWorldInverse);
-    const len = Math.hypot(toBoat.x, toBoat.y) || 1, dx = toBoat.x / len, dy = toBoat.y / len, w = innerWidth, h = innerHeight, tall = w < h;
+    const w = innerWidth, h = innerHeight, tall = w < h, front = toBoat.z < 0;
+    const ax = front ? seen.x * w : toBoat.x, ay = front ? seen.y * h : toBoat.y, len = Math.hypot(ax, ay) || 1, dx = ax / len, dy = ay / len;
     const cx = w / 2, cy = h / 2, side = tall ? 52 : 90, left = side, right = w - side, top = tall ? 190 : 80, bottom = h - (tall ? 135 : 105);
     const t = Math.min(dx > 0 ? (right - cx) / dx : dx < 0 ? (left - cx) / dx : 1e9, dy > 0 ? (cy - top) / dy : dy < 0 ? (cy - bottom) / dy : 1e9);
     const x = cx + dx * t; let y = cy - dy * t;
@@ -593,6 +610,9 @@
       cam.position.set(x, Math.max(m.y + 1 + Math.sin(pitch) * d, World.groundAt(x, z) + 1.5, 2), z); cam.lookAt(m.x, m.y + 0.8, m.z);
     }
 
+    limitPan();
+    if (pan.x || pan.y) cam.setViewOffset(innerWidth, innerHeight, -pan.x, -pan.y, innerWidth, innerHeight);
+    else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     // 계기
     if (playing) showNote(dt);
     pointBoat(); pointSay(dt);
