@@ -1,18 +1,17 @@
 {
   const T = THREE, { clamp, lerp, smooth, wrap } = Sim, $ = id => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const DAY = 420; // 하루 길이(초)
   const KEY = 'dotdanbae-v1';
 
   // ---------- 저장 ----------
   const boat = { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 };
-  const st = { day: 0.285, wind: 0, isl: [], bot: [], fish: {}, vol: { ...Sound.BASE }, sound: true, done: false };
+  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, vol: { ...Sound.BASE }, sound: true, done: false };
   let hasSave = false;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && [s.x, s.z, s.heading, s.day, s.wind].every(Number.isFinite)) {
       Object.assign(boat, { x: s.x, z: s.z, heading: s.heading });
-      st.day = s.day; st.wind = s.wind; st.sound = s.sound !== false; st.done = !!s.done;
+      st.wind = s.wind; st.sound = s.sound !== false; st.done = !!s.done;
       st.isl = (s.isl || []).filter(i => World.ISLANDS[i]); st.bot = (s.bot || []).filter(i => World.BOTTLES[i]);
       for (const [n] of Fishing.FISH) { const f = s.fish && s.fish[n]; if (f && Number.isFinite(f.n) && Number.isFinite(f.best)) st.fish[n] = { n: f.n, best: f.best }; }
       for (const k in st.vol) if (s.vol && Number.isFinite(s.vol[k])) st.vol[k] = clamp(s.vol[k], 0, 100);
@@ -70,8 +69,9 @@
   const keys = {}, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!playing || coll.open || e.target.tagName === 'INPUT') return;
-    if (e.code === 'Escape') openSheet(false);
+    if (!playing || coll.open) return;
+    if (e.code === 'Escape') { openSheet(false); openWx(false); }
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (angler && !book.open && e.code === 'Space' && (e.target.tagName !== 'BUTTON' || e.target.id === 'restFishBtn' || e.target.id === 'actBtn')) { e.preventDefault(); if (!e.repeat) pull(); return; }
     if (MAP[e.code] && !book.open) { keys[MAP[e.code]] = 1; e.preventDefault(); }
     if (e.repeat) return;
@@ -123,11 +123,29 @@
   $('bookBtn').onclick = toggleBook; $('bookX').onclick = () => book.close(); book.addEventListener('click', e => { if (e.target === book) book.close(); });
   const toggleSound = () => { st.sound = !st.sound; Sound.set(st.sound); label(); save(); };
   const label = () => { $('muteBtn').textContent = st.sound ? '소리 끄기' : '소리 켜기'; };
-  const openMixer = v => { if (v) openSheet(false); mixer.hidden = !v; document.body.classList.toggle('mixing', v); $('soundBtn').setAttribute('aria-expanded', v); };
+  const openMixer = v => { if (v) { openSheet(false); openWx(false); } mixer.hidden = !v; document.body.classList.toggle('mixing', v); $('soundBtn').setAttribute('aria-expanded', v); };
   $('soundBtn').onclick = () => openMixer(mixer.hidden); $('mixerX').onclick = () => openMixer(false); $('muteBtn').onclick = toggleSound;
   const sliders = () => { for (const k in st.vol) $(`v-${k}`).value = st.vol[k]; Sound.volumes(st.vol); };
   for (const k in st.vol) $(`v-${k}`).oninput = e => { st.vol[k] = +e.target.value; Sound.volumes(st.vol); save(); };
   sliders(); label(); Sound.set(st.sound);
+
+  // ---------- 날씨 ----------
+  const sight = { cloud: 0, rough: 0, fog: 0 }, grey = new T.Color(), dusk = new T.Color(0x121722), fall = Weather.makeFall(scene);
+  let aim = {};
+  const wx = $('wx');
+  const weather = Weather.create(({ place, snap: w, loading }) => {
+    const look = w && Weather.look(w.code), night = Math.sin((Weather.dayOf(new Date()) - 0.25) * 6.283) < -0.1;
+    aim = look || {};
+    wx.textContent = `${place.name} · ${look ? `${night && w.code < 2 ? '🌙' : look.emoji} ${look.label} ${Math.round(w.temp)}°C` : loading ? '날씨 확인 중' : '날씨 연결 안 됨'}`;
+    $('wxPlace').value = place.id;
+  });
+  const openWx = v => { if (v) { openMixer(false); openSheet(false); } $('wxPanel').hidden = !v; wx.setAttribute('aria-expanded', v); };
+  $('wxPlace').replaceChildren(...[...Weather.PLACES, { id: 'current', name: '현재 위치' }].map(p => { const o = new Option(p.name, p.id); o.hidden = o.disabled = p.id === 'current'; return o; }));
+  wx.onclick = () => openWx($('wxPanel').hidden); $('wxX').onclick = () => openWx(false);
+  $('wxPlace').onchange = e => { const p = Weather.PLACES.find(q => q.id === e.target.value); if (p) weather.use(p); e.target.blur(); };
+  $('wxGeo').onclick = () => { note('위치 확인 중', '위치 권한을 물으면 허용해 주세요.'); weather.locate(() => note('위치를 확인하지 못했어요', '지역을 직접 골라 주세요.')); };
+  $('wxNew').onclick = () => weather.refresh();
+  weather.refresh();
 
   // ---------- 낚시 ----------
   const say = (title, text) => { $('fishT').textContent = title; $('fishP').textContent = text; };
@@ -177,10 +195,10 @@
   // ---------- 섬에서 쉬기 ----------
   const nearIsland = () => World.ISLANDS.find(s => World.inland(s, boat.x, boat.z) * s.r > -22);
   const pressed = () => { [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']].forEach(([id, p]) => $(id).setAttribute('aria-pressed', camp.pose === p)); $('fireBtn').setAttribute('aria-pressed', camp.fire); };
-  const openSheet = v => { if (v) openMixer(false); document.body.classList.toggle('sheet', v); $('actBtn').setAttribute('aria-expanded', v); $('actBtn').setAttribute('aria-label', v ? '행동 메뉴 닫기' : '행동 메뉴 열기'); $('actBtn').textContent = v ? '▼' : '▲'; };
+  const openSheet = v => { if (v) { openMixer(false); openWx(false); } document.body.classList.toggle('sheet', v); $('actBtn').setAttribute('aria-expanded', v); $('actBtn').setAttribute('aria-label', v ? '행동 메뉴 닫기' : '행동 메뉴 열기'); $('actBtn').textContent = v ? '▼' : '▲'; };
   const goAshore = () => {
     const s = nearIsland(); if (!s || shore) return;
-    stopFishing(); letGo(); openSheet(false); boat.speed = 0; boat.turn = 0;
+    stopFishing(); letGo(); openSheet(false); openWx(false); boat.speed = 0; boat.turn = 0;
     shore = camp.land(s, boat.x, boat.z); camA = Math.atan2(shore.ox, shore.oz); ship.crew(false); yaw = 0; pitch = 0.44; zoom = 1;
     $('restT').textContent = `${s.name}에서 쉬는 중`; $('restFishBtn').textContent = '낚시'; $('landBtn').hidden = true; document.body.classList.add('rest'); pressed();
     note(`${s.name}에 내렸어요`, '땅을 누르면 걸어가요. 아래 ▲를 누르면 할 일이 올라옵니다.');
@@ -230,7 +248,7 @@
   let sure = 0;
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
-    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.done = false; st.day = 0.285; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 });
+    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 });
     bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } count(); save(); book.close();
   };
 
@@ -263,8 +281,10 @@
   let snap = true;
 
   const step = dt => {
-    clock += dt; st.wind += dt; st.day = (st.day + dt / DAY * (playing ? 1 : 0.15) * (Math.sin((st.day - 0.25) * 6.283) < -0.2 ? 1.5 : 1)) % 1;
-    const wind = Sim.windAt(st.wind), amp = calm ? 0.45 : 0.6 + wind.power * 0.4;
+    clock += dt; st.wind += dt; st.day = Weather.dayOf(new Date());
+    const ease = snap ? 1 : 1 - Math.exp(-dt * 0.8);
+    for (const k in sight) sight[k] += ((aim[k] || 0) - sight[k]) * ease;
+    const wind = Sim.windAt(st.wind), amp = calm ? 0.45 : 0.6 + wind.power * 0.4 + sight.rough * 0.25;
     if (playing && !shore) {
       const busy = !!angler; if (busy) boat.sail = 0;
       Sim.step(boat, { steer: busy ? 0 : (keys.r || 0) - (keys.l || 0), sail: busy ? 0 : (keys.u || 0) - (keys.d || 0) }, wind, dt);
@@ -299,7 +319,7 @@
       const y = Sim.waveHeight(b.x, b.z, clock, amp); b.mesh.position.y = y - 0.1; b.mesh.rotation.set(Math.sin(clock + b.i) * 0.2, clock * 0.3 + b.i, Math.cos(clock * 0.8 + b.i) * 0.2); b.beam.material.opacity = 0.16 + Math.sin(clock * 2 + b.i) * 0.06;
       if (playing && Math.hypot(b.x - boat.x, b.z - boat.z) < 7.5) { b.mesh.visible = false; st.bot.push(b.i); note('병 속의 편지', b.text); Sound.pickup(); count(); pop = 1; save(); }
     }
-    if (playing && !st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length) { st.done = true; st.day = 0.8; note('바다를 모두 만났습니다', '바다 위로 풍등이 떠오릅니다. 이제 마음껏 떠다니세요.'); Sound.arrive(); release(); save(); }
+    if (playing && !st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length) { st.done = true; note('바다를 모두 만났습니다', '바다 위로 풍등이 떠오릅니다. 이제 마음껏 떠다니세요.'); Sound.arrive(); release(); save(); }
     if (lanterns) { const u = lanterns.userData, a = clock - u.t0; u.p.forEach(([x, z, y, v, o], i) => { tmp.position.set(x + Math.sin(a * 0.3 + o) * 4 + a * 0.6, y + a * v, z + Math.cos(a * 0.25 + o) * 4); tmp.updateMatrix(); lanterns.setMatrixAt(i, tmp.matrix); }); lanterns.instanceMatrix.needsUpdate = true; if (a > 170) { scene.remove(lanterns); lanterns = null; } }
     // 먼바다: 해류가 안쪽으로 되돌린다
     const far = Math.hypot(boat.x, boat.z);
@@ -320,9 +340,17 @@
 
     // 빛
     const L = World.daylight(st.day);
+    World.skyU.uCloud.value = sight.cloud; World.seaU.uRough.value = sight.rough;
     World.skyU.uT.value = clock; World.seaU.uAmp.value = amp; World.seaU.uBoat.value.set(boat.x, boat.z, boat.heading, 0); World.seaU.uGlow.value = L.night * 0.8;
     scene.fog.color.copy(L.col.hor); hemi.color.copy(L.col.amb); hemi.groundColor.copy(L.col.lit); hemi.intensity = lerp(2.2, 1.7, L.night);
     sunL.color.copy(L.col.sun); sunL.intensity = lerp(2.8, 0.7, L.night); sunL.position.copy(L.sun); if (L.e < 0.05) sunL.position.y = Math.max(0.12, Math.abs(L.sun.y)); sunL.position.normalize().multiplyScalar(45).add(ship.root.position); sunL.target.position.copy(ship.root.position).y += 3;
+    // 날씨: 흐리면 하늘과 바다가 잿빛, 안개면 시야가 좁아진다
+    grey.setHex(0x9aa6ae).lerp(dusk, L.night);
+    hemi.intensity *= 1 - sight.cloud * 0.2; sunL.intensity *= 1 - sight.cloud * 0.7;
+    scene.fog.color.lerp(grey, sight.cloud * 0.85); World.skyU.uHor.value.copy(scene.fog.color); World.skyU.uTop.value.lerp(grey, sight.cloud * 0.7);
+    World.seaU.uDeep.value.lerp(grey, sight.cloud * 0.25); World.seaU.uLit.value.lerp(grey, sight.cloud * 0.45);
+    scene.fog.near = lerp(250, 20, sight.fog); scene.fog.far = lerp(950, 170, sight.fog); World.seaU.uFog.value.set(scene.fog.near, scene.fog.far);
+    fall(aim.fall, shore ? camp.position : boat, dt, clock);
     sea.position.set(boat.x, 0, boat.z); sky.position.copy(cam.position);
     isl.update(clock, L.night); gulls.group.visible = L.night < 0.6; gulls.update(clock, boat); pod.update(clock, dt, playing ? boat : { ...boat, speed: 0 }); ship.update(clock, dt, shore ? { ...boat, sail: 0 } : boat, wind, L.night);
     Sound.update(clock, boat.speed, wind.power);

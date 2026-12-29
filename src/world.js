@@ -54,14 +54,14 @@ const World = (() => {
   };
 
   // ---------- 하늘 ----------
-  const skyU = {
+  const skyU = { uCloud: { value: 0 },
     uTop: { value: C(0) }, uHor: { value: C(0) }, uSun: { value: new T.Vector3(0, 1, 0) },
     uSunCol: { value: C(0) }, uNight: { value: 0 }, uT: { value: 0 },
   };
   const makeSky = () => new T.Mesh(new T.SphereGeometry(1500, 48, 32), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, depthTest: false, uniforms: skyU,
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 uTop,uHor,uSun,uSunCol; uniform float uNight,uT;
+    fragmentShader: `varying vec3 d; uniform vec3 uTop,uHor,uSun,uSunCol; uniform float uNight,uT,uCloud;
       float h(vec3 p){ return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5); }
       float h2(vec2 q){ q=fract(q*vec2(.1031,.1030)); q+=dot(q,q.yx+33.33); return fract((q.x+q.y)*q.x*43.); }
       float n2(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
@@ -77,14 +77,16 @@ const World = (() => {
         vec3 g=n*150.; vec3 id=floor(g); vec3 f=fract(g)-.5; float r=h(id);
         float st=step(.988,r)*smoothstep(.32,.0,length(f))*(.6+.4*sin(uT*2.+r*900.));
         c+=st*uNight*smoothstep(.02,.25,n.y)*(1.-disc)*1.5;
+        c=mix(c,mix(vec3(.62,.67,.72),vec3(.07,.09,.13),uNight),uCloud*.8);
         if(n.y>0.){ vec2 q=n.xz/(n.y+.22)*2.1+vec2(uT*.006,0.);
-          float wp=fbm(q*2.1)*.55, base=fbm(q+wp), d=smoothstep(.5,.66,base)*smoothstep(.01,.09,n.y);
+          float wp=fbm(q*2.1)*.55, base=fbm(q+wp), d=smoothstep(.5-uCloud*.34,.66-uCloud*.3,base)*smoothstep(.01,.09,n.y);
           float lit=clamp((base-fbm(q+uSun.xz*.16+wp))*4.+.65,0.,1.);
           vec3 cc=mix(mix(uHor,uTop,.25)*.95, vec3(1.)*mix(vec3(1.),uSunCol,.45)*1.08, lit);
-          cc=mix(cc,uHor*.55+uTop*.3,uNight);
+          cc=mix(cc,uHor*.55+uTop*.3,uNight); cc=mix(cc,vec3(.45,.5,.56)*(1.-uNight*.75)*(.75+.4*lit),uCloud*.85);
           c=mix(c,cc,d*.93);
           float ci=smoothstep(.45,.9,fbm(vec2(q.x*.5,q.y*2.6)+7.))*smoothstep(.2,.5,n.y);
           c=mix(c,mix(vec3(1.),uTop*1.6,uNight),ci*.22*(1.-d)); }
+        c=mix(c,uHor,min(uCloud*1.5,1.)*(1.-smoothstep(0.,.3,y)));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -93,7 +95,7 @@ const World = (() => {
   // ---------- 바다 ----------
   const seaU = {
     ...skyU, uAmp: { value: 1 }, uDeep: { value: C(0) }, uLit: { value: C(0) }, uFog: { value: new T.Vector2(250, 950) },
-    uBoat: { value: new T.Vector4() }, uGlow: { value: 0 },
+    uBoat: { value: new T.Vector4() }, uGlow: { value: 0 }, uRough: { value: 0 },
     uW: { value: Sim.WAVES.map(w => new T.Vector4(w.x * w.k, w.z * w.k, w.amp, w.w)) },
     uIsl: { value: ISLANDS.map(s => new T.Vector4(s.x, s.z, s.r, s.seed)) },
   };
@@ -116,10 +118,13 @@ const World = (() => {
           for(int i=0;i<4;i++) y+=uW[i].z*sin(dot(w.xz,uW[i].xy)+uT*uW[i].w);
           w.y+=y*uAmp; p=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform vec4 uW[4],uIsl[${ISLANDS.length}],uBoat; uniform float uT,uAmp,uNight,uGlow;
-        uniform vec3 uTop,uHor,uSun,uSunCol,uDeep,uLit; uniform vec2 uFog; varying vec3 p;
+        uniform vec3 uTop,uHor,uSun,uSunCol,uDeep,uLit; uniform float uRough; uniform vec2 uFog; varying vec3 p;
         float h(vec2 q){ q=fract(q*vec2(.1031,.1030)); q+=dot(q,q.yx+33.33); return fract((q.x+q.y)*q.x*43.); }
         float n(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f);
           return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+        float fz(vec2 q){ return n(q)*.55+n(q*2.3+4.1)*.3+n(q*5.1+9.)*.15; }
+        // 거품 속 잔 방울 무늬
+        float lace(vec2 q){ float a=abs(n(q+vec2(uT*.25,0.))*2.-1.), b=abs(n(q*2.1-vec2(0.,uT*.35))*2.-1.); return 1.-smoothstep(.08,.42,min(a,b)); }
         float rip(vec2 q){ return n(q*.55+uT*vec2(.5,.3))*.6+n(q*1.3-uT*vec2(.4,.7))*.3; }
         void main(){
           vec3 V=cameraPosition-p; float dist=length(V); V/=dist;
@@ -131,12 +136,14 @@ const World = (() => {
           { float e2=.12, f0=n(p.xz*2.7+uT*vec2(.9,-.6));
             g+=vec2(n((p.xz+vec2(e2,0))*2.7+uT*vec2(.9,-.6))-f0, n((p.xz+vec2(0,e2))*2.7+uT*vec2(.9,-.6))-f0)/e2*.09*near; }
           vec3 N=normalize(vec3(-g.x*1.25,1.,-g.y*1.25));
-          float sh=0.,foam=0.;
+          float sh=0.,foam=0.,wob=-1.;
           for(int i=0;i<${ISLANDS.length};i++){ vec2 q=p.xz-uIsl[i].xy; float a=atan(q.y,q.x), s=uIsl[i].w;
             float ed=(length(q)/(uIsl[i].z*(1.+.14*sin(a*3.+s)+.08*sin(a*5.+s*2.)))-1.)*uIsl[i].z;
             if(ed<45.){ sh=max(sh,smoothstep(30.,0.,ed));
-              float b=sin(ed*.75+uT*1.1+r0*4.);
-              foam=max(foam,smoothstep(.72,.95,b)*smoothstep(13.,1.,ed)+smoothstep(2.6,.6,ed+r0*2.)); } }
+              if(wob<0.) wob=fz(p.xz*.35)*5.;
+              float b=sin(ed*.8+uT*1.3+wob);
+              float surf=smoothstep(.45,.95,b)*smoothstep(17.,1.,ed), wash=smoothstep(4.5,.4,ed+wob*.6-2.+sin(uT*.8+wob)*1.2);
+              foam=max(foam,max(surf*(.35+.75*lace(p.xz*1.5)),wash*(.55+.6*lace(p.xz*2.4)))); } }
           float hgt=p.y/(1.6*uAmp);
           vec3 c=mix(uDeep,uLit,clamp(.36+hgt*.36+N.x*.3+sh*.55,0.,1.));
           c=mix(c,uLit*1.5+vec3(.02,.06,.04)*(1.-uNight),sh*.6);
@@ -161,7 +168,19 @@ const World = (() => {
           float tw=n(p.xz*2.2+uT*vec2(1.3,.4))*n(p.xz*3.1-uT*vec2(.5,1.6));
           c+=lc*smoothstep(.5,.72,tw)*lane*3.*smoothstep(8.,45.,dist)*exp(-dist*.003)*abs(uNight*2.-1.);
           float cap=smoothstep(.42,.95,hgt+r0*.75-.28)*smoothstep(.56,.72,n(p.xz*vec2(1.5,1.1)+uT*.3))*near;
-          foam=max(foam,cap*.75);
+          // 잘게 부서지는 흰 파도: 마루를 따라 생겼다 흩어진다
+          vec2 wd=normalize(uW[0].xy), side=vec2(-wd.y,wd.x);
+          vec2 sq=vec2(dot(p.xz,wd)*.75-uT*1.3, dot(p.xz,side)*.24);
+          sq+=vec2(n(p.xz*.5),n(p.xz*.5+7.))*.9;
+          float m=fz(sq), patchy=smoothstep(.35,.62,n(p.xz*.045-uT*.05));
+          float head=smoothstep(.63-uRough*.08,.72-uRough*.07,m), br=head*1.05;
+          if(dist<130.){ // 먼 곳은 거품 머리만 그려 계산을 줄인다
+            float tail=smoothstep(.48,.66,fz(sq-vec2(.55,0.)))*(1.-head);
+            float spray=smoothstep(.45,.6,m);
+            if(spray>0.) spray*=smoothstep(.55,.95,lace(p.xz*3.2));
+            br=head*(.8+.5*lace(p.xz*2.6))+tail*lace(p.xz*1.9)*.7+spray*.5; }
+          foam=max(foam,br*patchy*(.35+.65*exp(-dist*.007))*(.9+uRough*.4));
+          foam=max(foam,cap*.5);
           vec2 q=p.xz-uBoat.xy; float cs=cos(uBoat.z),sn=sin(uBoat.z);
           vec2 l=vec2(q.x*cs-q.y*sn,q.x*sn+q.y*cs);
           c*=1.-.5*smoothstep(1.35,.6,length(l/vec2(1.9,5.)));

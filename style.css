@@ -124,5 +124,16 @@ body:not(.rest) #restFishBtn{grid-column:2}
 #collList{list-style:none;padding:0}
 #collList li{display:grid;padding:10px 0;border-top:1px solid #d8c59a}
 #collList li.dim{opacity:.55}
+#hud #wx{position:fixed;left:16px;top:160px;min-height:40px;padding:0 14px;font-size:14px;white-space:nowrap}
+#wxPanel{left:16px;top:208px;width:min(280px,calc(100vw - 32px));padding:14px 16px;background:var(--paper);color:var(--ink);border-radius:8px;box-shadow:0 8px 0 rgba(8,42,56,.25);z-index:3}
+#wxPanel select{display:block;width:100%;min-height:44px;margin:8px 0;font:inherit;font-size:16px}
+#wxPanel div{display:flex;gap:6px}
+#wxPanel button{flex:1;padding:0 4px;background:var(--ink)}
+#wxPanel a{display:block;margin-top:10px;font-size:12px;color:inherit}
+@media(max-width:700px){#hud #wx{left:10px;top:152px}#wxPanel{left:10px;top:200px}}
+.rest #hud #wx{top:16px}.rest #hud #wxPanel{top:64px}
+@media(max-width:700px){.rest #hud #wx{top:10px}.rest #hud #wxPanel{top:58px}}
+.fishing #wx,.fishing #wxPanel{display:none!important}
+@media(max-height:480px){#hud #wx{left:16px;top:154px}#hud #wxPanel{left:16px;top:8px}.rest #hud #wx{top:16px}.rest #hud #wxPanel{top:64px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(min-width:701px) and (max-width:1100px){#note{left:auto;right:16px;top:70px;width:min(380px,calc(100vw - 320px));transform:translateY(-12px)}#note.show{transform:none}}
