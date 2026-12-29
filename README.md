@@ -69,7 +69,7 @@
 - `src/world.js` 바다, 하늘, 섬, 유리병, 갈매기와 돌고래
 - `src/boat.js` 배와 돛
 - `src/sound.js` 합성 효과음과 가락, 기타 곡 8개, 음량 조절
-- `src/wake.js` 배가 지나간 물자국, 뱃전 거품, 물방울
+- `src/wake.js` 배가 지나간 자리의 잔물결
 - `src/rest.js` 섬에 내려 쉬기
 - `src/weather.js` 실제 날씨(Open-Meteo)와 시각에 맞춘 낮밤, 비와 눈
 - `src/animals.js` 동물 친구 16종과 움직임
