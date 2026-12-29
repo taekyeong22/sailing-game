@@ -212,13 +212,24 @@ const Rest = (() => {
       return f;
     };
     const shadows = [0, 1, 2].map(() => { const f = fishBody(shade); g.add(f); return f; });
-    const COLOR = { 고등어: 0x6f9fc4, 전갱이: 0x9fb8b0, 우럭: 0x6d5a4a, 광어: 0xa08a62, 오징어: 0xe8b4a8, 삼치: 0x7f93a8, 참돔: 0xe0736a, 복어: 0xc9b45a, '황금 잉어': 0xf2b632 };
     let prize = null, prizeName = null;
     const makePrize = name => {
       if (prize) { prize.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); g.remove(prize); }
       prizeName = name; prize = new T.Group(); g.add(prize);
       if (name === '낡은 장화') { const m = lambert(0x55463a); add(prize, new T.CylinderGeometry(0.34, 0.4, 1.3, 10), m, 0, 0.2, 0); add(prize, new T.BoxGeometry(1, 0.5, 0.7), m, 0.3, -0.55, 0); }
-      else { const c = COLOR[name] || 0x6f9fc4, m = lambert(c, { emissive: c, emissiveIntensity: 0.25 }), f = fishBody(m, lambert(0x222222)); f.rotation.z = Math.PI / 2; prize.add(f); }
+      else {
+        const [color, shape] = Fishing.LOOK[name] || ['#6f9fc4', 'n'], c = new T.Color(color), m = lambert(c, { emissive: c, emissiveIntensity: 0.25 }), eye = lambert(0x222222);
+        const ball = (x, y, z, sx, sy, sz) => add(prize, new T.SphereGeometry(1, 12, 9), m, x, y, z, o => o.scale.set(sx, sy, sz));
+        const stick = (x, y, turn, len) => add(prize, new T.CylinderGeometry(0.07, 0.04, len, 6), m, x, y, 0, o => { o.rotation.z = turn; });
+        const eyes = (y, z) => { for (const k of [-0.22, 0.22]) add(prize, new T.SphereGeometry(0.09, 8, 6), eye, k, y, z); };
+        if (shape === 'octo' || shape === 'jelly') { ball(0, 0.35, 0, 0.6, shape === 'jelly' ? 0.4 : 0.65, 0.55); for (let i = 0; i < 5; i++) stick((i - 2) * 0.24, -0.45, (i - 2) * 0.22, 0.9); eyes(0.35, 0.52); }
+        else if (shape === 'crab') { ball(0, 0, 0, 0.7, 0.45, 0.4); for (const k of [-1, 1]) { ball(k * 0.85, 0.45, 0, 0.24, 0.28, 0.16); for (let i = 0; i < 3; i++) stick(k * 0.85, -0.05 - i * 0.22, k * (1.2 + i * 0.25), 0.6); } eyes(0.3, 0.36); }
+        else {
+          const f = fishBody(m, eye); f.rotation.z = Math.PI / 2; prize.add(f);
+          const k = { long: [1.15, 0.65], ribbon: [1.4, 0.4], flat: [0.9, 1.7], ray: [0.85, 2.1], round: [0.75, 1.7], sun: [0.8, 1.9], shark: [1.25, 1.1], horse: [0.8, 0.9] }[shape];
+          if (k) f.scale.set(k[0], k[1], 1);
+        }
+      }
     };
     const up = new T.Vector3(), tip = new T.Vector3(), end = new T.Vector3();
     return {

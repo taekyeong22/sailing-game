@@ -30,3 +30,7 @@ test('기록은 마릿수와 가장 큰 크기를 남긴다', () => {
   b = Fishing.record(b, { name: '우럭', size: 25 });
   assert.deepStrictEqual(b, { 우럭: { n: 2, best: 30 } });
 });
+test('물고기는 24종이고 모두 그림이 있다', () => {
+  assert.strictEqual(Fishing.FISH.length, 24);
+  for (const [name] of Fishing.FISH) assert.ok(Fishing.LOOK[name], name);
+});

@@ -63,7 +63,7 @@
   let lanterns = null;
   const release = () => {
     const mat = new T.MeshBasicMaterial({ color: 0xffb45e, fog: false }), geo = new T.CylinderGeometry(0.75, 0.5, 1.6, 8);
-    lanterns = new T.InstancedMesh(geo, mat, 140); lanterns.frustumCulled = false; lanterns.userData.t0 = clock; lanterns.userData.p = [...Array(140)].map(() => [boat.x + (Math.random() - 0.5) * 260, boat.z + (Math.random() - 0.5) * 260, 2 + Math.random() * 34, 0.25 + Math.random() * 0.6, Math.random() * 6]);
+    lanterns = new T.InstancedMesh(geo, mat, 140); lanterns.frustumCulled = false; lanterns.userData.sky = true; lanterns.userData.t0 = clock; lanterns.userData.p = [...Array(140)].map(() => [boat.x + (Math.random() - 0.5) * 260, boat.z + (Math.random() - 0.5) * 260, 2 + Math.random() * 34, 0.25 + Math.random() * 0.6, Math.random() * 6]);
     scene.add(lanterns);
   };
 
@@ -74,7 +74,7 @@
   const keys = {}, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!playing || coll.open || pals.open) return;
+    if (!playing || pals.open) return;
     if (e.code === 'Escape') { openSheet(false); openWx(false); openMap(false); }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (angler && !book.open && e.code === 'Space' && (e.target.tagName !== 'BUTTON' || e.target.id === 'restFishBtn' || e.target.id === 'actBtn')) { e.preventDefault(); if (!e.repeat) pull(); return; }
@@ -96,10 +96,35 @@
   });
   let yaw = 0, pitch = 0.27, zoom = 1, drag = null, idle = 0;
   const cv = $('view');
-  let tap = null;
-  cv.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); tap = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+  let tap = null, trimming = null, pinch = 0;
+  const fingers = new Map(), aim2 = new T.Raycaster(), ndc = new T.Vector2();
+  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const closer = k => { zoom = clamp(zoom * k, 0.35, 2.4); };
+  // 바다에서 돛을 잡았는가
+  const onSail = e => {
+    if (shore || angler || !playing || boat.sail < 0.05 || document.body.classList.contains('sheet')) return false;
+    ship.root.updateMatrixWorld(true); ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); aim2.setFromCamera(ndc, cam);
+    return ship.hitSail(aim2);
+  };
+  const release2 = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; if (trimming && trimming.id === e.pointerId) trimming = null; };
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId);
+    if (e.isPrimary) fingers.clear(); // 놓친 손가락 기록은 버린다
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size > 1) { drag = tap = trimming = null; pinch = spread(); return; }
+    tap = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    // 돛 끝이 화면에서 끈 쪽으로 따라오도록, 보는 각도에 맞춰 방향을 정해 둔다
+    if (onSail(e)) { trimming = { id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now(), dir: Math.cos(yaw - ship.sailYaw) < 0 ? -1 : 1, moved: false }; drag = tap = null; return; }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
   // 섬에서 땅을 짧게 누르면 그곳으로 걸어간다
   cv.addEventListener('pointerup', e => {
+    // 돛을 톡 누르면 자동으로 돌아간다
+    if (trimming && trimming.id === e.pointerId) {
+      const still = Math.hypot(e.clientX - trimming.x0, e.clientY - trimming.y0) < 10 && performance.now() - trimming.t < 500;
+      if (!trimming.moved && still && boat.trim != null) { boat.trim = null; note('돛 자동', '돛이 바람을 알아서 받습니다.'); }
+      trimming = null; tap = null; return;
+    }
     if (!tap) return;
     const short = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 && performance.now() - tap.t < 500; tap = null;
     if (!short) return;
@@ -122,11 +147,23 @@
     if ((hit && (!land || hit.distance < land.d + 1)) || (close && (!land || far < land.d + 4))) { goAboard(); return; }
     if (land && !angler) { camp.goTo(land.x, land.z, true); pressed(); }
   });
-  cv.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; yaw = wrap(yaw - (e.clientX - drag.x) * 0.006); pitch = clamp(pitch + (e.clientY - drag.y) * 0.004, 0.06, 1.1); drag.x = e.clientX; drag.y = e.clientY; idle = 0; });
-  ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, () => { drag = null; }));
-  cv.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * Math.exp(e.deltaY * 0.001), 0.6, 2.4); }, { passive: false });
+  cv.addEventListener('pointermove', e => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size > 1) { const d = spread(); if (pinch > 0 && d > 0) closer(pinch / d); pinch = d; return; }
+    if (trimming && trimming.id === e.pointerId) {
+      const dx = e.clientX - trimming.x;
+      if (!trimming.moved && Math.abs(dx) < 6) return;
+      if (boat.trim == null) { boat.trim = ship.sailYaw; if (!taught) { taught = true; note('돛을 잡았어요', '좌우로 끌어 바람에 맞추면 더 빨라져요. 톡 누르면 자동이에요.'); } }
+      boat.trim = clamp(boat.trim + dx * 0.008 * trimming.dir, -Sim.MAX_TRIM, Sim.MAX_TRIM);
+      trimming.x = e.clientX; trimming.moved = true; idle = 0; return;
+    }
+    if (!drag || e.pointerId !== drag.id) return; yaw = wrap(yaw - (e.clientX - drag.x) * 0.006); pitch = clamp(pitch + (e.clientY - drag.y) * 0.004, 0.06, 1.1); drag.x = e.clientX; drag.y = e.clientY; idle = 0; });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, e => { drag = null; release2(e); }));
+  addEventListener('gesturestart', e => e.preventDefault()); // 화면 전체가 확대되지 않게
+  cv.addEventListener('wheel', e => { e.preventDefault(); closer(Math.exp(e.deltaY * 0.001)); }, { passive: false });
 
   // ---------- 화면 정보 ----------
+  let taught = false;
   let noteT = 0; const queue = [];
   const note = (title, text) => queue.push([title, text]);
   const showNote = dt => {
@@ -135,8 +172,12 @@
   };
   const book = $('book');
   const mixer = $('mixer');
-  const toggleBook = () => { if (book.open) book.close(); else { letGo(); drawBook(); book.showModal(); } };
-  $('bookBtn').onclick = toggleBook; $('bookX').onclick = () => book.close(); book.addEventListener('click', e => { if (e.target === book) book.close(); });
+  const openBook = t => { letGo(); openSheet(false); openMap(false); Journal.open(t, st); book.showModal(); };
+  const toggleBook = () => { if (book.open) book.close(); else openBook(); };
+  $('bookBtn').onclick = toggleBook; $('bookX').onclick = () => book.close(); book.addEventListener('click', e => {
+    const r = book.getBoundingClientRect();
+    if (e.target === book && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) book.close();
+  });
   const toggleSound = () => { st.sound = !st.sound; Sound.set(st.sound); label(); save(); };
   const label = () => { $('muteBtn').textContent = st.sound ? '소리 끄기' : '소리 켜기'; };
   const openMixer = v => { if (v) { openSheet(false); openWx(false); openMap(false); } mixer.hidden = !v; document.body.classList.toggle('mixing', v); $('soundBtn').setAttribute('aria-expanded', v); };
@@ -388,20 +429,8 @@
   };
 
   // ---------- 모은 것 ----------
-  const coll = $('coll'); let tab = 'isl';
-  const drawColl = () => {
-    const isle = tab === 'isl', item = (title, text, dim) => { const e = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = title; s.textContent = text; e.append(b, s); if (dim) e.className = 'dim'; return e; };
-    $('tabI').textContent = `섬 ${st.isl.length}/${World.ISLANDS.length}`; $('tabB').textContent = `유리병 ${st.bot.length}/${World.BOTTLES.length}`;
-    $('tabI').setAttribute('aria-pressed', isle); $('tabB').setAttribute('aria-pressed', !isle);
-    const left = World.BOTTLES.length - st.bot.length;
-    $('collList').replaceChildren(...(isle
-      ? [...st.isl.map(i => item(World.ISLANDS[i].name, World.ISLANDS[i].text)), ...World.ISLANDS.filter(s => !st.isl.includes(s.i)).map(() => item('아직 못 찾은 섬', '', true))]
-      : [...st.bot.map((i, n) => item(`${n + 1}번째로 주운 병`, World.BOTTLES[i].text)), ...(left ? [item(`아직 못 주운 병 ${left}개`, '물 위로 솟은 빛줄기를 찾아보세요.', true)] : [])]));
-  };
-  const openColl = t => { tab = t; letGo(); openSheet(false); drawColl(); coll.showModal(); };
-  $('countBtn').onclick = e => openColl(e.target.id === 'nB' ? 'bot' : 'isl');
-  $('tabI').onclick = () => { tab = 'isl'; drawColl(); }; $('tabB').onclick = () => { tab = 'bot'; drawColl(); };
-  $('collX').onclick = () => coll.close(); coll.addEventListener('click', e => { if (e.target === coll) coll.close(); });
+  $('countBtn').onclick = e => openBook(e.target.id === 'nB' ? 'bot' : 'isl');
+  Journal.setup({ gl, scene, hide: [sky, sea, ship.root], lights: [hemi, sunL] });
   const count = () => { $('nI').textContent = `섬 ${st.isl.length}/${World.ISLANDS.length}`; $('nB').textContent = `유리병 ${st.bot.length}/${World.BOTTLES.length}`; };
   count();
   // 해도: 위쪽이 +z(북), 오른쪽이 -x(동)
@@ -421,18 +450,10 @@
     $('map').hidden = !v; $('mapBtn').setAttribute('aria-expanded', v);
   };
   $('mapBtn').onclick = () => { openMap($('map').hidden); $('mapBtn').blur(); }; $('mapX').onclick = () => openMap(false);
-  const drawBook = () => {
-    $('chart').innerHTML = chart();
-    const li = t => { const e = document.createElement('li'); e.textContent = t; return e; };
-    $('islands').replaceChildren(...(st.isl.length ? st.isl.map(i => li(`${World.ISLANDS[i].name}. ${World.ISLANDS[i].text}`)) : [li('아직 발견한 섬이 없어요. 나침반의 빈 동그라미를 따라가 보세요.')]));
-    $('letters').replaceChildren(...(st.bot.length ? st.bot.map(i => li(World.BOTTLES[i].text)) : [li('아직 주운 병이 없어요. 물 위로 솟은 빛줄기 아래에 떠 있어요.')]));
-    const got = Fishing.FISH.filter(([n]) => st.fish[n]);
-    $('catches').replaceChildren(...(got.length ? got.map(([n]) => li(`${n} ${st.fish[n].n}마리, 가장 큰 것 ${st.fish[n].best}cm`)) : [li('아직 잡은 물고기가 없어요.')]));
-  };
   let sure = 0;
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
-    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 });
+    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
     bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } count(); save(); book.close();
   };
 
@@ -591,7 +612,7 @@
     const dt = clamp(raw, 0, 0.05);
     // 느린 기기에서는 해상도를 낮춘다
     slow = raw > 0.03 && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1); if (slow > 70 && quality > 0.5) { quality -= 0.25; slow = 0; resize(); }
-    if (!book.open && !coll.open && !pals.open) step(dt);
+    if (!book.open && !pals.open) step(dt);
     gl.render(scene, cam);
   };
   requestAnimationFrame(frame);

@@ -55,11 +55,12 @@ const makeBoat = () => {
   const update = (t, dt, b, wind, night) => {
     const rel = Sim.wrap(wind.angle - b.heading), side = Math.sin(rel) >= 0 ? 1 : -1, off = Math.PI - Math.abs(rel);
     const k = 1 - Math.exp(-dt * 2.2);
-    yaw += (-side * clamp(off * 0.5, 0.16, 1.4) - yaw) * k;
-    puff += (side * wind.power * (off < 0.5 ? 0.12 : 1) - puff) * k;
+    const manual = b.trim != null, slack = manual && Sim.trimMatch(b.trim, rel) < 0.5;
+    yaw += ((manual ? b.trim : Sim.idealTrim(rel)) - yaw) * (manual ? 1 - Math.exp(-dt * 12) : k);
+    puff += (side * wind.power * (slack ? 0.2 : !manual && off < 0.5 ? 0.12 : 1) - puff) * k;
     hoist += (b.sail - hoist) * (1 - Math.exp(-dt * 5));
     rig.rotation.y = yaw;
-    const h = Math.max(0.05, hoist) * H, luff = off < 0.7 ? 0.22 : 0.05;
+    const h = Math.max(0.05, hoist) * H, luff = slack || (!manual && off < 0.7) ? 0.22 : 0.05;
     const shape = (u, v) => puff * 0.95 * Math.sin(u * Math.PI) * (0.35 + 0.65 * Math.sin(v * Math.PI * 0.85)) * hoist + Math.sin(t * 7 + u * 9 + v * 4) * luff * u * hoist;
     const at = (u, v) => {
       const wide = 0.86 + 0.34 * Math.sin(v * Math.PI * 0.85) - 0.42 * v * v * v;
@@ -76,5 +77,7 @@ const makeBoat = () => {
     oar.rotation.y = b.turn * 0.9; man.rotation.y = b.turn * 0.5;
     light.intensity = night * (55 + Math.sin(t * 9) * 3); lamp.emissiveIntensity = 0.1 + night * 1.8;
   };
-  return { root, update, crew: v => { man.visible = v; oar.visible = v; } };
+  // 광선이 돛에 닿는가
+  const hitSail = ray => { sg.computeBoundingSphere(); return ray.intersectObject(cloth).length > 0; };
+  return { root, update, hitSail, get sailYaw() { return yaw; }, crew: v => { man.visible = v; oar.visible = v; } };
 };

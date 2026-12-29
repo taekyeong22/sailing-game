@@ -33,11 +33,24 @@ const Sim = (() => {
     return off < 0.7 ? '맞바람' : off < 1.25 ? '앞 옆바람' : off < 2.1 ? '옆바람' : off < 2.75 ? '뒤 옆바람' : '뒤바람';
   };
 
+  // 돛 방향(각). null이면 자동. 손으로 돌려 바람에 잘 맞추면 자동보다 빠르고, 맞바람도 거슬러 간다.
+  const MAX_TRIM = 1.4;
+  const idealTrim = rel => (Math.sin(rel) >= 0 ? -1 : 1) * clamp((Math.PI - Math.abs(wrap(rel))) * 0.5, 0.16, MAX_TRIM);
+  // 바로 뒤바람에서는 어느 쪽으로 돌려도 같다
+  const trimMatch = (trim, rel) => {
+    const best = idealTrim(rel), off = Math.abs(trim - best), other = Math.abs(trim + best);
+    return 1 - smooth(0.2, 0.75, lerp(Math.min(off, other), off, smooth(0.2, 0.6, Math.abs(wrap(rel)))));
+  };
+  const drive = (rel, trim) => {
+    const auto = sailForce(rel);
+    return trim == null ? auto : lerp(auto * 0.6, Math.max(auto, 0.5) * 1.25, trimMatch(trim, rel));
+  };
+
   const MAX_SPEED = 15;
   // boat: {x, z, heading, speed, turn, sail}, input: {steer: -1 왼쪽..1 오른쪽, sail: -1..1}
   const step = (b, input, wind, dt) => {
     b.sail = clamp(b.sail + input.sail * dt * 0.7, 0, 1);
-    const target = MAX_SPEED * wind.power * b.sail * sailForce(wind.angle - b.heading);
+    const target = MAX_SPEED * wind.power * b.sail * drive(wind.angle - b.heading, b.trim);
     b.speed += (target - b.speed) * (1 - Math.exp(-dt * (target > b.speed ? 0.5 : 0.35)));
     // 돛을 내려도 노를 젓듯 천천히는 돌 수 있다.
     const rate = 0.32 + 0.4 * clamp(b.speed / 9, 0, 1);
@@ -48,6 +61,6 @@ const Sim = (() => {
     return b;
   };
 
-  return { WAVES, MAX_SPEED, clamp, lerp, smooth, wrap, waveHeight, windAt, sailForce, windName, step };
+  return { WAVES, MAX_SPEED, clamp, lerp, smooth, wrap, waveHeight, windAt, sailForce, windName, MAX_TRIM, idealTrim, trimMatch, drive, step };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
