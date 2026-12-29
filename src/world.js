@@ -214,7 +214,7 @@ const World = (() => {
               g+=gr; hi+=(nn.x-.5)*amp*keep;
               L*=.56; amp*=1.03;
             } }
-          vec3 N=normalize(vec3(-g.x,1.,-g.y));
+          vec3 N=normalize(vec3(-g.x*.5,1.,-g.y*.5));
           float sh=0.,foam=0.,wob=-1.;
           for(int i=0;i<${ISLANDS.length};i++){ vec2 q=p.xz-uIsl[i].xy; float s=uIsl[i].w, far=uIsl[i].z*(s<0.?1.4:1.25)+46.; if(dot(q,q)>far*far) continue;
             float ed;
@@ -242,36 +242,40 @@ const World = (() => {
             c=mix(c,mix(uDeep*.9,tq*1.25+vec3(.09,.09,.02),smoothstep(.35,.72,bed)),clear*.55);
             c=mix(c,vec3(.55,.78,.62),sh*sh*.55*day);
             c+=vec3(.75,1.,.92)*caus*(clear*.75+sh*.5*day); }
-          c*=.72+.28*(1.-day);
-          c=mix(c,sky*mix(vec3(1.),vec3(.6,.84,.94),day*(1.-sh)),clamp(fr*(.7+.5*(1.-near)),0.,.8));
-          c*=mix(vec3(1.),vec3(.5,.72,.82),day*(1.-sh)*exp(-dist*.045)); // 가까운 물은 더 깊게
-          c*=mix(vec3(1.),vec3(.9,1.,1.06),day*(1.-sh));
+          c*=1.-.1*day;
+          c=mix(c,vec3(.17,.5,.52),smoothstep(.35,.95,sh)*.75*day*mix(.3,1.,smoothstep(.3,.6,uSun.y)));
+          c=mix(c,sky*mix(vec3(1.),vec3(.62,.74,.9),day*(1.-sh)),clamp(.06*day+fr*(.8+.4*(1.-near)),0.,.82));
+          c*=mix(vec3(1.),vec3(.82,.9,.95),day*(1.-sh)*exp(-dist*.045));
+
           vec3 L=uNight>.5?normalize(vec3(-uSun.x,abs(uSun.y)*.8+.18,-uSun.z)):uSun;
           float sp=max(dot(Rf,L),0.);
           vec3 lc=uNight>.5?vec3(.55,.65,.85):mix(uSunCol,vec3(.93,.96,1.),smoothstep(.3,.6,uSun.y));
           float str=abs(uNight*2.-1.)*(1.-.9*smoothstep(.3,.8,uCloud));
           c+=lc*(pow(sp,700.)*1.1+pow(sp,60.)*.07)*str;
-          // 윤슬: 해 쪽 물결 면에 뭉쳐서 터지는 빛
-          { float wide=pow(max(dot(normalize(-V.xz),normalize(L.xz)),0.),5.);
-            float lane=.12+.88*wide;
-            float clump=smoothstep(.52,.76,n(p.xz*.6+g*2.5+uT*vec2(.3,.2)))*smoothstep(.3,.62,n(p.xz*.16-uT*.07));
-            clump=max(clump,.07*smoothstep(.4,.7,n(p.xz*.075-uT*.05)));
-            float face=smoothstep(-.02,.12,dot(g,normalize(L.xz))+hi*.5);
-            float amt=clump*lane*(.35+.65*face);
+          // 윤슬: 해가 있는 쪽으로 곧게 뻗는 빛길과, 온 바다에 드문드문 박힌 잔 빛
+          { vec2 sd=normalize(L.xz+vec2(1e-4)), vd=normalize(-V.xz);
+            float off=atan(vd.x*sd.y-vd.y*sd.x, dot(vd,sd));
+            float lane=exp(-off*off*90.), soft=exp(-off*off*14.);
+            float far=smoothstep(12.,90.,dist);
+            // 빛길: 가로로 긴 잔 조각. 무늬는 바다에 고정하고, 멀수록 성긴 무늬로 섞어 넘긴다.
+            float dash=0.;
+            if(soft>.004){
+              vec2 sq=vec2(dot(p.xz,vec2(-sd.y,sd.x))*1.2, dot(p.xz,sd)*2.5);
+              float lod=log2(max(1.,dist*dist*.001)), l0=floor(lod);
+              for(int i=0;i<2;i++){
+                vec2 o=sq*vec2(1.,exp2(-l0-float(i)));
+                dash+=(i==0?1.-fract(lod):fract(lod))*smoothstep(.6,.84,n(o+g*2.5+uT*vec2(.9,1.6)))*smoothstep(.3,.7,n(o*.37-uT*.21)); } }
+            c+=lc*(lane*(dash*1.1+.12*far)+soft*dash*.4)*str*(.3+.7*far)*exp(-dist*.0011);
+            // 잔 빛: 작고 드문 점
+            float patchy=smoothstep(.3,.65,n(p.xz*.09-uT*.04));
             for(int i=0;i<2;i++){
-              float k=i==0?4.4:1.9;
-              float fade=i==0?1.-smoothstep(22.,48.,dist):smoothstep(18.,40.,dist)*(1.-smoothstep(70.,140.,dist));
+              float k=i==0?3.2:1.1;
+              float fade=i==0?1.-smoothstep(20.,42.,dist):smoothstep(18.,36.,dist)*(1.-smoothstep(50.,95.,dist));
               if(fade<=0.) continue;
-              vec2 q=p.xz*k+g*.7, id=floor(q), f2=fract(q)-.5; float r1=h(id+float(i)*31.), r2=h(id+17.3);
-              vec2 o=(f2-(vec2(r1,r2)-.5)*.7)/(.45+.9*h(id+9.7)*h(id+2.9));
-              float tw=.35+.65*pow(max(sin(uT*(3.+r2*5.)+r1*40.),0.),2.);
-              float core=smoothstep(.36,.05,length(o)), halo=smoothstep(.5,.0,length(o))*.35;
-              float ray=(smoothstep(.07,.0,abs(o.y))*smoothstep(.75,.05,abs(o.x))+smoothstep(.07,.0,abs(o.x))*smoothstep(.6,.05,abs(o.y)))*.9;
-              float on=step(1.-1.25*amt,h(id+5.1));
-              c+=lc*(core*3.+halo+ray)*on*tw*fade*str*(1.-.75*uNight); }
-            // 수평선 가까이는 잘게 반짝이는 띠
-            float tw=n(p.xz*.9+uT*vec2(1.3,.4))*n(p.xz*1.4-uT*vec2(.5,1.6));
-            c+=lc*smoothstep(.42,.7,tw)*wide*1.1*smoothstep(60.,180.,dist)*exp(-dist*.0022)*str; }
+              vec2 q=p.xz*k+g*.6, id=floor(q), f2=fract(q)-.5; float r1=h(id+float(i)*31.), r2=h(id+17.3);
+              vec2 o=(f2-(vec2(r1,r2)-.5)*.6)*vec2(1.,1.9);
+              float tw=pow(max(sin(uT*(1.5+r2*3.)+r1*40.),0.),3.);
+              c+=lc*smoothstep(.22,.03,length(o))*step(.74-.14*soft,h(id+5.1))*tw*patchy*fade*str*1.5*(1.-.75*uNight); } }
           if(uRough>.005){
           float cap=smoothstep(.42,.95,hgt+r0*.75-.28)*smoothstep(.56,.72,n(p.xz*vec2(1.5,1.1)+uT*.3))*near;
           // 잘게 부서지는 흰 파도: 마루를 따라 생겼다 흩어진다
@@ -560,8 +564,8 @@ const World = (() => {
   // ---------- 하루의 빛 ----------
   // 해 높이에 따른 색: 밤, 노을, 낮
   const LIGHT = {
-    top: ['#0a1838', '#3f5f9e', '#6d93c0'], hor: ['#1f3a5c', '#f6ad7b', '#dce6ee'], sun: ['#7f9bd0', '#ff9a4d', '#fff0cf'],
-    deep: ['#06182c', '#17506a', '#011b2e'], lit: ['#12405a', '#3f9a9b', '#0f5176'], amb: ['#5b78ab', '#c9a7a8', '#cfe6ee'],
+    top: ['#0a1838', '#3f5f9e', '#7fa8d2'], hor: ['#1f3a5c', '#f6ad7b', '#b9d2e6'], sun: ['#7f9bd0', '#ff9a4d', '#fff0cf'],
+    deep: ['#06182c', '#17506a', '#1c4068'], lit: ['#12405a', '#3f9a9b', '#3a6690'], amb: ['#5b78ab', '#c9a7a8', '#cfe6ee'],
   };
   for (const k in LIGHT) LIGHT[k] = LIGHT[k].map(C);
   const mix3 = (out, [n, d, y], e) => e < 0.08 ? out.lerpColors(n, d, smooth(-0.24, 0.04, e)) : out.lerpColors(d, y, smooth(0.08, 0.42, e));
