@@ -438,6 +438,7 @@ const World = (() => {
       }
       Houses.place(G, s, from, trunks, rocks);
       if (typeof Secrets !== 'undefined') Secrets.place(G, s, from, trunks, rocks);
+      if (typeof Scenery !== 'undefined') Scenery.place(G, s, from, trunks, rocks, pines, balls);
       lands.push({ s, parts: [land, ...merge(G, from)] });
     }
     const inst = (geo, list) => {
