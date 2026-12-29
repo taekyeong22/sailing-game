@@ -15,6 +15,7 @@
       st.isl = (s.isl || []).filter(i => World.ISLANDS[i]); st.bot = (s.bot || []).filter(i => World.BOTTLES[i]);
       for (const [n] of Fishing.FISH) { const f = s.fish && s.fish[n]; if (f && Number.isFinite(f.n) && Number.isFinite(f.best)) st.fish[n] = { n: f.n, best: f.best }; }
       for (const k in st.vol) if (s.vol && Number.isFinite(s.vol[k])) st.vol[k] = clamp(s.vol[k], 0, 100);
+      st.done = st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length;
       hasSave = true;
     }
   } catch {}
@@ -234,11 +235,11 @@
   // 해도: 위쪽이 +z(북), 오른쪽이 -x(동)
   const drawBook = () => {
     const X = x => (-x).toFixed(1), Y = z => (-z).toFixed(1), f = i => st.isl.includes(i);
-    $('chart').innerHTML = `<g stroke="#2d6f78" stroke-opacity=".25" fill="none">${[150, 300, 450].map(r => `<circle r="${r}"/>`).join('')}<path d="M-540 0H540M0-540V540"/></g>` +
+    $('chart').innerHTML = `<g stroke="#2d6f78" stroke-opacity=".25" fill="none">${[270, 540, 810].map(r => `<circle r="${r}" stroke-width="2"/>`).join('')}<path d="M-1090 0H1090M0-1090V1090" stroke-width="2"/></g>` +
       World.ISLANDS.map(s => f(s.i)
-        ? `<path d="${[...Array(40)].map((_, j) => { const a = j / 40 * 6.283, w = s.r * (1 + 0.14 * Math.sin(a * 3 + s.seed) + 0.08 * Math.sin(a * 5 + s.seed * 2)); return (j ? 'L' : 'M') + X(s.x + Math.cos(a) * w) + ' ' + Y(s.z + Math.sin(a) * w); }).join('')}Z" fill="#7fa35a" stroke="#e6cf92" stroke-width="9"/><text x="${X(s.x)}" y="${+Y(s.z) + s.r + 42}">${s.name}</text>`
-        : `<circle cx="${X(s.x)}" cy="${Y(s.z)}" r="26" fill="none" stroke="#2d6f78" stroke-width="4" stroke-dasharray="9 9"/><text x="${X(s.x)}" y="${+Y(s.z) + 13}" opacity=".7">?</text>`).join('') +
-      `<g transform="translate(${X(boat.x)} ${Y(boat.z)}) rotate(${(-boat.heading * 180 / Math.PI).toFixed(1)})"><path d="M0-30L18 24L0 13L-18 24Z" fill="#d8412f" stroke="#fff6e0" stroke-width="4"/></g>`;
+        ? `<path d="${[...Array(40)].map((_, j) => { const a = j / 40 * 6.283, w = s.r * (1 + 0.14 * Math.sin(a * 3 + s.seed) + 0.08 * Math.sin(a * 5 + s.seed * 2)); return (j ? 'L' : 'M') + X(s.x + Math.cos(a) * w) + ' ' + Y(s.z + Math.sin(a) * w); }).join('')}Z" fill="#7fa35a" stroke="#e6cf92" stroke-width="12"/><text style="font-size:72px" x="${X(s.x)}" y="${+Y(s.z) + s.r + 78}">${s.name}</text>`
+        : `<circle cx="${X(s.x)}" cy="${Y(s.z)}" r="44" fill="none" stroke="#2d6f78" stroke-width="7" stroke-dasharray="15 15"/><text style="font-size:72px" x="${X(s.x)}" y="${+Y(s.z) + 26}" opacity=".7">?</text>`).join('') +
+      `<g transform="translate(${X(boat.x)} ${Y(boat.z)}) rotate(${(-boat.heading * 180 / Math.PI).toFixed(1)}) scale(1.8)"><path d="M0-30L18 24L0 13L-18 24Z" fill="#d8412f" stroke="#fff6e0" stroke-width="4"/></g>`;
     const li = t => { const e = document.createElement('li'); e.textContent = t; return e; };
     $('islands').replaceChildren(...(st.isl.length ? st.isl.map(i => li(`${World.ISLANDS[i].name}. ${World.ISLANDS[i].text}`)) : [li('아직 발견한 섬이 없어요. 나침반의 빈 동그라미를 따라가 보세요.')]));
     $('letters').replaceChildren(...(st.bot.length ? st.bot.map(i => li(World.BOTTLES[i].text)) : [li('아직 주운 병이 없어요. 물 위로 솟은 빛줄기 아래에 떠 있어요.')]));
@@ -261,7 +262,7 @@
     c2.fillStyle = '#f7e6c0'; c2.font = '600 26px "Gowun Dodum",sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
     [['북', 0], ['서', Math.PI / 2], ['남', Math.PI], ['동', -Math.PI / 2]].forEach(([n, a]) => c2.fillText(n, ...at(a, 72)));
     for (const s of World.ISLANDS) {
-      const d = Math.hypot(s.x - boat.x, s.z - boat.z), got = st.isl.includes(s.i), [x, y] = at(Math.atan2(s.x - boat.x, s.z - boat.z), 101), r = lerp(11, 5, clamp(d / 600, 0, 1));
+      const d = Math.hypot(s.x - boat.x, s.z - boat.z), got = st.isl.includes(s.i), [x, y] = at(Math.atan2(s.x - boat.x, s.z - boat.z), 101), r = lerp(11, 5, clamp(d / 1100, 0, 1));
       c2.beginPath(); c2.arc(x, y, r, 0, 7); c2.fillStyle = got ? '#8fc46a' : 'rgba(8,42,56,1)'; c2.strokeStyle = got ? '#8fc46a' : '#ffd76a'; c2.lineWidth = 4; c2.fill(); c2.stroke();
     }
     c2.rotate(-(wind.angle - boat.heading)); c2.fillStyle = '#7fd6e8'; c2.beginPath(); c2.moveTo(0, -48); c2.lineTo(17, -16); c2.lineTo(6, -20); c2.lineTo(6, 44); c2.lineTo(-6, 44); c2.lineTo(-6, -20); c2.lineTo(-17, -16); c2.fill(); c2.restore();
@@ -329,7 +330,7 @@
     if (lanterns) { const u = lanterns.userData, a = clock - u.t0; u.p.forEach(([x, z, y, v, o], i) => { tmp.position.set(x + Math.sin(a * 0.3 + o) * 4 + a * 0.6, y + a * v, z + Math.cos(a * 0.25 + o) * 4); tmp.updateMatrix(); lanterns.setMatrixAt(i, tmp.matrix); }); lanterns.instanceMatrix.needsUpdate = true; if (a > 170) { scene.remove(lanterns); lanterns = null; } }
     // 먼바다: 해류가 안쪽으로 되돌린다
     const far = Math.hypot(boat.x, boat.z);
-    if (far > 620) { const p = (far - 620) * 0.12 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.'); } } else if (far < 540) warned = false;
+    if (far > 1080) { const p = (far - 1080) * 0.4 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.'); } } else if (far < 1000) warned = false;
 
     // 배를 파도에 얹기
     const sn = Math.sin(boat.heading), cs = Math.cos(boat.heading), H = (x, z) => Sim.waveHeight(boat.x + x * cs + z * sn, boat.z - x * sn + z * cs, clock, amp);
@@ -358,7 +359,7 @@
     scene.fog.near = lerp(250, 20, sight.fog); scene.fog.far = lerp(950, 170, sight.fog); World.seaU.uFog.value.set(scene.fog.near, scene.fog.far);
     fall(aim.fall, shore ? camp.position : boat, dt, clock);
     sea.position.set(boat.x, 0, boat.z); sky.position.copy(cam.position);
-    isl.update(clock, L.night); gulls.group.visible = L.night < 0.6; gulls.update(clock, boat); pod.update(clock, dt, playing ? boat : { ...boat, speed: 0 }); ship.update(clock, dt, shore ? { ...boat, sail: 0 } : boat, wind, L.night);
+    isl.update(clock, L.night, boat, scene.fog.far); gulls.group.visible = L.night < 0.6; gulls.update(clock, boat); pod.update(clock, dt, playing ? boat : { ...boat, speed: 0 }); ship.update(clock, dt, shore ? { ...boat, sail: 0 } : boat, wind, L.night);
     Sound.update(clock, boat.speed, wind.power);
 
     // 카메라
