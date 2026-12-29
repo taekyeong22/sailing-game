@@ -1,0 +1,117 @@
+// 섬 주민: 섬마다 다른 옷, 마을 거닐기, 다시 찾아온 손님 반기기
+const Villagers = (() => {
+  // [섬 번호, 사람 수, 윗옷, 아래옷, 띠, 머리쓰개, 머리쓰개 색]. 모래톱섬(6)과 옛터섬(15)은 무인도.
+  const OUT = [
+    [0, 1, 0x27476e, 0x1f2f45, 0xf2c14e, 'cap', 0x1f2f45], [1, 2, 0x5d7a3f, 0x6b5238, 0xd9c08a, 'straw', 0xc8a860],
+    [2, 4, 0xc4623f, 0xf4efe0, 0x3f6e9a, 'band', 0xf7f3ea], [3, 1, 0x8d8a84, 0x5c5a56, 0x8a5a34, 'hood', 0x77736c],
+    [4, 2, 0xf29bb2, 0xfbe3e8, 0xffffff, 'flower', 0xf25f7a], [5, 3, 0xb5432f, 0x3b2a26, 0xf08a30, 'band', 0xd8412f],
+    [7, 1, 0xdfe8ee, 0x4a7590, 0xffffff, 'sailor', 0xffffff], [8, 3, 0xc94f4f, 0x4b3a3a, 0xfdf8f0, 'fur', 0xfdf8f0],
+    [9, 2, 0x8fbf9f, 0x3f5d52, 0x2f4a40, 'cone', 0x9bb56a], [10, 3, 0xe08a2c, 0x7a3b2a, 0xb83a28, 'beret', 0x9a2f24],
+    [11, 2, 0xf2efe6, 0x2d2d33, 0xd8412f, 'pirate', 0x222228], [12, 3, 0xf1e2c0, 0xd9c49a, 0x2a7f8a, 'turban', 0x2a9aa8],
+    [13, 1, 0x7b5aa6, 0x3f2f5c, 0xf2c14e, 'mush', 0xd8413f], [14, 3, 0x4fb3c4, 0x2d6a7a, 0xffffff, 'leaf', 0x5fae4a],
+  ];
+  const of = i => OUT.find(o => o[0] === i);
+  // 방문한 섬. 이 기록이 없는 예전 저장은 발견한 섬을 방문한 것으로 본다.
+  const visited = (saved, found) => Array.isArray(saved) ? [...new Set(saved.filter(i => Number.isInteger(i) && i >= 0))] : [...found];
+
+  const mats = new Map();
+  const make = (o, k = 0) => {
+    const [, , top, bot, trim, hat, hc] = o, T = THREE, { add } = World, g = new T.Group();
+    const L = c => { if (!mats.has(c)) mats.set(c, World.lambert(c)); return mats.get(c); };
+    const skin = 0xf0c49a, hair = [0x2a201c, 0x5a3a22, 0x9a9a9a, 0x3a2a20][k % 4];
+    const cyl = (p, c, r0, r1, h, x, y, z, rz = 0, n = 10) => add(p, new T.CylinderGeometry(r0, r1, h, n), L(c), x, y, z, m => { m.rotation.z = rz; });
+    const ball = (p, c, r, x, y, z, sy = 1) => add(p, new T.SphereGeometry(r, 12, 9), L(c), x, y, z, m => { m.scale.y = sy; });
+    const joint = (x, y) => { const j = new T.Group(); j.position.set(x, y, 0); g.add(j); return j; };
+    const legs = [-1, 1].map(s => { const j = joint(s * 0.18, 0.75); cyl(j, bot, 0.16, 0.16, 0.75, 0, -0.37, 0); return j; });
+    const arms = [-1, 1].map(s => { const j = joint(s * 0.34, 1.48); cyl(j, top, 0.11, 0.11, 0.75, s * 0.13, -0.31, 0, s * 0.3); ball(j, skin, 0.11, s * 0.24, -0.68, 0); return j; });
+    cyl(g, top, 0.3, 0.45, 0.85, 0, 1.12, 0); cyl(g, trim, 0.39, 0.4, 0.12, 0, 0.93, 0);
+    ball(g, skin, 0.3, 0, 1.82, 0); add(g, new T.SphereGeometry(0.33, 12, 8, 0, 6.3, 0, 1.5), L(hair), 0, 1.86, -0.04, m => { m.rotation.x = -0.35; });
+    for (const s of [-1, 1]) ball(g, 0x222222, 0.035, s * 0.11, 1.84, 0.28);
+    if (hat === 'cap') { cyl(g, hc, 0.3, 0.32, 0.18, 0, 2.12, 0); add(g, new T.BoxGeometry(0.35, 0.05, 0.22), L(hc), 0, 2.05, 0.33); cyl(g, trim, 0.33, 0.33, 0.05, 0, 2.06, 0); }
+    else if (hat === 'straw') { cyl(g, hc, 0.55, 0.55, 0.05, 0, 2.06, 0, 0, 14); cyl(g, hc, 0.24, 0.3, 0.24, 0, 2.18, 0); }
+    else if (hat === 'band') cyl(g, hc, 0.32, 0.32, 0.09, 0, 1.99, 0);
+    else if (hat === 'hood') add(g, new T.SphereGeometry(0.39, 12, 8, 0, 6.3, 0, 1.9), L(hc), 0, 1.88, -0.07, m => { m.rotation.x = -0.5; });
+    else if (hat === 'flower') for (let i = 0; i < 7; i++) ball(g, i % 2 ? hc : 0xfff2a8, 0.085, Math.cos(i * 0.9) * 0.27, 2.1, Math.sin(i * 0.9) * 0.27);
+    else if (hat === 'sailor') { cyl(g, hc, 0.34, 0.27, 0.14, 0, 2.12, 0); cyl(g, 0x2f5f9a, 0.29, 0.29, 0.05, 0, 2.08, 0); }
+    else if (hat === 'fur') { cyl(g, hc, 0.37, 0.37, 0.2, 0, 2.08, 0); cyl(g, top, 0.28, 0.34, 0.2, 0, 2.26, 0); cyl(g, hc, 0.36, 0.4, 0.13, 0, 1.52, 0); }
+    else if (hat === 'cone') add(g, new T.ConeGeometry(0.62, 0.36, 12), L(hc), 0, 2.24, 0);
+    else if (hat === 'beret') { ball(g, hc, 0.34, 0.06, 2.12, 0, 0.4); ball(g, hc, 0.06, 0.06, 2.28, 0); }
+    else if (hat === 'pirate') { ball(g, hc, 0.34, 0, 2.08, 0, 0.55); add(g, new T.BoxGeometry(0.8, 0.07, 0.3), L(hc), 0, 2.05, 0); ball(g, 0xffffff, 0.06, 0, 2.15, 0.3); }
+    else if (hat === 'turban') { ball(g, hc, 0.35, 0, 2.08, 0, 0.6); ball(g, trim, 0.08, 0, 2.14, 0.3); add(g, new T.BoxGeometry(0.25, 0.7, 0.06), L(hc), 0, 1.75, -0.33); }
+    else if (hat === 'mush') { add(g, new T.SphereGeometry(0.46, 14, 7, 0, 6.3, 0, 1.6), L(hc), 0, 2.02, 0, m => { m.scale.y = 0.75; }); for (let i = 0; i < 5; i++) ball(g, 0xffffff, 0.06, Math.cos(i * 1.26) * 0.28, 2.3, Math.sin(i * 1.26) * 0.28); }
+    else if (hat === 'leaf') { ball(g, hc, 0.34, 0, 2.12, 0, 0.28); cyl(g, 0x3a6a2a, 0.02, 0.02, 0.2, 0, 2.26, 0); }
+    g.userData = { legs, arms };
+    return g;
+  };
+
+  const create = (scene, camp) => {
+    let folk = [];
+    const ground = (x, z) => World.ground(camp.island, x, z);
+    const clear = () => { for (const f of folk) { f.g.removeFromParent(); f.g.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); } folk = []; };
+    // 내린 자리에서 섬 안쪽으로, 서로 떨어진 집 앞자리를 고른다
+    const homes = n => {
+      const m = camp.position, s = camp.island, a = Math.atan2(s.x - m.x, s.z - m.z), out = [];
+      for (const r of [9, 12, 7, 15, 5, 18]) for (const d of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.7]) {
+        if (out.length === n) return out;
+        const x = m.x + Math.sin(a + d) * r, z = m.z + Math.cos(a + d) * r;
+        if (camp.canStand(x, z) && out.every(p => Math.hypot(p.x - x, p.z - z) > 3)) out.push({ x, z });
+      }
+      return out;
+    };
+    return {
+      get list() { return folk; },
+      // greet: 전에 왔던 섬이면 다가와 반긴다
+      land(i, greet) {
+        clear();
+        const o = of(i);
+        if (!o) return;
+        folk = homes(o[1]).map((home, k) => {
+          const g = make(o, k); g.position.set(home.x, ground(home.x, home.z), home.z); g.rotation.y = k * 2.3; scene.add(g);
+          return { g, home, k, goal: null, rest: 1 + k, greet: greet ? 14 : 0, side: null, wave: 0, phase: 0, stuck: 0 };
+        });
+      },
+      leave: clear,
+      update(t, dt) {
+        const m = camp.position;
+        for (const f of folk) {
+          const p = f.g.position, { legs, arms } = f.g.userData;
+          let to = f.goal, speed = 1.4, waving = false;
+          if (f.greet > 0) {
+            f.greet -= dt;
+            // 뱃사공 둘레의 제 자리로 간다
+            if (f.side === null) f.side = Math.atan2(p.x - m.x, p.z - m.z);
+            const a = f.side + (f.k - (folk.length - 1) / 2) * 0.35;
+            const near = [3, 2.4, 3.8].flatMap(r => [a, a + Math.PI].map(b => ({ x: m.x + Math.sin(b) * r, z: m.z + Math.cos(b) * r }))).find(q => camp.canStand(q.x, q.z));
+            to = near || null; speed = 4;
+            if (!to || Math.hypot(to.x - p.x, to.z - p.z) < 0.4 || Math.hypot(p.x - m.x, p.z - m.z) < 2.2 || f.stuck > 1) { to = null; waving = true; }
+            if (f.greet <= 0) f.goal = f.home;
+          } else if (!to) {
+            f.rest -= dt;
+            if (f.rest <= 0) { f.rest = 3 + Math.random() * 5; const a = Math.random() * 6.283, q = { x: f.home.x + Math.sin(a) * 2.5, z: f.home.z + Math.cos(a) * 2.5 }; if (camp.canStand(q.x, q.z)) f.goal = to = q; }
+          }
+          let moving = false;
+          if (to) {
+            const n = Rest.walk(p, to, dt, camp.canStand, speed);
+            moving = n.moving;
+            if (moving) { f.g.rotation.y = Animals.turn(f.g.rotation.y, Math.atan2(n.x - p.x, n.z - p.z), 1 - Math.exp(-dt * 9)); p.x = n.x; p.z = n.z; f.phase += dt * speed * 2.2; f.stuck = 0; }
+            else { f.stuck += dt; if (f.greet <= 0) f.goal = null; }
+          }
+          // 뱃사공과 겹치면 비켜선다
+          const gx = p.x - m.x, gz = p.z - m.z, gap = Math.hypot(gx, gz);
+          if (gap > 0.01 && gap < 1.3) { const x = m.x + gx / gap * 1.3, z = m.z + gz / gap * 1.3; if (camp.canStand(x, z)) { p.x = x; p.z = z; } }
+          if (!moving && (waving || gap < 4)) f.g.rotation.y = Animals.turn(f.g.rotation.y, Math.atan2(m.x - p.x, m.z - p.z), 1 - Math.exp(-dt * 6));
+          p.y = ground(p.x, p.z);
+          const s = moving ? Math.sin(f.phase) * 0.55 : 0;
+          legs[0].rotation.x = s; legs[1].rotation.x = -s; arms[0].rotation.x = -s;
+          // 손 흔들기
+          f.wave += ((waving ? 1 : 0) - f.wave) * (1 - Math.exp(-dt * 8));
+          arms[1].rotation.x = s * (1 - f.wave);
+          arms[1].rotation.z = f.wave * (2.2 + Math.sin(t * 9 + f.k) * 0.35);
+        }
+      },
+    };
+  };
+
+  return { OUT, of, visited, make, create };
+})();
+if (typeof module !== 'undefined') module.exports = Villagers;

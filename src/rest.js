@@ -104,7 +104,7 @@ const Rest = (() => {
     return {
       beach,
       get pose() { return pose; }, get fire() { return lit; }, get island() { return island; }, position: man.position,
-      get heading() { return man.rotation.y; }, get moving() { return !!target; }, canStand: (x, z) => canStand(x, z),
+      get heading() { return man.rotation.y; }, clearOf: (x, z, pad) => !solids.some(o => Math.hypot(x - o.x, z - o.z) < o.r + pad), get moving() { return !!target; }, canStand: (x, z) => canStand(x, z),
       land(s, px, pz) {
         let spot = beach(s, px, pz);
         island = s; target = null; pose = 'sit'; lit = false; fishing = false; next = 0; seen.x = 1e9;

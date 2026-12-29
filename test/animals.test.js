@@ -23,3 +23,18 @@ test('자리는 뱃사공 곁이고, 뒤집으면 반대편이다', () => {
 test('이름의 받침에 맞춰 조사를 붙인다', () => {
   assert.deepStrictEqual(['거북', '펭귄', '사슴', '수달', '고양이', '여우'].map(Animals.eul), ['을', '을', '을', '을', '를', '를']);
 });
+test('곧게 걷는 뱃사공을 따라갈 때 섰다 가다를 반복하지 않는다', () => {
+  let man = 0, pal = -1.3, walking = false, starts = 0;
+  for (let i = 0; i < 300; i++) {
+    man += 5 / 60;
+    const d = man - 1.3 - pal, was = walking;
+    walking = Animals.gait(walking, d, 0.9);
+    if (walking && !was) starts++;
+    if (walking) pal += Math.min(d, Animals.pace(d) / 60);
+  }
+  assert.strictEqual(starts, 1);
+});
+test('방향은 가까운 쪽으로 돈다', () => {
+  assert.ok(Math.abs(Animals.turn(3, -3, 1) - 3) < 0.3);
+  assert.strictEqual(Animals.turn(0, 1, 0.5), 0.5);
+});

@@ -6,6 +6,12 @@ const Animals = (() => {
 
   // 받침이 있으면 '을', 없으면 '를'
   const eul = w => (w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? '을' : '를';
+  // 방향은 가까운 쪽으로 조금씩 돌린다
+  const turn = (a, to, k) => a + Math.atan2(Math.sin(to - a), Math.cos(to - a)) * k;
+  // 걷기 시작하는 거리와 멈추는 거리를 달리해 섰다 가다를 반복하지 않는다
+  const gait = (walking, d, far) => d > (walking ? 0.2 : far);
+  // 멀수록 빨리 걷는다
+  const pace = d => d > 4 ? 8 : Math.min(6.5, Math.max(1.2, d * 4));
   // 저장에서 읽은 친구 목록을 정리한다
   const clean = (pals, pal) => {
     const got = [...new Set((Array.isArray(pals) ? pals : []).filter(i => Number.isInteger(i) && i >= 0 && i < LIST.length))];
@@ -54,24 +60,24 @@ const Animals = (() => {
     g.userData.legs = g.children.filter(m => m.userData.leg || (m.position.y < 0.3 && m.position.y > 0)).map(m => ({ m, y: m.position.y, z: m.position.z, k: Math.sign(m.position.x || 1) * Math.sign(m.position.z || 1) }));
     return g;
   };
-  const step = (g, phase) => { for (const l of g.userData.legs) { const s = phase === null ? 0 : Math.sin(phase) * l.k; l.m.position.z = l.z + s * 0.12; l.m.position.y = l.y + Math.max(0, s) * 0.08; } };
+  const step = (g, phase, k = 1) => { for (const l of g.userData.legs) { const s = Math.sin(phase) * l.k * k; l.m.position.z = l.z + s * 0.12; l.m.position.y = l.y + Math.max(0, s) * 0.06; } };
 
   // 배와 섬에 있는 동물을 관리한다
   const create = (scene, ship, camp) => {
     const T = THREE;
-    let pal = null, palI = -1, wild = null, wildI = -1, aboard = true, stuck = 0, phase = 0;
+    let pal = null, palI = -1, wild = null, wildI = -1, aboard = true, stuck = 0, phase = 0, walking = false, stride = 0, face = 0, lift = 0;
     const c = document.createElement('canvas'); c.width = c.height = 64;
     { const x = c.getContext('2d'); x.font = 'bold 52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#0f4152'; x.strokeText('z', 32, 32); x.fillStyle = '#fff'; x.fillText('z', 32, 32); }
     const tex = new T.CanvasTexture(c), zs = [0, 1, 2].map(() => { const s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); s.visible = false; scene.add(s); return s; });
     const drop = g => { if (!g) return; g.removeFromParent(); g.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); };
     const ground = (x, z) => World.ground(camp.island, x, z);
     const put = (g, x, z) => { g.position.set(x, ground(x, z), z); };
-    const toBoat = () => { if (!pal) return; ship.root.add(pal); pal.position.set(0, 0.85, 2.4); pal.rotation.set(0, 0, 0); step(pal, null); };
+    const toBoat = () => { if (!pal) return; ship.root.add(pal); pal.position.set(0, 0.85, 2.4); pal.rotation.set(0, 0, 0); step(pal, 0, 0); };
     const toShore = () => {
       if (!pal) return;
       scene.add(pal);
       const m = camp.position, p = ['follow', 'sit'].map(k => [slot(m, camp.heading, k), slot(m, camp.heading, k, -1)]).flat().find(q => camp.canStand(q.x, q.z)) || m;
-      put(pal, p.x, p.z);
+      put(pal, p.x, p.z); face = camp.heading; walking = false; stride = 0; lift = 0;
     };
     // 섬의 동물은 뱃사공에게서 조금 떨어진 곳에 둔다
     const spawn = i => {
@@ -116,35 +122,39 @@ const Animals = (() => {
           pal.position.y = 0.85 + Math.abs(Math.sin(t * 2)) * 0.04;
           return;
         }
-        const m = camp.position, p = pal.position;
-        let what = mode(camp.pose, fishing, camp.moving);
-        let to = slot(m, camp.heading, what);
-        if (!camp.canStand(to.x, to.z)) to = slot(m, camp.heading, what, -1);
+        const m = camp.position, p = pal.position, soft = r => 1 - Math.exp(-dt * r);
+        const what = mode(camp.pose, fishing, camp.moving);
+        // 따라갈 때는 뱃사공이 홱 돌아도 자리가 천천히 돌아간다
+        face = what === 'follow' ? turn(face, camp.heading, soft(3)) : camp.heading;
+        let to = slot(m, face, what);
+        if (!camp.canStand(to.x, to.z)) to = slot(m, face, what, -1);
         if (!camp.canStand(to.x, to.z)) to = { x: m.x, z: m.z };
-        const d = Math.hypot(to.x - p.x, to.z - p.z), far = d > (what === 'follow' ? 0.5 : 0.2);
-        let walking = false;
-        if (far) {
-          const n = Rest.walk(p, to, dt, camp.canStand, d > 4 ? 8 : 5.5);
-          walking = n.moving;
-          if (walking) { pal.rotation.y = Math.atan2(n.x - p.x, n.z - p.z); p.x = n.x; p.z = n.z; phase += dt * 13; }
+        const d = Math.hypot(to.x - p.x, to.z - p.z);
+        walking = gait(walking, d, what === 'follow' ? 0.9 : 0.35);
+        let moved = false, want = pal.rotation.y, tiltX = 0, tiltZ = 0, up = 0;
+        if (walking) {
+          const v = pace(d), n = Rest.walk(p, to, dt, camp.canStand, v);
+          moved = n.moving;
+          if (moved) { want = Math.atan2(n.x - p.x, n.z - p.z); p.x = n.x; p.z = n.z; phase += dt * v * 2.2; }
           // 막혔거나 너무 멀면 곁으로 데려온다
-          stuck = walking ? 0 : stuck + dt;
+          stuck = moved || d < 0.2 ? 0 : stuck + dt;
           if (stuck > 1.2 || d > 25) { p.x = to.x; p.z = to.z; stuck = 0; }
         }
-        step(pal, walking ? phase : null);
+        stride += ((moved ? 1 : 0) - stride) * soft(8);
+        step(pal, phase, stride);
         const y = ground(p.x, p.z);
-        pal.rotation.x = 0; pal.rotation.z = 0; p.y = y;
-        if (walking) { p.y = y + Math.abs(Math.sin(phase)) * 0.1; return; }
-        if (what === 'follow') { pal.rotation.y = Math.atan2(m.x - p.x, m.z - p.z); return; }
-        if (what === 'sleep') {
-          pal.rotation.y = camp.heading; pal.rotation.z = 1.15; p.y = y + 0.22 + Math.sin(t * 1.6) * 0.02;
-          zs.forEach((z, i) => { const k = (t * 0.35 + i / 3) % 1; z.visible = true; z.position.set(p.x + Math.sin(k * 5 + i) * 0.2, y + 0.9 + k * 1.4, p.z); z.scale.setScalar(0.25 + k * 0.35); z.material.opacity = Math.sin(k * Math.PI); });
-        } else if (what === 'dance') {
-          const beat = t * 6;
-          pal.rotation.y = Math.atan2(m.x - p.x, m.z - p.z) + Math.sin(t * 3) * 0.9; pal.rotation.z = Math.sin(beat) * 0.22; p.y = y + Math.abs(Math.sin(beat)) * 0.45;
-        } else if (what === 'watch' && bobber) {
-          pal.rotation.y = Math.atan2(bobber.x - p.x, bobber.z - p.z); pal.rotation.x = -0.18; p.y = y + 0.04;
-        } else { pal.rotation.y = camp.heading; pal.rotation.x = -0.12; p.y = y + Math.sin(t * 2) * 0.015; }
+        if (!walking) {
+          if (what === 'follow') want = Math.atan2(m.x - p.x, m.z - p.z);
+          else if (what === 'sleep') { want = camp.heading; tiltZ = 1.15; up = 0.22 + Math.sin(t * 1.6) * 0.02; }
+          else if (what === 'dance') { want = Math.atan2(m.x - p.x, m.z - p.z) + Math.sin(t * 3) * 0.9; tiltZ = Math.sin(t * 6) * 0.22; up = Math.abs(Math.sin(t * 6)) * 0.45; }
+          else if (what === 'watch' && bobber) { want = Math.atan2(bobber.x - p.x, bobber.z - p.z); tiltX = -0.18; up = 0.04; }
+          else { want = camp.heading; tiltX = -0.12; up = Math.sin(t * 2) * 0.015; }
+        }
+        pal.rotation.y = turn(pal.rotation.y, want, soft(9));
+        pal.rotation.x += (tiltX - pal.rotation.x) * soft(16); pal.rotation.z += (tiltZ - pal.rotation.z) * soft(16);
+        lift += (up - lift) * soft(16);
+        p.y = y + lift + Math.abs(Math.sin(phase)) * 0.035 * stride;
+        if (what === 'sleep' && !walking) zs.forEach((z, i) => { const k = (t * 0.35 + i / 3) % 1; z.visible = true; z.position.set(p.x + Math.sin(k * 5 + i) * 0.2, y + 0.9 + k * 1.4, p.z); z.scale.setScalar(0.25 + k * 0.35); z.material.opacity = Math.sin(k * Math.PI); });
       },
     };
   };
@@ -166,6 +176,6 @@ const Animals = (() => {
     return pics;
   };
 
-  return { LIST, eul, clean, mode, slot, make, create, pictures };
+  return { LIST, eul, turn, gait, pace, clean, mode, slot, make, create, pictures };
 })();
 if (typeof module !== 'undefined') module.exports = Animals;
