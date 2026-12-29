@@ -5,7 +5,7 @@
 
   // ---------- 저장 ----------
   const boat = { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 };
-  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), back: {}, coin: 0, own: [], wear: [], vol: { ...Sound.BASE }, sound: true, done: false };
+  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), back: {}, coin: 0, own: [], wear: [], bond: {}, giftAt: {}, vol: { ...Sound.BASE }, sound: true, done: false };
   let hasSave = false;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -18,6 +18,7 @@
       st.visit = Villagers.visited(s.visit, st.isl);
       st.gem = Secrets.clean(s.gem);
       Object.assign(st, Bag.load(s, { fish: st.fish, gem: st.gem, names: Fishing.FISH.map(f => f[0]), now: Date.now() }));
+      Object.assign(st, Play.load(s, Animals.LIST.length, Date.now()));
       for (const k in st.vol) if (s.vol && Number.isFinite(s.vol[k])) st.vol[k] = clamp(s.vol[k], 0, 100);
       st.done = st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length;
       hasSave = true;
@@ -135,8 +136,11 @@
     // 돛을 톡 누르면 자동으로 돌아간다
     if (trimming && trimming.id === e.pointerId) {
       const still = Math.hypot(e.clientX - trimming.x0, e.clientY - trimming.y0) < 10 && performance.now() - trimming.t < 500;
+      // 열린 동물 메뉴는 다른 곳을 누르면 닫힌다
+      if (!trimming.moved && still && !menu.hidden) { closePet(); trimming = null; tap = null; return; }
       // 돛 너머의 배를 누른 것이면 인사가 먼저다
       if (!trimming.moved && still && shipAt(e.clientX, e.clientY) && shipNear()) { trimming = null; tap = null; greet(); return; }
+      if (!trimming.moved && still && petAt(e.clientX, e.clientY)) { trimming = null; tap = null; openPet(); return; }
       if (!trimming.moved && still && boat.trim != null) { boat.trim = null; note('돛 자동', '돛이 바람을 알아서 받습니다.'); }
       trimming = null; tap = null; return;
     }
@@ -144,8 +148,9 @@
     const short = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 && performance.now() - tap.t < 500; tap = null;
     if (!short) return;
     if (document.body.classList.contains('sheet')) { openSheet(false); return; }
+    if (!menu.hidden) { closePet(); return; }
     if (inside) { roomTap(e.clientX, e.clientY); return; }
-    if (!shore) { if (shipAt(e.clientX, e.clientY)) greet(); return; }
+    if (!shore) { const boat2 = shipAt(e.clientX, e.clientY); if (!(boat2 && shipNear()) && petAt(e.clientX, e.clientY)) openPet(); else if (boat2) greet(); return; }
     const ray = new T.Raycaster(), p = new T.Vector3();
     ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam);
     let land = null;
@@ -166,7 +171,13 @@
     mid.project(cam);
     const close = !angler && mid.z < 1 && Math.hypot((mid.x + 1) / 2 * innerWidth - e.clientX, (1 - mid.y) / 2 * innerHeight - e.clientY) < 44;
     if ((hit && (!land || hit.distance < land.d + 1)) || (close && (!land || far < land.d + 4))) { goAboard(); return; }
-    if (land && !angler) { camp.goTo(land.x, land.z, true); pressed(); }
+    if (land && !angler) {
+      camp.goTo(land.x, land.z, true); pressed();
+      // 땅을 두 번 누르면 동물이 먼저 달려간다
+      const now = performance.now();
+      if (lastLand && now - lastLand.t < 450 && Math.hypot(e.clientX - lastLand.x, e.clientY - lastLand.y) < 40 && friends.palPosition && !friends.keeping && friends.doing !== 'hide') friends.start('call', { to: { x: land.x, z: land.z } });
+      lastLand = { t: now, x: e.clientX, y: e.clientY };
+    }
   });
   cv.addEventListener('pointermove', e => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -297,7 +308,7 @@
   // ---------- 섬에서 쉬기 ----------
   const nearIsland = () => World.ISLANDS.find(s => World.inland(s, boat.x, boat.z) * s.r > -22);
   const pressed = () => { [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']].forEach(([id, p]) => $(id).setAttribute('aria-pressed', camp.pose === p)); $('fireBtn').setAttribute('aria-pressed', camp.fire); $('restFishBtn').setAttribute('aria-pressed', !!shore && !!angler); };
-  const openSheet = v => { if (v) { openMixer(false); openWx(false); openMap(false); } document.body.classList.toggle('sheet', v); $('actBtn').setAttribute('aria-expanded', v); $('actBtn').setAttribute('aria-label', v ? '행동 메뉴 닫기' : '행동 메뉴 열기'); $('actBtn').textContent = v ? '▼' : '▲'; };
+  const openSheet = v => { if (v) { closePet(); openMixer(false); openWx(false); openMap(false); } document.body.classList.toggle('sheet', v); $('actBtn').setAttribute('aria-expanded', v); $('actBtn').setAttribute('aria-label', v ? '행동 메뉴 닫기' : '행동 메뉴 열기'); $('actBtn').textContent = v ? '▼' : '▲'; };
   const probe = new T.PerspectiveCamera();
   const moor = () => {
     const s = camp.island, m = camp.position, tall = innerWidth < innerHeight, d = tall ? 11 : 9.5, out = Math.atan2(shore.ox, shore.oz);
@@ -344,12 +355,12 @@
     note(greet ? `${s.name} 사람들이 반겨줘요` : `${s.name}에 내렸어요`, st.pals.includes(s.i) ? '땅을 누르면 걸어가요. 배를 누르면 다시 탑니다.' : `이 섬에는 ${Animals.LIST[s.i][1]} 친구가 살아요. 배를 누르면 다시 탑니다.`);
   };
   const goAboard = () => {
-    goOut(); goal = null; letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); recenter(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
+    goOut(); closePet(); goal = null; letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); recenter(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
     $('restT').textContent = '항해 메뉴'; $('restFishBtn').textContent = '낚시하기'; document.body.classList.remove('rest');
   };
   $('landBtn').onclick = goAshore; $('actBtn').onclick = () => openSheet(!document.body.classList.contains('sheet'));
   // 고르면 메뉴는 내려간다
-  const act = (id, f) => { $(id).onclick = () => { openSheet(false); if (id !== 'fireBtn' && id !== 'palsBtn') goal = null; f(); }; };
+  const act = (id, f) => { $(id).onclick = () => { openSheet(false); closePet(); if (id !== 'palsBtn') friends.stop(); if (id !== 'fireBtn' && id !== 'palsBtn') goal = null; f(); }; };
   // 켜진 행동을 다시 누르면 멈춘다
   act('restFishBtn', () => { if (angler) stopFishing(); else startFishing(); pressed(); });
   for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { const on = camp.pose === p; stopFishing(); camp.set(on ? 'stand' : p); if (p === 'guitar' && !on) Sound.newSong(); pressed(); });
@@ -434,14 +445,14 @@
   };
   // 섬에 함께 있는 동물과 주민
   const others = () => [
-    ...(friends.palPosition ? [{ p: friends.palPosition, r: 0.5, w: 0.25 }] : []),
+    ...(friends.palPosition && !friends.doing ? [{ p: friends.palPosition, r: 0.5, w: 0.25 }] : []),
     ...(friends.wildPosition ? [{ p: friends.wildPosition, r: 0.5, w: 1 }] : []),
     ...folk.list.map(f => ({ p: f.g.position, r: 0.75, w: 1 })),
   ];
 
   // ---------- 동물 친구 ----------
   const pals = $('pals');
-  const choose = i => { st.pal = i; friends.setPal(i); save(); };
+  const choose = i => { closePet(); st.pal = i; friends.setPal(i); save(); };
   const drawPals = () => {
     const pics = Animals.pictures(st.pals);
     $('palsT').textContent = `친구들 ${st.pals.length}/${Animals.LIST.length}`;
@@ -461,7 +472,7 @@
   $('meet').onclick = () => adopt();
   const adopt = () => {
     const i = friends.wildIndex; if (i < 0 || st.pals.includes(i)) return;
-    friends.adopt(); st.pals.push(i); st.pal = i; $('meet').hidden = true; document.body.classList.remove('meeting'); Sound.pickup();
+    closePet(); friends.adopt(); st.pals.push(i); st.pal = i; $('meet').hidden = true; document.body.classList.remove('meeting'); Sound.pickup();
     note(`${Animals.LIST[i][1]} 친구가 생겼어요`, '이제 함께 다녀요. ▲ 메뉴의 친구들에서 바꿀 수 있어요.'); save();
   };
   // 아직 친구가 아닌 동물 곁에 가면 함께하기를 보여준다
@@ -505,7 +516,7 @@
   const goIn = door => {
     if (inside || !shore) return;
     const i = camp.island.i, secret = !!door.secret, start = secret ? Secrets.START : Rooms.START;
-    letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false); hush(); goal = null; camp.set('stand'); pressed();
+    letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false); hush(); closePet(); friends.stop(); goal = null; camp.set('stand'); pressed();
     const g = new T.Group(), made = [];
     const walk = secret && i >= Newlands.BASE ? Newlands.walkway(i - Newlands.BASE) : null; // 정해진 길
     let host = null, loot = null, parts = {};
@@ -538,7 +549,7 @@
   };
   const goOut = () => {
     if (!inside) return;
-    letGo(); hush(); room.remove(inside.g);
+    letGo(); hush(); closePet(); room.remove(inside.g);
     // 뱃사공은 바깥의 것을 빌려 쓴 복사본이라 모양을 지우지 않는다
     for (const o of inside.made) o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (o !== inside.host) m.material.dispose(); } });
     glints.begin(); glints.end(); inside = null; $('roomT').hidden = true; document.body.classList.remove('indoor');
@@ -584,6 +595,7 @@
       const [x, y, z] = lootSpot();
       add({ x, y: 0, z }, y, unit * 1.3, () => (way ? walkAlong(way.points.length - 1, pickUp) : walkTo({ x: Secrets.LOOT.x, z: Secrets.LOOT.z + 1.1 }, pickUp)));
     }
+    if (inside.pal) add(inside.pal.position, 0.6, unit, openPet);
     for (const spot of roomSpots()) add({ x: spot.at[0], y: spot.at[1], z: spot.at[2] }, 0, unit * 1.4, () => goSpot(spot), spot);
     return list;
   };
@@ -671,6 +683,7 @@
         const n = Rest.walk(q, p, dt, roomStand, 3);
         if (n.moving) { pal.rotation.y = Math.atan2(n.x - q.x, n.z - q.z); q.x = n.x; q.z = n.z; hop = Math.abs(Math.sin(clock * 11)) * 0.08; }
       }
+      if (inside.petT > 0) { inside.petT -= dt; hop = Math.abs(Math.sin(clock * 11)) * 0.25; }
       q.y = hop;
     }
     if (host && host.position.y === 0) host.rotation.y = Animals.turn(host.rotation.y, Math.hypot(p.x - host.position.x, p.z - host.position.z) < 3.5 || inside.speak > 0 ? Math.atan2(p.x - host.position.x, p.z - host.position.z) : -0.45, 1 - Math.exp(-dt * 5));
@@ -688,11 +701,11 @@
   const pouch = $('bag');
   // mode: pouch(주머니) | gift(주민에게 선물) | shop(배와 거래)
   let mode = 'pouch', bagTab = 'sell', chosen = null, taker = null, port = 0;
-  const TABS = { pouch: [['sell', '팔 것'], ['own', '산 것']], gift: [['fish', '물고기'], ['gem', '보물']], shop: [['sell', '팔기'], ['buy', '사기']] };
+  const TABS = { pouch: [['sell', '팔 것'], ['own', '산 것']], gift: [['fish', '물고기'], ['gem', '보물']], shop: [['sell', '팔기'], ['buy', '사기']], feed: [['fish', '물고기']] };
   const fishCells = () => Fishing.FISH.filter(([n]) => st.bag.fish[n]).map(([n]) => ({ kind: 'fish', key: n, name: n, svg: Journal.fishSvg(n), n: st.bag.fish[n] }));
   const gemCells = () => st.bag.gem.map((n, i) => ({ kind: 'gem', key: i, name: Secrets.ITEMS[i][0], svg: Secrets.icon(i), n })).filter(o => o.n);
   const itemCell = (o, sub) => ({ kind: 'item', key: o.id, name: o.name, svg: `<i>${o.icon}</i>`, sub });
-  const bagItems = () => bagTab === 'fish' ? fishCells() : bagTab === 'gem' ? gemCells()
+  const bagItems = () => mode === 'feed' ? fishCells().filter(o => o.key !== '낡은 장화') : bagTab === 'fish' ? fishCells() : bagTab === 'gem' ? gemCells()
     : bagTab === 'own' ? Bag.ITEMS.filter(o => st.own.includes(o.id)).map(o => ({ ...itemCell(o, st.wear.includes(o.id) ? '착용 중' : o.who), on: st.wear.includes(o.id) }))
     : bagTab === 'buy' ? Bag.ITEMS.filter(o => o.ship === port).map(o => ({ ...itemCell(o, st.own.includes(o.id) ? '샀어요' : `🐚 ${o.price}`), off: st.own.includes(o.id) }))
     : [...fishCells(), ...gemCells()].map(o => (mode === 'shop' ? { ...o, sub: `🐚 ${Bag.price(o.kind, o.key, port)}` } : o));
@@ -700,14 +713,14 @@
   const drawBag = () => {
     const items = bagItems(), pick = items.find(o => `${o.kind}:${o.key}` === chosen && !o.off);
     const coin = `<small>🐚 ${st.coin}</small>`;
-    $('bagT').innerHTML = mode === 'gift' ? '무엇을 선물할까요?' : mode === 'shop' ? `${Ships.KINDS[port].name} ${coin}` : `주머니 ${coin}`;
-    [...$('bagTabs').children].forEach((b, i) => { const [t, label] = TABS[mode][i]; b.dataset.t = t; b.textContent = `${label} ${mode === 'shop' ? '' : count2(t)}`.trim(); b.setAttribute('aria-pressed', t === bagTab); });
+    $('bagT').innerHTML = mode === 'feed' ? '어떤 물고기를 줄까요?' : mode === 'gift' ? '무엇을 선물할까요?' : mode === 'shop' ? `${Ships.KINDS[port].name} ${coin}` : `주머니 ${coin}`;
+    [...$('bagTabs').children].forEach((b, i) => { b.hidden = !TABS[mode][i]; if (b.hidden) return; const [t, label] = TABS[mode][i]; b.dataset.t = t; b.textContent = `${label} ${mode === 'shop' ? '' : count2(t)}`.trim(); b.setAttribute('aria-pressed', t === bagTab); });
     $('bagGrid').replaceChildren(...items.map(o => {
       const b = document.createElement('button'), label = document.createElement('span');
       b.innerHTML = o.svg; label.textContent = o.name; b.append(label);
       if (o.sub) { const t = document.createElement('span'); t.textContent = o.sub; b.append(t); }
       if (o.n) { const num = document.createElement('b'); num.textContent = o.n; b.append(num); }
-      const act = mode === 'gift' || mode === 'shop' || o.kind === 'item';
+      const act = mode === 'gift' || mode === 'feed' || mode === 'shop' || o.kind === 'item';
       b.disabled = !act || !!o.off; b.setAttribute('aria-pressed', !!(o.on || chosen === `${o.kind}:${o.key}`));
       b.onclick = () => {
         if (mode === 'pouch') { st.wear = Bag.toggle(st.own, st.wear, o.key); redress(); save(); }
@@ -717,7 +730,8 @@
       return b;
     }));
     let tip = '', label = '', can = true;
-    if (!items.length) tip = bagTab === 'own' ? '아직 산 것이 없어요. 바다에서 배를 만나 보세요.' : bagTab === 'gem' ? '아직 보물이 없어요. 비밀 공간을 찾아보세요.' : bagTab === 'fish' ? '아직 물고기가 없어요. 낚시해 보세요.' : '아직 팔 것이 없어요. 낚시하거나 보물을 찾아보세요.';
+    if (mode === 'feed') { tip = items.length ? '' : '줄 물고기가 없어요. 낚시해 보세요.'; if (pick) label = `${pick.name} 1마리 주기`; }
+    else if (!items.length) tip = bagTab === 'own' ? '아직 산 것이 없어요. 바다에서 배를 만나 보세요.' : bagTab === 'gem' ? '아직 보물이 없어요. 비밀 공간을 찾아보세요.' : bagTab === 'fish' ? '아직 물고기가 없어요. 낚시해 보세요.' : '아직 팔 것이 없어요. 낚시하거나 보물을 찾아보세요.';
     else if (mode === 'pouch') tip = bagTab === 'own' ? '누르면 착용하고, 다시 누르면 벗어요.' : '물고기와 보물은 바다의 배에 팔거나 주민에게 선물해요.';
     else if (mode === 'shop') {
       tip = bagTab === 'buy' ? '산 물건은 주머니의 산 것에서 착용해요.' : port === 0 ? '상인선은 보물을 후하게 쳐줘요.' : port === 2 ? '어선은 물고기를 후하게 쳐줘요.' : '';
@@ -725,7 +739,7 @@
       else if (pick) label = `${pick.name} 1개 팔기 (+${Bag.price(pick.kind, pick.key, port)})`;
     } else if (pick) label = `${pick.name} 1개 선물하기`;
     $('bagP').textContent = tip; $('bagGive').hidden = !label; $('bagGive').textContent = label; $('bagGive').disabled = !can;
-    $('bagX').textContent = mode === 'gift' ? '그만두기' : '닫기';
+    $('bagX').textContent = mode === 'gift' || mode === 'feed' ? '그만두기' : '닫기';
   };
   const openBag = (m, extra) => {
     letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false);
@@ -750,6 +764,11 @@
       const next = Bag.give(st.bag, kind, key), reply = taker;
       if (!next || !reply) return;
       st.bag = next; save(); pouch.close(); reply(Bag.thanks(kind, key)); Sound.pickup(); return;
+    }
+    if (mode === 'feed') {
+      const next = Bag.give(st.bag, 'fish', key);
+      if (!next) return;
+      st.bag = next; pouch.close(); feed(); return;
     }
     const next = kind === 'item' ? Bag.buy(st, key) : Bag.sell(st, kind, key, port);
     if (!next) return;
@@ -824,6 +843,138 @@
   };
   redress();
 
+  // ---------- 함께 다니는 동물과 놀기 ----------
+  const menu = $('petMenu'), played = {};
+  let fetched = 0, rustle = 0, hinted2 = false, giftT = 0, lastLand = null;
+  const petName = () => Animals.LIST[st.pal][1];
+  // 동작이 화면에 보이는 쪽에서 일어나도록 카메라 위치를 함께 넘긴다
+  const petDo = (name, data) => friends.start(name, { ...data, eye: { x: cam.position.x, z: cam.position.z } });
+  // 눌렀을 때 친구가 있는 화면 좌표. 안 보이면 null.
+  const petV = new T.Vector3();
+  const petScreen = () => {
+    const room2 = !!inside, o = room2 ? inside.pal : st.pal >= 0 ? friends.pal : null;
+    if (!o) return null;
+    o.updateWorldMatrix(true, false); o.getWorldPosition(petV); petV.y += 0.55;
+    petV.project(room2 ? roomCam : cam);
+    return petV.z < 1 && Math.abs(petV.x) < 1.1 && Math.abs(petV.y) < 1.1 ? { x: (petV.x + 1) / 2 * innerWidth, y: (1 - petV.y) / 2 * innerHeight } : null;
+  };
+  const petAt = (x, y) => { const q = petScreen(); return !!q && Math.hypot(q.x - x, q.y - y) < (shore ? Math.max(40, Math.min(innerWidth, innerHeight) * 0.11) : 40); };
+  // 동물 위에 잠깐 떠오르는 ♥와 소리말
+  const float = (text, delay = 0, dx = 0) => {
+    const q = petScreen();
+    if (!q || !text) return;
+    const e = document.createElement('span'); e.className = text === '♥' ? 'float heart' : 'float'; e.textContent = text;
+    e.style.left = `${clamp(q.x + dx, 40, innerWidth - 40)}px`; e.style.top = `${clamp(q.y - 30, 30, innerHeight - 30)}px`; e.style.animationDelay = `${delay}s`;
+    e.addEventListener('animationend', () => e.remove()); $('hud').append(e);
+  };
+  const love = kind => {
+    if (st.pal < 0) return;
+    st.bond = Play.gain(st.bond, played, st.pal, kind, Date.now());
+    float('♥', 0.1, -22); float('♥', 0.35, 6); float('♥', 0.6, 26); save(); if (!menu.hidden) drawPet();
+  };
+  const closePet = () => { menu.hidden = true; };
+  let petView = 'main', petWhere = '';
+  const where = () => (inside ? 'room' : shore ? 'shore' : 'boat');
+  const openPet = () => { if (!playing || st.pal < 0 || angler) return; hush(); openSheet(false); openWx(false); openMap(false); openMixer(false); petView = 'main'; petWhere = where(); menu.hidden = false; drawPet(); placePet(); };
+  // 놀이를 시작하기 전에 일어서서 멈춘다
+  const ready2 = () => { closePet(); goal = null; camp.stop(); if (camp.perched) camp.unperch(); else if (camp.pose !== 'stand') camp.set('stand'); pressed(); };
+  const pat = () => {
+    closePet();
+    if (inside) inside.petT = 1.6; else if (!friends.keeping) petDo('pet'); // 안고 있거나 탄 채로도 쓰다듬는다
+    float(Play.VOICE[st.pal], 0.15); Sound.pickup(); love('pet');
+  };
+  const feed = () => { if (!friends.keeping) petDo('eat'); float('냠냠', 0.2); Sound.pickup(); love('feed'); };
+  const throwBall = () => { ready2(); petDo('ball', { onEnd: () => { love('ball'); petDo('found'); } }); };
+  const trick = name => { ready2(); petDo(name); Sound.pickup(); love('trick'); };
+  const RIDE = { 3: { size: 1.9, seat: 1, fwd: 0.1 }, 10: { size: 1.5, seat: 1.4, fwd: 0.35 } };
+  const special = () => {
+    const [kind, , word] = Play.SPECIALS[st.pal];
+    ready2();
+    if (kind === 'fetch') {
+      if (Date.now() - fetched < Play.FETCH_WAIT) { float('조금 쉬어야 해요'); return; }
+      petDo('fetch', { onEnd: () => { fetched = Date.now(); const n = Play.GIFT_FISH[Math.floor(Math.random() * Play.GIFT_FISH.length)]; st.bag = Bag.addFish(st.bag, n); float(`${n} +1`); Sound.pickup(); love('special'); } });
+      float(word, 1.8); return;
+    }
+    petDo(kind, RIDE[st.pal]);
+    float(kind === 'mimic' ? ['안녕!', '조개다!', '돛을 올려라!', '배고파!'][Math.floor(Math.random() * 4)] : word, 0.3);
+    Sound.pickup(); love('special');
+    // 등에 타면 한 번 산책을 나간다
+    if (kind === 'ride') {
+      const m = camp.position, a = Math.random() * 6.283;
+      const to = [9, 7, 5, 3].flatMap(d => [0, 1, -1, 2, -2, 3].map(b => ({ x: m.x + Math.sin(a + b) * d, z: m.z + Math.cos(a + b) * d }))).find(q => camp.canStand(q.x, q.z));
+      if (to) camp.goTo(to.x, to.z);
+    }
+  };
+  // 섬의 나무, 바위, 집, 지형지물 뒤에 숨는다. 걸어서 갈 수 있는 곳만 고른다.
+  const hideSpot = () => {
+    const m = camp.position, c = cam.position;
+    const list = camp.solids.map(o => ({ o, k: Math.random() })).sort((a, b) => a.k - b.k).map(e => e.o);
+    for (const [near, far, big] of [[7, 22, 2.2], [3.5, 40, 2.2], [3.5, 40, 99]]) for (const o of list) {
+      const d = Math.hypot(o.x - m.x, o.z - m.z);
+      if (d < near || d > far || o.r > big) continue;
+      const len = Math.hypot(o.x - c.x, o.z - c.z) || 1, ux = (o.x - c.x) / len, uz = (o.z - c.z) / len, side = Math.random() < 0.5 ? 1 : -1;
+      const back = (o.r + 0.3) * 0.3, out = (o.r + 0.3) * 0.95; // 뒤보다 옆으로 비켜 몸이 반쯤 보인다
+      const q = { x: o.x + ux * back - uz * side * out, z: o.z + uz * back + ux * side * out };
+      if (!camp.canStand(q.x, q.z)) continue;
+      const p = { x: m.x, z: m.z };
+      for (let n = 0; n < 400; n++) { const w = Rest.walk(p, q, 0.05, camp.canStand); if (!w.moving) break; p.x = w.x; p.z = w.z; }
+      if (Math.hypot(p.x - q.x, p.z - q.z) < 1.8) return q;
+    }
+    return null;
+  };
+  const hide = () => {
+    ready2();
+    const q = hideSpot();
+    if (!q) { float('숨을 곳이 없어요'); return; }
+    petDo('hide', q); rustle = 1;
+    if (!hinted2) { hinted2 = true; note('찾아서 눌러요', ''); }
+  };
+  const found = () => { if (friends.doing !== 'hide') return; petDo('found'); Sound.arrive(); love('hide'); };
+  const drawPet = () => {
+    if (st.pal < 0) { closePet(); return; }
+    const head = document.createElement('b'); head.textContent = `${Animals.LIST[st.pal][2]} ${petName()} ${Play.row(Play.hearts(st.bond, st.pal))}`;
+    const btn = (text, run, off) => { const b = document.createElement('button'); b.textContent = text; b.disabled = !!off; b.onclick = run; return b; };
+    const go2 = v => () => { petView = v; drawPet(); placePet(); };
+    let list;
+    if (petWhere === 'room') list = [btn('쓰다듬기', pat)];
+    else if (petWhere === 'boat') list = [btn('쓰다듬기', pat), btn('먹이', () => { closePet(); openBag('feed'); })];
+    else if (petView === 'play') list = [btn('공 던지기', throwBall), btn('숨바꼭질', hide), btn('뒤로', go2('main'))];
+    else if (petView === 'tricks') list = [...Play.TRICKS.map(([id, label, need]) => { const locked = Play.hearts(st.bond, st.pal) < need; return btn(locked ? `${label} ♡${need}` : label, () => trick(id), locked); }), btn('뒤로', go2('main'))];
+    else {
+      const held = friends.doing === 'hold', on = friends.keeping && !held;
+      list = [btn('쓰다듬기', pat), btn(held ? '내려놓기' : '안기', () => { closePet(); if (held) friends.stop(); else { ready2(); petDo('hold'); love('pet'); } }),
+        btn('먹이', () => { closePet(); openBag('feed'); }), btn('놀이', go2('play')), btn('재주', go2('tricks')),
+        btn(on ? '그만' : Play.SPECIALS[st.pal][1], on ? () => { closePet(); friends.stop(); } : special)];
+    }
+    menu.replaceChildren(head, ...list);
+  };
+  // 메뉴는 동물 위에. 위가 좁으면 아래에 둔다.
+  const placePet = () => {
+    if (menu.hidden) return;
+    const q = petScreen();
+    if (!q || petWhere !== where() || st.pal < 0) { closePet(); return; }
+    const w = menu.offsetWidth, h = menu.offsetHeight, above = q.y - h - 46;
+    const top = clamp(above > (innerHeight <= 480 ? 60 : 8) ? above : q.y + 36, 8, innerHeight - h - 8), edge = top < 230 ? 72 : 8; // 위쪽에서는 오른쪽 버튼을 비켜 둔다
+    menu.style.left = `${clamp(q.x - w / 2, 8, innerWidth - w - edge)}px`; menu.style.top = `${top}px`;
+  };
+  // 매 장면: 메뉴 따라가기, 숨은 동물의 부스럭, 하트가 가득 찬 친구의 선물
+  const petStep = dt => {
+    placePet();
+    if (friends.doing === 'hide') {
+      const q = friends.palPosition; rustle -= dt;
+      if (rustle <= 0 && q && Math.hypot(q.x - camp.position.x, q.z - camp.position.z) < 6) { rustle = 2; float('부스럭'); }
+    }
+    giftT -= dt;
+    if (giftT > 0 || !playing || !shore || inside || angler || st.pal < 0 || friends.doing || !menu.hidden || !petScreen()) return;
+    giftT = 3;
+    const g = Play.gift(st.bond, st.giftAt, st.pal, Date.now());
+    if (!g) return;
+    st.giftAt = g.at;
+    const what = g.coin ? `조개 +${g.coin}` : `${g.fish} +1`;
+    if (g.coin) st.coin += g.coin; else st.bag = Bag.addFish(st.bag, g.fish);
+    petDo('found'); note(`${petName()}의 선물`, what); float(what, 0.2); Sound.pickup(); save();
+  };
+
   // ---------- 섬에서 눌러서 하는 일 ----------
   const glints = Interact.sparkles(room), outGlints = Interact.sparkles(scene);
   let goal = null; // 걸어가서 할 일 {from, run, t}
@@ -834,6 +985,7 @@
     return { act, at, x: p.x, y: World.ground(camp.island, p.x, p.z) + h, z: p.z };
   };
   const useScenery = sc => {
+    friends.stop(); // 등에 탄 채로 지형물에 앉지 않게
     const { act, at } = sc;
     if (act.seat) {
       const [dx, h, dz] = act.seat, p = Interact.local(at, dx, dz);
@@ -874,6 +1026,8 @@
     if (m) for (const h of [1, 2.4]) add('mouth', m.hx, ground(m.hx, m.hz) + h, m.hz, unit, () => go(near(m, 0), () => goIn({ secret: true })));
     const w = friends.wildPosition;
     if (w && !st.pals.includes(i)) add('pal', w.x, w.y + 0.6, w.z, unit, () => go(near(w, 1.4), () => { if (friends.distance() < 4.5) adopt(); }));
+    const mine = friends.palPosition;
+    if (mine) add('mine', mine.x, mine.y + 0.55, mine.z, unit, friends.doing === 'hide' ? () => { if (Math.hypot(camp.position.x - mine.x, camp.position.z - mine.z) < 7) found(); else go(near(mine, 1.4), found); } : openPet);
     const sc = spotOf();
     // 앉아 있을 때 다시 누르면 일어난다
     if (sc) add('scenery', sc.x, sc.y, sc.z, unit * 1.2, () => { if (camp.perched) { camp.unperch(); pressed(); } else go(near(sc, 0.8), () => useScenery(sc)); });
@@ -929,7 +1083,7 @@
   let sure = 0;
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
-    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.bag = Bag.empty(); st.back = {}; st.coin = 0; st.own = []; st.wear = []; redress(); sea2.reset(); unship(); choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
+    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.bag = Bag.empty(); st.back = {}; st.coin = 0; st.own = []; st.wear = []; st.bond = {}; st.giftAt = {}; redress(); sea2.reset(); unship(); choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
     bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } count(); save(); book.close();
   };
 
@@ -973,7 +1127,7 @@
     for (const k in sight) sight[k] += ((aim[k] || 0) - sight[k]) * ease;
     const wind = Sim.windAt(st.wind), amp = calm ? 0.45 : 0.6 + wind.power * 0.4 + sight.rough * 0.25;
     if (inside) { // 집 안에서는 바깥이 멈춘다
-      roomStep(dt); Sound.stopSong(); Sound.update(clock, 0, wind.power * 0.4); showNote(dt);
+      roomStep(dt); placePet(); Sound.stopSong(); Sound.update(clock, 0, wind.power * 0.4); showNote(dt);
       saveT += dt; if (saveT > 5) { saveT = 0; save(); }
       return;
     }
@@ -1084,7 +1238,7 @@
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     // 계기
     if (playing) showNote(dt);
-    pointBoat(); pointSay(dt);
+    pointBoat(); pointSay(dt); petStep(dt);
     hud -= dt; if (hud < 0) {
       hud = 0.1; drawCompass(wind); $('windN').textContent = Sim.windName(rel); $('spd').textContent = `${(boat.speed * 0.8).toFixed(1)}노트`; $('sailBar').style.height = `${boat.sail * 100}%`;
       const n = World.ISLANDS.filter(s => !st.isl.includes(s.i)).map(s => Math.max(0, Math.hypot(s.x - boat.x, s.z - boat.z) - s.r)).sort((p, q) => p - q)[0];

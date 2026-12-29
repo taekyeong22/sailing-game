@@ -98,25 +98,31 @@ const Rest = (() => {
 
     let perched = null; // 지형지물에 앉기 전에 서 있던 곳
     const unperch = () => { if (!perched) return; man.position.x = perched.x; man.position.z = perched.z; perched = null; pose = 'stand'; stand(); };
+    let carry = false, seat = 0; // 안은 동물, 등에 탄 높이
     let island = null, target = null, pose = 'sit', lit = false, fishing = false, next = 0, strum = 0, phase = 0, solids = [];
     const ground = (x, z) => World.ground(island, x, z);
     const canStand = (x, z) => ground(x, z) >= 0.5 && !solids.some(o => Math.hypot(x - o.x, z - o.z) < o.r) && !(lit && Math.hypot(x - fire.position.x, z - fire.position.z) < 1.3);
-    const stand = () => { man.position.y = ground(man.position.x, man.position.z); };
+    const stand = () => { man.position.y = ground(man.position.x, man.position.z) + seat; };
     const show = moving => {
-      const p = moving ? 'walk' : fishing ? 'fish' : pose, up = p === 'walk' || p === 'stand';
+      const p = seat ? 'sit' : moving ? 'walk' : fishing ? 'fish' : pose, up = p === 'walk' || p === 'stand';
       lie.visible = p === 'lie'; upright.visible = p !== 'lie';
       torso.position.y = up ? 0.75 : 0; legs.forEach(l => { l.visible = up; }); sitLegs.visible = !up;
-      armsIdle.visible = p !== 'guitar' && p !== 'fish'; armsFish.visible = p === 'fish'; armsGuitar.visible = guitar.visible = p === 'guitar';
+      const hold = carry && p !== 'guitar' && p !== 'lie';
+      armsIdle.visible = p !== 'guitar' && p !== 'fish' && !hold; armsFish.visible = p === 'fish' || hold; armsGuitar.visible = guitar.visible = p === 'guitar';
       notes.forEach(n => { n.visible = p === 'guitar'; }); fire.visible = lit;
     };
 
     return {
       beach,
+      get solids() { return solids; },
+      // 동물을 안으면 두 팔을 앞으로, 등에 타면 높이 앉는다
+      carry(v) { carry = !!v; if (camp.visible) show(!!target); },
+      mount(h) { if (h === seat) return; seat = h; if (camp.visible) { if (!perched) stand(); show(!!target); } },
       get pose() { return pose; }, get fire() { return lit; }, get firePosition() { return fire.position; }, get island() { return island; }, position: man.position,
       get heading() { return man.rotation.y; }, clearOf: (x, z, pad) => !solids.some(o => Math.hypot(x - o.x, z - o.z) < o.r + pad), get moving() { return !!target; }, canStand: (x, z) => canStand(x, z),
       land(s, px, pz) {
         let spot = beach(s, px, pz);
-        island = s; target = null; perched = null; pose = 'stand'; lit = false; fishing = false; next = 0;
+        island = s; carry = false; seat = 0; target = null; perched = null; pose = 'stand'; lit = false; fishing = false; next = 0;
         // 집, 등대, 야자수는 지나갈 수 없다
         solids = islands.children.filter(o => o.isGroup && Math.hypot(o.position.x - s.x, o.position.z - s.z) < s.r * 1.6)
           .map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r || (s.kind === 'light' && Math.hypot(o.position.x - s.x, o.position.z - s.z) < 1 ? 7 : 3.6) }));

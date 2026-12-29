@@ -216,7 +216,7 @@ body:not(.rest) #sheet>div button{min-width:120px}
 /* 집 */
 #roomT[hidden]{display:none}
 #roomT{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);margin:0;padding:9px 18px;border-radius:12px;background:var(--paper);color:var(--ink);white-space:nowrap}
-.indoor #hud>:not(#note,#say,#roomT){display:none!important}
+.indoor #hud>:not(#note,#say,#roomT,#petMenu,.float){display:none!important}
 .indoor #note{top:64px;bottom:auto}
 /* 세로 화면에서는 안내창이 아래에 뜨므로 그 위로 올린다 */
 /* 가로 화면에서는 방을 가리지 않게 가장자리로 */
@@ -230,6 +230,8 @@ body:not(.rest) #sheet>div button{min-width:120px}
 /* 주머니: 소리 설정 바로 아래 */
 #hud #log button#bagBtn{position:absolute;right:0;top:calc(100% + 8px);width:52px;min-width:52px;height:52px;min-height:52px;padding:0;display:grid;place-items:center}
 #bagBtn svg{width:36px;height:36px}
+#hud #log button#soundBtn{width:52px;min-width:52px;height:52px;min-height:52px;padding:0;display:grid;place-items:center}
+#soundBtn svg{width:40px;height:40px}
 .mixing #hud #log button#bagBtn{visibility:hidden}
 #bag{width:min(460px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:16px;border:0;border-radius:10px;background:var(--paper);color:var(--ink);overflow:auto;text-align:center}
 #bag h2{margin:0 0 8px;font-size:22px}
@@ -256,3 +258,13 @@ body:not(.rest) #sheet>div button{min-width:120px}
 @media(orientation:landscape) and (max-height:500px){#bag{padding:10px 16px;width:min(600px,calc(100vw - 24px))}#bagGrid{grid-template-columns:repeat(8,1fr)}#bagGrid button{min-height:70px}#bagEnd{bottom:-10px;margin-bottom:-10px;padding-bottom:10px}}
 /* 태블릿 폭: 안내창이 주머니를 가리지 않게 */
 @media(min-width:701px) and (max-width:1100px) and (min-height:501px){#note{top:132px}}
+/* 함께 다니는 동물의 메뉴와 떠오르는 ♥ */
+#petMenu{position:fixed;z-index:5;width:196px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#petMenu[hidden],.bare #petMenu,.sheet #petMenu{display:none}
+#petMenu b{grid-column:1/-1;text-align:center;font-size:13px;color:#c8324c;background:#fdf3dcee;border-radius:9px;padding:3px}
+#petMenu button{min-width:0;min-height:40px;padding:0 2px;font-size:12px;line-height:1.25;word-break:keep-all;border-radius:9px;background:#12303fe6;color:#fdf3dc}
+#petMenu button:disabled{opacity:.55}
+.float{position:fixed;z-index:4;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-weight:700;font-size:17px;color:#fff;text-shadow:0 1px 4px #0f4152,0 0 2px #0f4152;animation:float 1.5s ease-out both}
+.float.heart{color:#ff6b81;font-size:24px}
+.bare .float{display:none}
+@keyframes float{0%{opacity:0;margin-top:0}15%{opacity:1}75%{opacity:1}100%{opacity:0;margin-top:-52px}}

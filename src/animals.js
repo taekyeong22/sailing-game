@@ -67,7 +67,8 @@ const Animals = (() => {
 
   // 배와 섬에 있는 동물을 관리한다
   const create = (scene, ship, camp) => {
-    const T = THREE;
+    const T = THREE, { lerp } = Sim;
+    let act = null, props = [], parts = null;
     let pal = null, palI = -1, wild = null, wildI = -1, aboard = true, stuck = 0, phase = 0, walking = false, stride = 0, face = 0, lift = 0;
     const c = document.createElement('canvas'); c.width = c.height = 64;
     { const x = c.getContext('2d'); x.font = 'bold 52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#0f4152'; x.strokeText('z', 32, 32); x.fillStyle = '#fff'; x.fillText('z', 32, 32); }
@@ -91,21 +92,176 @@ const Animals = (() => {
       for (const r of [6, 5, 7, 4]) { for (const d of [0.5, -0.5, 1.1, -1.1, 0, 1.8, -1.8, 2.6]) { const x = m.x + Math.sin(a + d) * r, z = m.z + Math.cos(a + d) * r; if (camp.canStand(x, z)) { p = { x, z }; break; } } if (p) break; }
       p = p || m; put(wild, p.x, p.z);
     };
+    // ---------- 눌러서 하는 동작과 특기 ----------
+    // 계속 이어지는 동작: 그만둘 때까지 걷거나 앉아도 유지된다
+    const KEEP = ['hold', 'shoulder', 'hat', 'ride'];
+    const LONG = { pet: 1.8, eat: 2.6, sit: 2.5, spin: 1.3, jump: 1, found: 1.4, lap: 7, paw: 2.5, hop3: 2.4, pounce: 2.2, sidestep: 4, fly: 5, slide: 3, roll: 3, mimic: 3, dig: 3.5, curl: 3, fetch: 5.5, flip: 1.3, puff: 3, hug: 4, onsen: 9, pillow: 9, shell: 3, head: 3, chorus: 4, call: 12, hide: Infinity, ball: 14 };
+    // 뱃사공의 자세를 바꾸는 특기
+    const POSE = { lap: 'sit', onsen: 'sit', pillow: 'lie' };
+    const prop = () => { const g = new T.Group(); scene.add(g); props.push(g); return g; };
+    const bit = (g, geo, color, x, y, z, opt) => World.add(g, geo, World.lambert(color, opt), x, y, z);
+    const stop = () => {
+      if (!act) return;
+      const a = act; act = null;
+      camp.carry(false); camp.mount(0);
+      if (POSE[a.name] && camp.pose === POSE[a.name]) camp.set('stand');
+      for (const g of props) { g.removeFromParent(); g.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
+      props = [];
+      if (parts) { for (const o of parts) { o.m.position.copy(o.p); o.m.quaternion.copy(o.q); } parts = null; }
+      if (!pal) return;
+      pal.scale.setScalar(SIZE); pal.rotation.x = pal.rotation.z = 0; lift = 0;
+      if (!aboard && !camp.canStand(pal.position.x, pal.position.z)) toShore();
+    };
+    const start = (name, data = {}) => {
+      if (!pal) return false;
+      stop();
+      if (!aboard && POSE[name]) camp.set(POSE[name]);
+      act = { name, t: 0, dur: LONG[name] || Infinity, ...data };
+      if (name === 'hold') camp.carry(true);
+      if (name === 'ride') camp.mount(act.seat);
+      if (aboard) return true;
+      const m = camp.position, h = camp.heading, f = { x: Math.sin(h), z: Math.cos(h) };
+      act.from = { x: pal.position.x, z: pal.position.z };
+      // 뱃사공에게 가려지지 않게 화면(eye) 쪽 곁에서 한다
+      const eye = act.eye, to0 = eye ? Math.atan2(eye.x - m.x, eye.z - m.z) : h;
+      act.front = [0.9, -0.9, 1.4, -1.4, 0.4, -0.4, 2.2, -2.2, 3.14].map(b => ({ x: m.x + Math.sin(to0 + b) * 1.7, z: m.z + Math.cos(to0 + b) * 1.7 })).find(q => camp.canStand(q.x, q.z)) || { x: m.x, z: m.z };
+      // 어깨는 화면에 보이는 쪽
+      act.side = eye && (eye.x - m.x) * f.z - (eye.z - m.z) * f.x < 0 ? -1 : 1;
+      if (name === 'eat') { const g = prop(); bit(g, new T.SphereGeometry(0.22, 10, 8), 0x7fa8c8, 0, 0, 0).scale.set(1.5, 0.6, 0.5); bit(g, new T.ConeGeometry(0.14, 0.22, 4), 0x7fa8c8, -0.4, 0, 0).rotation.z = -Math.PI / 2; act.food = g; }
+      if (name === 'ball') {
+        const g = prop(); bit(g, new T.SphereGeometry(0.24, 14, 10), 0xd8412f, 0, 0, 0); bit(g, new T.TorusGeometry(0.24, 0.05, 6, 20), 0xfff3d6, 0, 0, 0); act.ball = g;
+        const to = [7, 5.5, 4, 2.5].flatMap(d => [0, 0.5, -0.5, 1.2, -1.2, 2.2, -2.2, 3.14].map(b => ({ x: m.x + Math.sin(h + b) * d, z: m.z + Math.cos(h + b) * d }))).find(q => camp.canStand(q.x, q.z));
+        act.to = to || act.front; act.phase = 'fly';
+      }
+      if (name === 'fetch') {
+        const s = camp.island; let a = Math.atan2(m.x - s.x, m.z - s.z), r = Math.hypot(m.x - s.x, m.z - s.z);
+        while (r < s.r * 2 && World.ground(s, s.x + Math.sin(a) * r, s.z + Math.cos(a) * r) > -0.6) r += 0.5;
+        act.sea = { x: s.x + Math.sin(a) * (r + 1), z: s.z + Math.cos(a) * (r + 1) };
+        const g = prop(); bit(g, new T.SphereGeometry(0.24, 10, 8), 0x9fc4dd, 0, 0, 0).scale.set(1.5, 0.55, 0.45); g.visible = false; act.fish = g;
+      }
+      if (name === 'onsen') {
+        const g = prop(); g.position.set(m.x, ground(m.x, m.z), m.z);
+        for (let i = 0; i < 14; i++) bit(g, new T.DodecahedronGeometry(0.38), 0x8b8279, Math.cos(i * 0.449) * 2.1, 0.2, Math.sin(i * 0.449) * 2.1);
+        bit(g, new T.CylinderGeometry(2, 2, 0.12, 28), 0x9fe4e0, 0, 0.5, 0, { transparent: true, opacity: 0.72 });
+        act.steam = [0, 1, 2, 3, 4].map(() => bit(g, new T.SphereGeometry(0.22, 8, 6), 0xffffff, 0, 0, 0, { transparent: true, opacity: 0.4 }));
+      }
+      if (name === 'dig') act.sand = [0, 1, 2, 3, 4, 5].map(() => bit(prop(), new T.DodecahedronGeometry(0.12), 0xe2c98a, 0, 0, 0));
+      if (name === 'head') parts = pal.children.flatMap(c => (c.userData.deco ? c.children : [c])).filter(c => c.position.y > 0.72).map(c => ({ m: c, p: c.position.clone(), q: c.quaternion.clone() }));
+      return true;
+    };
+    const axis = new THREE.Vector3(0, 1, 0), spinQ = new THREE.Quaternion(), pivot = new THREE.Vector3();
+    // 한 장면만큼 동작을 진행한다
+    const drive = dt => {
+      const a = act; a.t += dt;
+      const m = camp.position, p = pal.position, h = camp.heading, fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h), k = Math.min(1, a.t / a.dur), t = a.t;
+      const up = camp.pose === 'stand' || camp.moving ? 0.75 : 0; // 뱃사공이 서 있는 높이
+      const toMan = () => Math.atan2(m.x - p.x, m.z - p.z), near = Math.min(1, t * 4);
+      const aside = { x: lerp(a.from.x, a.front.x, near), z: lerp(a.from.z, a.front.z, near) };
+      const lying = camp.pose === 'lie' && !camp.moving; // 누운 동안에는 낮은 자리에 둔다
+      // 뱃사공 기준 [옆, 높이, 앞] 자리에 올린다
+      const on = (side, y, fwd, size) => { p.set(m.x + rx * side + fx * fwd, m.y + y, m.z + rz * side + fz * fwd); pal.rotation.set(0, h, 0); if (size) pal.scale.setScalar(size); };
+      const at = (q, lift2 = 0) => { p.set(q.x, ground(q.x, q.z) + lift2, q.z); };
+      // 걸어가기. 막히면 곧장 옮긴다.
+      const go = (q, v) => {
+        const n = Rest.walk(p, q, dt, camp.canStand, v);
+        if (n.moving) { pal.rotation.y = Math.atan2(n.x - p.x, n.z - p.z); p.x = n.x; p.z = n.z; phase += dt * v * 2.2; step(pal, phase, 1); }
+        p.y = ground(p.x, p.z) + Math.abs(Math.sin(phase)) * 0.05;
+        return !n.moving;
+      };
+      // 제자리에서 하는 동작의 바탕: 뱃사공을 본다
+      const face2 = () => { at(aside); pal.rotation.set(0, toMan(), 0); step(pal, 0, 0); };
+      switch (a.name) {
+        case 'pet': case 'found': face2(); pal.rotation.z = Math.sin(t * 9) * 0.14; p.y += Math.abs(Math.sin(t * 6)) * (a.name === 'found' ? 0.6 : 0.12); break;
+        case 'eat': at(a.front); pal.rotation.set(Math.max(0, Math.sin(t * 8)) * 0.28, toMan(), 0); a.food.position.set(p.x + (m.x - p.x) * 0.4, ground(p.x, p.z) + 0.3, p.z + (m.z - p.z) * 0.4); a.food.scale.setScalar(Math.max(0.01, 1 - k)); break;
+        case 'sit': face2(); pal.rotation.x = -0.45 * Math.min(1, t * 4); break;
+        case 'spin': face2(); pal.rotation.y += k * 12.566; break;
+        case 'jump': face2(); p.y += Math.sin(k * Math.PI) * 1.4; break;
+        case 'paw': face2(); pal.rotation.x = -0.4; pal.rotation.z = Math.sin(t * 7) * 0.18; break;
+        case 'hop3': { face2(); const n = Math.min(2, Math.floor(k * 3)); p.y += Math.abs(Math.sin(k * 3 * Math.PI)) * (0.6 + n * 0.7); break; }
+        case 'pounce': { at({ x: lerp(a.from.x, a.front.x, Math.min(1, k * 1.8)), z: lerp(a.from.z, a.front.z, Math.min(1, k * 1.8)) }, k < 0.55 ? Math.sin(k / 0.55 * Math.PI) * 2 : -0.25); pal.rotation.set(k < 0.55 ? k * 2.6 : 1.5, toMan(), 0); break; }
+        case 'sidestep': { const s = Math.sin(t * 3) * 1.1; at({ x: a.front.x + rx * s, z: a.front.z + rz * s }, Math.abs(Math.sin(t * 9)) * 0.2); pal.rotation.set(0, h + Math.PI, Math.sin(t * 6) * 0.25); step(pal, t * 14, 1); break; }
+        case 'fly': { const b = t * 3; p.set(m.x + Math.sin(b) * 1.8, m.y + 2.4 + up + Math.sin(t * 5) * 0.25, m.z + Math.cos(b) * 1.8); pal.rotation.set(0, b + Math.PI / 2, -0.4); break; }
+        case 'slide': { const s = Math.sin(k * Math.PI), q = { x: a.front.x + fx * s * 4, z: a.front.z + fz * s * 4 }; at(camp.canStand(q.x, q.z) ? q : a.front, 0.1); pal.rotation.set(1.35, k < 0.5 ? h : h + Math.PI, 0); break; }
+        case 'roll': { const s = Math.sin(k * 6.283) * 2, q = { x: a.front.x + rx * s, z: a.front.z + rz * s }; if (camp.canStand(q.x, q.z)) at(q, 0.35); pal.rotation.set(0, h + Math.PI, -s * 3.1); break; }
+        case 'mimic': face2(); pal.rotation.z = Math.sin(t * 8) * 0.2; p.y += Math.abs(Math.sin(t * 8)) * 0.15; break;
+        case 'dig': at(a.front); pal.rotation.set(0.55 + Math.sin(t * 18) * 0.15, h, 0); a.sand.forEach((s, i) => { const u = (t * 1.8 + i / 6) % 1; s.position.set(p.x - fx * u * 1.3 + rx * (i - 2.5) * 0.16, ground(p.x, p.z) + Math.sin(u * Math.PI) * 0.9, p.z - fz * u * 1.3 + rz * (i - 2.5) * 0.16); }); break;
+        case 'curl': face2(); { const c = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2); pal.scale.set(SIZE, SIZE * (1 - 0.3 * c), SIZE * (1 - 0.3 * c)); pal.rotation.x = k > 0.3 && k < 0.8 ? (k - 0.3) * 12.566 : 0; p.y += 0.2; } break;
+        case 'flip': face2(); p.y += Math.sin(k * Math.PI) * 2; pal.rotation.x = -k * 6.283; break;
+        case 'puff': { face2(); const s = 1 + Math.abs(Math.sin(t * 5)) * 0.45; pal.scale.set(SIZE * s, SIZE * (2 - s * 0.95), SIZE * s); break; }
+        case 'shell': { face2(); const s = k < 0.25 ? 1 - k * 2.6 : k < 0.75 ? 0.35 : 0.35 + (k - 0.75) * 2.6; pal.scale.set(SIZE, SIZE * s, SIZE); break; }
+        case 'head': {
+          face2();
+          spinQ.setFromAxisAngle(axis, Math.sin(k * 6.283) * 2.8);
+          // 머리 조각만 목을 축으로 돌린다
+          let z = 0; for (const o of parts) z += o.p.z; pivot.set(0, 0, z / (parts.length || 1));
+          for (const o of parts) { o.m.position.copy(o.p).sub(pivot).applyQuaternion(spinQ).add(pivot); o.m.quaternion.copy(spinQ).multiply(o.q); }
+          break;
+        }
+        case 'chorus': face2(); pal.scale.set(SIZE * (1 + Math.abs(Math.sin(t * 7)) * 0.2), SIZE, SIZE); p.y += Math.abs(Math.sin(t * 3.5)) * 0.35; break;
+        case 'lap': on(0, 0.3, 0.55, SIZE * 0.8); pal.rotation.set(0, h + Math.PI / 2, Math.sin(t * 2.4) * 0.05); break;
+        case 'hug': on(0, up ? 0.35 : 0, 0.85, SIZE * 1.5); pal.rotation.set(-0.15, h + Math.PI, Math.sin(t * 2) * 0.1); break;
+        case 'onsen': on(1.15, 0.05, 0.1); p.y = ground(m.x, m.z) + 0.25 + Math.sin(t * 2) * 0.04; pal.rotation.y = h - 0.3; a.steam.forEach((s, i) => { const u = (t * 0.35 + i / 5) % 1; s.position.set(Math.sin(i * 2.5) * 1.3, 0.7 + u * 2, Math.cos(i * 2.5) * 1.3); s.scale.setScalar(Math.sin(u * Math.PI)); }); break;
+        case 'pillow': on(0, 0, -1.55, SIZE * 1.2); pal.rotation.set(0, h + Math.PI / 2, 0); pal.scale.y = SIZE * (0.75 + Math.sin(t * 1.6) * 0.03); break;
+        case 'hold': on(0, lying ? 0.7 : 0.55 + up, lying ? 0 : 0.6, SIZE * 0.7); pal.rotation.y = h + 0.6; p.y += Math.sin(t * 2) * 0.03; break;
+        case 'shoulder': on(0.55 * a.side, lying ? 0.3 : 1.35 + up, lying ? -0.8 : 0.05, SIZE * 0.55); p.y += Math.abs(Math.sin(t * 2)) * 0.05; break;
+        case 'hat': on(0, lying ? 0.85 : 2.12 + up, lying ? -1.02 : 0, SIZE * 0.45); pal.rotation.y = h + Math.sin(t * 1.4) * 0.7; break;
+        case 'ride': { on(0, -camp.position.y + ground(m.x, m.z), a.fwd, a.size); if (camp.moving) { phase += dt * 9; step(pal, phase, 1); p.y += Math.abs(Math.sin(phase)) * 0.05; } else step(pal, 0, 0); break; }
+        case 'ball': {
+          const b = a.ball.position;
+          if (a.phase === 'fly') {
+            const u = Math.min(1, t / 0.8);
+            b.set(lerp(m.x, a.to.x, u), lerp(m.y + 1.8, ground(a.to.x, a.to.z) + 0.24, u) + Math.sin(u * Math.PI) * 2.2, lerp(m.z, a.to.z, u));
+            if (go(a.to, 7) && u >= 1) a.phase = 'back';
+            if (t > 6) a.phase = 'back';
+          } else {
+            const near = Math.hypot(m.x - p.x, m.z - p.z) < 1.7, stuck2 = go(a.front, 6);
+            b.set(p.x + Math.sin(pal.rotation.y) * 0.65, p.y + 0.6, p.z + Math.cos(pal.rotation.y) * 0.65);
+            if (near || stuck2) { a.done = true; a.dur = a.t; }
+          }
+          break;
+        }
+        case 'fetch': {
+          // 물가로 달려가 뛰어들고, 물고기를 물고 돌아온다
+          const out = Math.min(1, t / 2), back = Math.max(0, Math.min(1, (t - 3) / 2.2)), u = out - back;
+          const x = lerp(a.from.x, a.sea.x, u), z = lerp(a.from.z, a.sea.z, u), wet = World.ground(camp.island, x, z) < 0;
+          pal.rotation.set(wet && t > 2 && t < 3 ? 0.9 : 0, Math.atan2(a.sea.x - a.from.x, a.sea.z - a.from.z) + (back > 0 ? Math.PI : 0), 0);
+          p.set(x, Math.max(World.ground(camp.island, x, z), -0.25) + (t > 2 && t < 3 ? Math.sin((t - 2) * Math.PI) * 0.9 : 0), z);
+          phase += dt * 14; step(pal, phase, t < 2 || t > 3 ? 1 : 0);
+          a.fish.visible = t > 3; a.fish.position.set(p.x + Math.sin(pal.rotation.y) * 0.6, p.y + 0.55, p.z + Math.cos(pal.rotation.y) * 0.6); a.fish.rotation.y = pal.rotation.y + Math.PI / 2;
+          if (k >= 1) a.done = true;
+          break;
+        }
+        case 'call': {
+          const there = go(a.to, 8);
+          if (there) pal.rotation.y = toMan();
+          if (there && (Math.hypot(m.x - p.x, m.z - p.z) < 3.2 || !camp.moving)) a.dur = Math.min(a.dur, a.t + 0.6);
+          break;
+        }
+        case 'hide': p.set(a.x, ground(a.x, a.z), a.z); pal.rotation.set(0, toMan(), Math.sin(t * 5) * (Math.hypot(m.x - a.x, m.z - a.z) < 6 ? 0.12 : 0)); step(pal, 0, 0); break;
+      }
+      // 걷거나 자세를 바꾸면 제자리 동작은 그만둔다
+      const busy = !KEEP.includes(a.name) && !['ball', 'call', 'hide', 'fetch'].includes(a.name) && (camp.moving || (POSE[a.name] && camp.pose !== POSE[a.name]));
+      if (a.t >= a.dur || busy) { const done = a.onEnd, ok = a.done || a.t >= a.dur; stop(); if (done && ok) done(); }
+    };
     return {
+      start, stop,
+      get doing() { return act ? act.name : ''; },
+      get keeping() { return !!act && KEEP.includes(act.name); },
       setPal(i) {
         if (i === palI) return;
+        stop();
         drop(pal); pal = null; palI = i;
         if (i < 0) zs.forEach(z => { z.visible = false; });
         else { if (i === wildI) { drop(wild); wild = null; wildI = -1; } pal = build(i); if (aboard) toBoat(); else toShore(); }
         if (!aboard && !wild) spawn(camp.island.i);
       },
-      land(i) { aboard = false; toShore(); spawn(i); },
-      leave() { aboard = true; drop(wild); wild = null; wildI = -1; zs.forEach(z => { z.visible = false; }); toBoat(); },
+      land(i) { stop(); aboard = false; toShore(); spawn(i); },
+      leave() { stop(); aboard = true; drop(wild); wild = null; wildI = -1; zs.forEach(z => { z.visible = false; }); toBoat(); },
       // 함께 다니는 친구의 모형과 종류 (꾸미기)
       get pal() { return pal; },
       get palIndex() { return palI; },
       // 함께하기: 섬의 동물이 친구가 된다
-      adopt() { if (!wild) return; drop(pal); pal = wild; palI = wildI; wild = null; wildI = -1; },
+      adopt() { if (!wild) return; stop(); drop(pal); pal = wild; palI = wildI; wild = null; wildI = -1; },
       // 아직 따라오지 않는 섬 동물까지의 거리
       get wildIndex() { return wildI; },
       get wildPosition() { return wild ? wild.position : null; },
@@ -122,10 +278,13 @@ const Animals = (() => {
         }
         zs.forEach(z => { z.visible = false; });
         if (!pal) return;
+        if (act && !aboard) { drive(dt); return; }
         if (aboard) {
+          if (act) { act.t += dt; if (act.t >= act.dur) stop(); }
           // 낚시할 때는 찌가 있는 뱃전 쪽을 본다
           pal.rotation.y = fishing ? -Math.PI / 2 : Math.sin(t * 0.4) * 0.3;
-          pal.position.y = 0.85 + Math.abs(Math.sin(t * 2)) * 0.04;
+          pal.position.y = 0.85 + Math.abs(Math.sin(t * (act ? 8 : 2))) * (act ? 0.16 : 0.04);
+          pal.rotation.z = act ? Math.sin(t * 9) * 0.14 : 0;
           return;
         }
         const m = camp.position, p = pal.position, soft = r => 1 - Math.exp(-dt * r);
