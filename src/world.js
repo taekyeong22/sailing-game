@@ -288,12 +288,12 @@ const World = (() => {
       else for (let j = 0; j < 3; j++) balls.push([x + (rnd() - 0.5) * 1.8 * k, y + (3 + rnd()) * k, z + (rnd() - 0.5) * 1.8 * k, 1.5 * k, 1.3 * k, 1.5 * k, c]);
     };
     const palm = (s, lo = 0.3, hi = 0.9) => {
-      const [x, y, z] = spot(s, lo, hi), g = new T.Group(); g.position.set(x, y, z); g.rotation.y = rnd() * 6; G.add(g);
+      const [x, y, z] = spot(s, lo, hi), g = new T.Group(); g.position.set(x, y, z); g.rotation.y = rnd() * 6; g.userData.r = 0.9; G.add(g);
       for (let q = 0; q < 6; q++) add(g, new T.CylinderGeometry(0.28, 0.36, 1.6, 6), lambert(0x9a7048), q * q * 0.07, 0.6 + q * 1.4, 0, m => { m.rotation.z = -q * 0.09; });
       for (let q = 0; q < 8; q++) { const h = new T.Group(); h.position.set(1.95, 8.2, 0); h.rotation.y = q * 0.785; g.add(h); add(h, new T.ConeGeometry(0.75, 4.8, 4), lambert(q % 2 ? 0x5a9150 : 0x6fa04a), 2.2, -0.5, 0, m => { m.rotation.z = -Math.PI / 2 - 0.35; m.scale.z = 0.25; }); }
     };
     // (x, z) 땅 위에 놓는 묶음
-    const prop = (x, z, s, turn = 0) => { const g = new T.Group(); g.position.set(x, ground(s, x, z), z); g.rotation.y = turn; G.add(g); return g; };
+    const prop = (x, z, s, turn = 0, r = 0) => { const g = new T.Group(); g.userData.r = r; g.position.set(x, ground(s, x, z), z); g.rotation.y = turn; G.add(g); return g; };
     const block = (s, x, z, r) => { const n = Math.ceil(r * 1.8); for (let j = 0; j < n; j++) { const a = j / n * 6.283; prop(x + Math.cos(a) * (r - 2.6), z + Math.sin(a) * (r - 2.6), s); } };
     const GREEN = ['#2f6b4a', '#3b7a4c', '#285c46'], LEAF = ['#6fa04a', '#86ad4e', '#5a9150'];
     for (const s of ISLANDS) {
@@ -340,31 +340,32 @@ const World = (() => {
         anim.push(t => ps.forEach(q => { const k = (q.userData.o + t * 0.025) % 1; q.position.set(s.x + k * 26 + Math.sin(k * 9) * 3, s.h * 0.85 + k * 60, s.z + k * 12); q.scale.setScalar(4 + k * 13); q.material.opacity = 0.6 * (1 - k) * smooth(0, 0.12, k); }));
       } else if (s.kind === 'sand') {
         many(7, () => palm(s));
-        const x = s.x, z = s.z, u = new T.Group(); u.position.set(x, top, z); G.add(u);
+        const x = s.x, z = s.z, u = new T.Group(); u.position.set(x, top, z); u.userData.r = 1; G.add(u);
         add(u, new T.CylinderGeometry(0.1, 0.1, 5, 6), lambert(0xf7f1e3), 0, 2, 0);
         for (let j = 0; j < 8; j++) add(u, new T.ConeGeometry(3.2, 1.4, 1, 1, true, j * Math.PI / 4, Math.PI / 4), lambert(j % 2 ? 0xd8412f : 0xf7f1e3, { side: T.DoubleSide }), 0, 4.6, 0);
       } else if (s.kind === 'snow') {
         many(34, () => { const [x, y, z] = spot(s, 0.2, 0.85), k = 0.8 + rnd() * 0.8; trunks.push([x, y + 1.2 * k, z, k, k, k, '#6b4c38']); for (let j = 0; j < 3; j++) pines.push([x, y + (2.6 + j * 1.35) * k, z, (2.1 - j * 0.5) * k, 2.2 * k, (2.1 - j * 0.5) * k, j === 2 ? '#f4f8fb' : '#3d6f66']); });
         const snow = lambert(0xffffff), coal = lambert(0x333333);
-        for (const [dx, dz] of [[14, -36], [-18, -33]]) { const g = prop(s.x + dx, s.z + dz, s, Math.PI); add(g, new T.IcosahedronGeometry(1.6, 1), snow, 0, 1.3, 0); add(g, new T.IcosahedronGeometry(1.1, 1), snow, 0, 3.5, 0); add(g, new T.ConeGeometry(0.2, 0.9, 6), lambert(0xf08a30), 0, 3.6, 1.3, m => { m.rotation.x = Math.PI / 2; }); for (const k of [-0.35, 0.35]) add(g, new T.SphereGeometry(0.15, 6, 5), coal, k, 3.9, 0.95); add(g, new T.CylinderGeometry(0.7, 0.7, 1, 10), lambert(0xd8412f), 0, 4.8, 0); }
-        const ig = prop(s.x - 2, s.z - 38, s, Math.PI); add(ig, new T.SphereGeometry(4.2, 12, 6, 0, 6.3, 0, 1.6), lambert(0xe8f2f8), 0, 0, 0); add(ig, new T.CylinderGeometry(1.7, 1.7, 2.6, 10, 1, false, 0, Math.PI), lambert(0xd7e8f2), 0, 0, 3.9, m => { m.rotation.set(Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); }); add(ig, new T.CircleGeometry(1.2, 10), coal, 0, 0.6, 5.3);
+        for (const [dx, dz] of [[14, -36], [-18, -33]]) { const g = prop(s.x + dx, s.z + dz, s, Math.PI, 1.7); add(g, new T.IcosahedronGeometry(1.6, 1), snow, 0, 1.3, 0); add(g, new T.IcosahedronGeometry(1.1, 1), snow, 0, 3.5, 0); add(g, new T.ConeGeometry(0.2, 0.9, 6), lambert(0xf08a30), 0, 3.6, 1.3, m => { m.rotation.x = Math.PI / 2; }); for (const k of [-0.35, 0.35]) add(g, new T.SphereGeometry(0.15, 6, 5), coal, k, 3.9, 0.95); add(g, new T.CylinderGeometry(0.7, 0.7, 1, 10), lambert(0xd8412f), 0, 4.8, 0); }
+        const ig = prop(s.x - 2, s.z - 38, s, Math.PI, 4.6); add(ig, new T.SphereGeometry(4.2, 12, 6, 0, 6.3, 0, 1.6), lambert(0xe8f2f8), 0, 0, 0); add(ig, new T.CylinderGeometry(1.7, 1.7, 2.6, 10, 1, false, 0, Math.PI), lambert(0xd7e8f2), 0, 0, 3.9, m => { m.rotation.set(Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); }); add(ig, new T.CircleGeometry(1.2, 10), coal, 0, 0.6, 5.3);
       } else if (s.kind === 'bamboo') {
         many(70, () => { const [x, , z] = spot(s, 0.22, 0.95); for (let j = 0; j < 3; j++) { const bx = x + rnd() * 2.4 - 1.2, bz = z + rnd() * 2.4 - 1.2, by = ground(s, bx, bz), k = 1.8 + rnd() * 1.4; trunks.push([bx, by + 1.7 * k, bz, 0.7, k, 0.7, '#7fae4a']); balls.push([bx, by + 3.5 * k, bz, 0.9, 0.55, 0.9, '#9bc45a']); } });
         const g = prop(s.x + 6, s.z - 40, s); add(g, new T.CylinderGeometry(4.6, 4.6, 0.7, 6), lambert(0x9a7048), 0, 0.4, 0); for (let j = 0; j < 6; j++) add(g, new T.CylinderGeometry(0.25, 0.25, 4, 6), lambert(0xb84a3a), Math.cos(j * 1.047) * 3.8, 2.6, Math.sin(j * 1.047) * 3.8); add(g, new T.ConeGeometry(6, 2.8, 6), lambert(0x3d5a50), 0, 5.8, 0); add(g, new T.SphereGeometry(0.5, 8, 6), lambert(0xf2c14e), 0, 7.4, 0);
       } else if (s.kind === 'maple') {
         many(80, () => tree(s, 'ball', ['#d8452f', '#e8772e', '#f0a830', '#b8322a', '#d9612b']));
         const red = lambert(0xc4432f), g = new T.Object3D(); g.position.set(s.x, ground(s, s.x, s.z - 46), s.z - 46); G.add(g);
-        for (const k of [-6, 6]) prop(s.x + k, s.z - 46, s);
+        for (const k of [-3.4, 3.4]) prop(s.x + k, s.z - 46, s, 0, 0.9);
         for (const k of [-3.4, 3.4]) add(g, new T.CylinderGeometry(0.45, 0.5, 8, 8), red, k, 3.6, 0); add(g, new T.BoxGeometry(10.5, 0.8, 1), red, 0, 7.6, 0); add(g, new T.BoxGeometry(8.4, 0.5, 0.7), red, 0, 6.2, 0);
       } else if (s.kind === 'pirate') {
         many(16, () => palm(s, 0.25, 0.8));
         const wood = lambert(0x8a5a34), gold = lambert(0xf2c14e, { emissive: 0x8a6a10, emissiveIntensity: 0.5 });
-        const c = prop(s.x + 6, s.z - 38, s, 2.8); add(c, new T.BoxGeometry(4, 2, 2.6), wood, 0, 1, 0); add(c, new T.CylinderGeometry(1.3, 1.3, 4, 10, 1, false, 0, Math.PI), wood, 0, 2.3, -1, m => { m.rotation.set(-0.7, 0, Math.PI / 2); }); for (let j = 0; j < 14; j++) add(c, new T.IcosahedronGeometry(0.45, 0), gold, rnd() * 3 - 1.5, 2.1 + rnd() * 0.5, rnd() * 1.6 - 0.6);
+        const c = prop(s.x + 6, s.z - 38, s, 2.8, 2.6); add(c, new T.BoxGeometry(4, 2, 2.6), wood, 0, 1, 0); add(c, new T.CylinderGeometry(1.3, 1.3, 4, 10, 1, false, 0, Math.PI), wood, 0, 2.3, -1, m => { m.rotation.set(-0.7, 0, Math.PI / 2); }); for (let j = 0; j < 14; j++) add(c, new T.IcosahedronGeometry(0.45, 0), gold, rnd() * 3 - 1.5, 2.1 + rnd() * 0.5, rnd() * 1.6 - 0.6);
         const w = prop(s.x - 18, s.z - 40, s, 0.5); w.position.y = 0.4;
-        for (const k of [-5.5, 5.5]) prop(s.x - 18 + Math.sin(0.5) * k, s.z - 40 + Math.cos(0.5) * k, s); add(w, new T.BoxGeometry(3, 0.8, 16), wood, 0, 0, 0); for (let j = -3; j <= 3; j++) for (const k of [-1, 1]) add(w, new T.BoxGeometry(0.45, 5, 0.6), wood, k * 2.3, 2, j * 2.2, m => { m.rotation.z = -k * 0.45; }); add(w, new T.CylinderGeometry(0.3, 0.35, 13, 8), wood, 0, 6, 0, m => { m.rotation.z = 0.25; }); add(w, new T.BoxGeometry(4, 2.6, 0.15), lambert(0x2b2b2b), 0.5, 11, 0); add(w, new T.SphereGeometry(0.6, 8, 6), lambert(0xf7f1e3), 0.5, 11, 0.2);
+        w.userData.r = 2.6;
+        for (const k of [-6, -3, 3, 6]) prop(s.x - 18 + Math.sin(0.5) * k, s.z - 40 + Math.cos(0.5) * k, s, 0, 2.6); add(w, new T.BoxGeometry(3, 0.8, 16), wood, 0, 0, 0); for (let j = -3; j <= 3; j++) for (const k of [-1, 1]) add(w, new T.BoxGeometry(0.45, 5, 0.6), wood, k * 2.3, 2, j * 2.2, m => { m.rotation.z = -k * 0.45; }); add(w, new T.CylinderGeometry(0.3, 0.35, 13, 8), wood, 0, 6, 0, m => { m.rotation.z = 0.25; }); add(w, new T.BoxGeometry(4, 2.6, 0.15), lambert(0x2b2b2b), 0.5, 11, 0); add(w, new T.SphereGeometry(0.6, 8, 6), lambert(0xf7f1e3), 0.5, 11, 0.2);
       } else if (s.kind === 'desert') {
         const cactus = lambert(0x4f8a55);
-        many(13, () => { const [x, , z] = spot(s, 0.2, 0.7), g = prop(x, z, s, rnd() * 6), k = 0.8 + rnd() * 0.7; g.scale.setScalar(k); add(g, new T.CylinderGeometry(0.7, 0.8, 7, 8), cactus, 0, 3.4, 0); for (const [d, y] of [[1, 3.6], [-1, 4.6]]) { add(g, new T.CylinderGeometry(0.42, 0.42, 1.8, 8), cactus, d * 1.2, y, 0, m => { m.rotation.z = Math.PI / 2; }); add(g, new T.CylinderGeometry(0.42, 0.42, 2.6, 8), cactus, d * 2, y + 1.2, 0); } });
+        many(13, () => { const [x, , z] = spot(s, 0.2, 0.7), g = prop(x, z, s, rnd() * 6), k = 0.8 + rnd() * 0.7; g.scale.setScalar(k); g.userData.r = 2.2 * k; add(g, new T.CylinderGeometry(0.7, 0.8, 7, 8), cactus, 0, 3.4, 0); for (const [d, y] of [[1, 3.6], [-1, 4.6]]) { add(g, new T.CylinderGeometry(0.42, 0.42, 1.8, 8), cactus, d * 1.2, y, 0, m => { m.rotation.z = Math.PI / 2; }); add(g, new T.CylinderGeometry(0.42, 0.42, 2.6, 8), cactus, d * 2, y + 1.2, 0); } });
         const stone = lambert(0xd9b46c);
         for (const [dx, dz, k] of [[8, 4, 1], [-14, 12, 0.65]]) { const g = prop(s.x + dx, s.z + dz, s); add(g, new T.ConeGeometry(14 * k, 17 * k, 4), stone, 0, 8 * k, 0, m => { m.rotation.y = 0.78; }); block(s, s.x + dx, s.z + dz, 11 * k); }
       } else if (s.kind === 'mushroom') {
@@ -372,7 +373,7 @@ const World = (() => {
         const stem = lambert(0xf2e8d5), dot = lambert(0xffffff, { emissive: 0xbff5ff, emissiveIntensity: 0.5 });
         const caps = [0xd8413f, 0x9b59c6, 0x3fb6c9, 0xf08a3c].map(c => lambert(c, { emissive: c, emissiveIntensity: 0.25 }));
         anim.push((t, n) => caps.forEach(m => { m.emissiveIntensity = 0.12 + n * 0.9; }));
-        many(26, i => { const [x, , z] = i < 6 ? [s.x + (i - 3) * 8, 0, s.z - 32 - (i % 2) * 6] : spot(s, 0.2, 0.85), g = prop(x, z, s), k = 0.5 + rnd() * 1.2; g.scale.setScalar(k); add(g, new T.CylinderGeometry(0.7, 1, 5, 8), stem, 0, 2.4, 0); add(g, new T.SphereGeometry(3, 12, 6, 0, 6.3, 0, 1.6), caps[i % 4], 0, 4.6, 0, m => m.scale.y = 0.75); for (let j = 0; j < 5; j++) add(g, new T.SphereGeometry(0.32, 6, 5), dot, Math.cos(j * 1.26) * 2, 6.2, Math.sin(j * 1.26) * 2); });
+        many(26, i => { const [x, , z] = i < 6 ? [s.x + (i - 3) * 8, 0, s.z - 32 - (i % 2) * 6] : spot(s, 0.2, 0.85), g = prop(x, z, s), k = 0.5 + rnd() * 1.2; g.scale.setScalar(k); g.userData.r = 1.4 * k; add(g, new T.CylinderGeometry(0.7, 1, 5, 8), stem, 0, 2.4, 0); add(g, new T.SphereGeometry(3, 12, 6, 0, 6.3, 0, 1.6), caps[i % 4], 0, 4.6, 0, m => m.scale.y = 0.75); for (let j = 0; j < 5; j++) add(g, new T.SphereGeometry(0.32, 6, 5), dot, Math.cos(j * 1.26) * 2, 6.2, Math.sin(j * 1.26) * 2); });
       } else if (s.kind === 'falls') {
         many(55, () => tree(s, 'ball', ['#3f8a55', '#57a05c', '#2f7048'], 0.18, 0.55)); many(20, () => tree(s, 'pine', GREEN, 0.55, 0.9));
         const water = new T.MeshBasicMaterial({ color: 0xdff6fb, transparent: true, opacity: 0.85, side: T.DoubleSide }), foamy = lambert(0xffffff, { transparent: true, opacity: 0.8 });
@@ -386,9 +387,9 @@ const World = (() => {
       } else if (s.kind === 'ruins') {
         many(18, () => tree(s, 'ball', LEAF, 0.4, 0.95));
         const stone = lambert(0xc9c2b2), moss = lambert(0x8fa06a);
-        for (let j = 0; j < 12; j++) { const a = j / 12 * 6.283, g = prop(s.x + Math.cos(a) * 22, s.z + Math.sin(a) * 22, s), h = j % 3 ? 4 + (j % 5) * 2 : 12; add(g, new T.CylinderGeometry(1.2, 1.4, h, 8), stone, 0, h / 2, 0); add(g, new T.BoxGeometry(3.4, 0.9, 3.4), j % 2 ? stone : moss, 0, h + 0.3, 0); }
+        for (let j = 0; j < 12; j++) { const a = j / 12 * 6.283, g = prop(s.x + Math.cos(a) * 22, s.z + Math.sin(a) * 22, s, 0, 1.9), h = j % 3 ? 4 + (j % 5) * 2 : 12; add(g, new T.CylinderGeometry(1.2, 1.4, h, 8), stone, 0, h / 2, 0); add(g, new T.BoxGeometry(3.4, 0.9, 3.4), j % 2 ? stone : moss, 0, h + 0.3, 0); }
         const g = new T.Object3D(); g.position.set(s.x, ground(s, s.x, s.z - 36), s.z - 36); G.add(g); // Group 이 아니라서 걷기를 막지 않는다
-        for (const k of [-6.5, 6.5]) prop(s.x + k, s.z - 36, s);
+        for (const k of [-4, 4]) prop(s.x + k, s.z - 36, s, 0, 1.8);
         for (const k of [-4, 4]) add(g, new T.BoxGeometry(2.4, 10, 2.4), stone, k, 5, 0); add(g, new T.BoxGeometry(12, 2, 3), moss, 0, 10.8, 0);
         const t = prop(s.x, s.z, s); for (let j = 0; j < 4; j++) add(t, new T.BoxGeometry(10 - j * 2.2, 2, 10 - j * 2.2), stone, 0, 1 + j * 2, 0);
         block(s, s.x, s.z, 6);

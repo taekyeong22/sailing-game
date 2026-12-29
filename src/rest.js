@@ -104,20 +104,24 @@ const Rest = (() => {
     return {
       beach,
       get pose() { return pose; }, get fire() { return lit; }, get island() { return island; }, position: man.position,
+      get heading() { return man.rotation.y; }, get moving() { return !!target; }, canStand: (x, z) => canStand(x, z),
       land(s, px, pz) {
-        const spot = beach(s, px, pz);
+        let spot = beach(s, px, pz);
         island = s; target = null; pose = 'sit'; lit = false; fishing = false; next = 0; seen.x = 1e9;
         // 집, 등대, 야자수는 지나갈 수 없다
         solids = islands.children.filter(o => o.isGroup && Math.hypot(o.position.x - s.x, o.position.z - s.z) < s.r * 1.6)
-          .map(o => ({ x: o.position.x, z: o.position.z, r: s.kind === 'light' && Math.hypot(o.position.x - s.x, o.position.z - s.z) < 1 ? 7 : s.kind === 'sand' ? 1 : 3.6 }));
-        man.position.set(spot.x, 0, spot.z); stand(); man.rotation.y = Math.atan2(spot.ox, spot.oz) + 0.6;
+          .map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r || (s.kind === 'light' && Math.hypot(o.position.x - s.x, o.position.z - s.z) < 1 ? 7 : 3.6) }));
         // 큰 바위와 문바위도 막는다
         const Q = new T.Vector3(), S = new T.Vector3(), q = new T.Quaternion(), m = new T.Matrix4();
         for (const o of islands.children) {
           if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.decompose(Q, q, S); const r = Math.max(S.x, S.z); if (o.geometry.type === 'DodecahedronGeometry' && r > 1.5 && Math.hypot(Q.x - s.x, Q.z - s.z) < s.r * 1.6) solids.push({ x: Q.x, z: Q.z, r: r * (o.geometry.parameters.radius || 1) }); }
           else if (o.isMesh && o.geometry.type === 'DodecahedronGeometry' && Math.hypot(o.position.x - s.x, o.position.z - s.z) < s.r && o.position.y - o.scale.y < ground(o.position.x, o.position.z) + 2) solids.push({ x: o.position.x, z: o.position.z, r: Math.max(o.scale.x, o.scale.z) * (o.geometry.parameters.radius || 1) });
         }
+        // 내릴 자리에 물건이 있으면 물가를 따라 옆으로 비켜 내린다
+        const inside = p => solids.some(o => Math.hypot(o.x - p.x, o.z - p.z) <= o.r), a = Math.atan2(spot.oz, spot.ox);
+        for (let k = 1; k <= 24 && inside(spot); k++) { const b = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.12; spot = beach(s, s.x + Math.cos(b) * s.r, s.z + Math.sin(b) * s.r); }
         solids = solids.filter(o => Math.hypot(o.x - spot.x, o.z - spot.z) > o.r);
+        man.position.set(spot.x, 0, spot.z); stand(); man.rotation.y = Math.atan2(spot.ox, spot.oz) + 0.6;
         mark.visible = false; camp.visible = true; show(false);
         return spot;
       },

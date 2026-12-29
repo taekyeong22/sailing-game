@@ -55,8 +55,9 @@
   <section id="rest">
     <button id="actBtn" aria-expanded="false" aria-controls="sheet" aria-label="행동 메뉴 열기">▲</button>
     <div id="sheet"><p id="restT">항해 메뉴</p>
-    <div><button id="sitBtn">앉기</button><button id="lieBtn">눕기</button><button id="guitarBtn">기타 치기</button><button id="fireBtn">모닥불</button><button id="restFishBtn">낚시하기</button><button id="backBtn">배로 돌아가기</button></div></div>
+    <div><button id="sitBtn">앉기</button><button id="lieBtn">눕기</button><button id="guitarBtn">기타 치기</button><button id="fireBtn">모닥불</button><button id="restFishBtn">낚시하기</button><button id="palsBtn">친구들</button><button id="backBtn">배로 돌아가기</button></div></div>
   </section>
+  <section id="meet" hidden role="status"><span id="meetT"></span><button id="meetBtn">함께하기</button></section>
   <section id="fish" hidden role="status"><h2 id="fishT"></h2><p id="fishP"></p><div><button id="pullBtn">당기기</button><button id="stopBtn">그만하기</button></div></section>
   <section id="mixer" hidden aria-label="소리 설정">
     <b>소리 설정</b>
@@ -75,6 +76,13 @@
   <ul id="collList"></ul>
 </dialog>
 
+<dialog id="pals" aria-labelledby="palsT">
+  <header><h2 id="palsT">친구들</h2><button id="palsX">닫기</button></header>
+  <div id="palGrid"></div>
+  <p id="palNow"></p>
+  <button id="alone">혼자 다니기</button>
+</dialog>
+
 <dialog id="book" aria-labelledby="bookT">
   <header><h2 id="bookT">항해일지</h2><button id="bookX">닫기</button></header>
   <svg id="chart" viewBox="-1120 -1120 2240 2240" role="img" aria-label="해도"></svg>
@@ -91,6 +99,7 @@
 <script src="src/sound.js"></script>
 <script src="src/fishing.js"></script>
 <script src="src/rest.js"></script>
+<script src="src/animals.js"></script>
 <script src="src/weather.js"></script>
 <script src="src/main.js"></script>
 </body>
