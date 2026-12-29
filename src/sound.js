@@ -68,8 +68,25 @@ const Sound = (() => {
     surf.g.setTargetAtTime(0.02, n + rise, 0.9); surf.f.setTargetAtTime(350, n + rise, 1.1);
     hiss.g.setTargetAtTime(0.12 * big, n + rise - 0.25, 0.14); hiss.g.setTargetAtTime(0.002, n + rise + 0.35, 0.7);
   };
-  return {
+  // 아이폰은 화면을 벗어났다 오면 손을 대야 소리를 다시 켜 주고, 켜졌다고 하면서 멈춰 있기도 한다.
+  let away = false, tried = 0, lastT = 0, bound = false, backAt = 0, backT = 0;
+  const rebuild = () => {
+    stopSong(); ctx.close().catch(() => {}); ctx = null; nextWave = 0; backAt = 0;
+    api.start(); away = true; tried = 0; // 새로 만든 것도 시계가 가는지 확인한다
+  };
+  const revive = () => {
+    if (!ctx || document.hidden || (!away && ctx.state === 'running')) return;
+    const now = performance.now();
+    if (tried && ctx.currentTime > lastT && ctx.state === 'running') { away = false; tried = 0; return; }
+    // 켜졌다는데 돌아온 뒤로 시계가 멈춰 있거나, 깨워도 안 가면 새로 만든다
+    if (ctx.state === 'running' && backAt && now - backAt > 600 && ctx.currentTime === backT) return rebuild();
+    if (tried && now - tried > 600) return rebuild();
+    if (!tried) { tried = now; lastT = ctx.currentTime; away = true; }
+    ctx.resume().catch(() => {});
+  };
+  const api = {
     start() {
+      if (!bound && typeof addEventListener === 'function') { bound = true; ['touchend', 'click', 'keydown'].forEach(e => addEventListener(e, revive, true)); }
       if (ctx) { ctx.resume().catch(() => {}); return; }
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       ctx = new AC(); out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
@@ -103,7 +120,7 @@ const Sound = (() => {
     },
     bite() { [8, 8].forEach((i, k) => pluck(SCALE[i], k * 0.14, 0.16, 0.8)); },
     update(t, speed, power) {
-      if (!ctx) return;
+      if (!ctx || ctx.state !== 'running') return;
       const n = ctx.currentTime;
       sea.g.setTargetAtTime(0.18 + 0.07 * Math.sin(t * 0.7), n, 0.3);
       // 뱃전을 치는 물소리는 빠를수록 크다.
@@ -111,9 +128,10 @@ const Sound = (() => {
       if (n >= nextWave) { wave(power); nextWave = n + 4.5 + Math.random() * 3.5; } wind.g.setTargetAtTime(0.012 + power * 0.018, n, 0.5); wind.f.setTargetAtTime(500 + power * 400 + Math.sin(t * 0.5) * 120, n, 0.5);
       if (t > next && !timer) { const i = Math.floor(Math.random() * 7); pluck(SCALE[i], 0, 0.05); if (Math.random() < 0.5) pluck(SCALE[i + 2], 0.42, 0.035); next = t + 2 + Math.random() * 3.5; }
     },
-    pause(v) { if (ctx) (v ? ctx.suspend() : ctx.resume()).catch(() => {}); },
+    pause(v) { if (!ctx) return; away = true; tried = 0; backAt = v ? 0 : performance.now(); backT = ctx.currentTime; (v ? ctx.suspend() : ctx.resume()).catch(() => {}); },
     pickup() { [4, 6, 8].forEach((i, k) => pluck(SCALE[i], k * 0.11, 0.1, 1.6)); },
     arrive() { [0, 2, 4, 5, 7].forEach((i, k) => pluck(SCALE[i], k * 0.17, 0.12, 3)); },
   };
+  return api;
 })();
 if (typeof module !== 'undefined') module.exports = Sound;
