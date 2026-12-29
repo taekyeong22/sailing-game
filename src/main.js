@@ -44,6 +44,7 @@
   const camp = Rest.create(scene, isl.group), gear = Rest.tackle(scene);
   const friends = Animals.create(scene, ship, camp); friends.setPal(st.pal);
   const folk = Villagers.create(scene, camp);
+  let inside = null; // 들어가 있는 집
   let shore = null, angler = null, hand = null, camA = 0, camA0 = 0;
   const bobber = new T.Group(); bobber.visible = false; scene.add(bobber);
   World.add(bobber, new T.SphereGeometry(0.34, 12, 10), World.lambert(0xd8412f), 0, 0.12, 0);
@@ -72,7 +73,8 @@
     if (angler && !book.open && e.code === 'Space' && (e.target.tagName !== 'BUTTON' || e.target.id === 'restFishBtn' || e.target.id === 'actBtn')) { e.preventDefault(); if (!e.repeat) pull(); return; }
     if (MAP[e.code] && !book.open) { keys[MAP[e.code]] = 1; e.preventDefault(); }
     if (e.repeat) return;
-    if (e.code === 'KeyB' && shore) goAboard();
+    if (e.code === 'KeyB' && shore && !inside) goAboard();
+    if (e.code === 'Escape' && inside && !book.open) goOut();
     if (e.code === 'KeyM') toggleBook(); else if (e.code === 'KeyN') toggleSound(); else if (e.code === 'KeyH') document.body.classList.toggle('bare');
   });
   addEventListener('keyup', e => { if (MAP[e.code]) keys[MAP[e.code]] = 0; });
@@ -137,6 +139,7 @@
     const short = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 && performance.now() - tap.t < 500; tap = null;
     if (!short) return;
     if (document.body.classList.contains('sheet')) { openSheet(false); return; }
+    if (inside) { roomTap(e.clientX, e.clientY); return; }
     if (!shore) return;
     const ray = new T.Raycaster(), p = new T.Vector3();
     ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam);
@@ -157,6 +160,7 @@
   });
   cv.addEventListener('pointermove', e => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (inside) return; // 집 안에서는 화면을 돌리거나 확대하지 않는다
     if (fingers.size > 1) { const d = spread(), m = middle(); if (pinch > 0 && d > 0) closer(pinch / d, mid, m); pinch = d; mid = m; return; }
     if (trimming && trimming.id === e.pointerId) {
       const dx = e.clientX - trimming.x;
@@ -168,7 +172,7 @@
     if (!drag || e.pointerId !== drag.id) return; yaw = wrap(yaw - (e.clientX - drag.x) * 0.006); pitch = clamp(pitch + (e.clientY - drag.y) * 0.004, 0.06, 1.1); drag.x = e.clientX; drag.y = e.clientY; idle = 0; });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, e => { drag = null; release2(e); }));
   addEventListener('gesturestart', e => e.preventDefault()); // 화면 전체가 확대되지 않게
-  cv.addEventListener('wheel', e => { e.preventDefault(); closer(Math.exp(e.deltaY * 0.001), { x: e.clientX, y: e.clientY }); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (!inside) closer(Math.exp(e.deltaY * 0.001), { x: e.clientX, y: e.clientY }); }, { passive: false });
 
   // ---------- 화면 정보 ----------
   let taught = false;
@@ -321,7 +325,7 @@
     note(greet ? `${s.name} 사람들이 반겨줘요` : `${s.name}에 내렸어요`, st.pals.includes(s.i) ? '땅을 누르면 걸어가요. 배를 누르면 다시 탑니다.' : `이 섬에는 ${Animals.LIST[s.i][1]} 친구가 살아요. 배를 누르면 다시 탑니다.`);
   };
   const goAboard = () => {
-    letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); recenter(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
+    goOut(); $('enterBtn').hidden = true; letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); recenter(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
     $('restT').textContent = '항해 메뉴'; $('restFishBtn').textContent = '낚시하기'; document.body.classList.remove('rest');
   };
   $('landBtn').onclick = goAshore; $('actBtn').onclick = () => openSheet(!document.body.classList.contains('sheet'));
@@ -369,7 +373,7 @@
     const t = Math.min(dx > 0 ? (right - cx) / dx : dx < 0 ? (left - cx) / dx : 1e9, dy > 0 ? (cy - top) / dy : dy < 0 ? (cy - bottom) / dy : 1e9);
     const x = cx + dx * t; let y = cy - dy * t;
     // 안내 창과 함께하기 창은 가리지 않는다
-    for (const id of ['note', 'meet']) {
+    for (const id of ['note', 'meet', 'enterBtn']) {
       const e = $(id);
       if (id === 'note' ? !e.classList.contains('show') || document.body.classList.contains('meeting') : e.hidden) continue;
       const r = e.getBoundingClientRect();
@@ -441,6 +445,96 @@
     $('meet').hidden = !show; document.body.classList.toggle('meeting', show);
   };
 
+  // ---------- 주민의 집 ----------
+  const room = new T.Scene(), roomCam = new T.PerspectiveCamera(46, 1, 0.1, 200), floorPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  { const d = new T.DirectionalLight(0xffe2b0, 1.6); d.position.set(4, 7, 6); room.add(new T.HemisphereLight(0xfff3df, 0x7a6450, 2.3), d); room.background = new T.Color(0x15202c); }
+  const actor = p => scene.getObjectByProperty('position', p); // 위치 객체로 그 캐릭터를 찾는다
+  const doorHere = () => shore && !angler ? Rooms.doorAt(Houses.doors(camp.island.i), camp.position) : -1;
+  // 화면 크기에 맞춰 방 전체가 들어오게 물러선다
+  const frameRoom = () => {
+    const look = new T.Vector3(-0.1, 0.9, -0.4), dir = new T.Vector3(9.3, 11.3, 19).normalize(), v = new T.Vector3();
+    roomCam.aspect = innerWidth / innerHeight; roomCam.updateProjectionMatrix();
+    const wide = innerHeight <= 500 && innerWidth > innerHeight, tallest = wide ? 0.92 : 0.72;
+    for (let d = 14; d < 90; d += 1) {
+      roomCam.position.copy(dir).multiplyScalar(d).add(look); roomCam.lookAt(look); roomCam.updateMatrixWorld(true);
+      if ([-4.8, 4.5].every(x => [0, 4.2].every(y => [-4.3, 4].every(z => { v.set(x, y, z).project(roomCam); return Math.abs(v.x) < 0.97 && Math.abs(v.y) < tallest; })))) break;
+    }
+  };
+  addEventListener('resize', () => { if (inside) frameRoom(); });
+  const goIn = () => {
+    const k = doorHere(); if (inside || k < 0) return;
+    const i = camp.island.i, night = World.daylight(st.day).night > 0.5;
+    letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false); hush(); camp.set('stand'); pressed(); $('enterBtn').hidden = true; $('enterBtn').blur();
+    const g = new T.Group(), made = [Rooms.make(i, night), Villagers.make(Villagers.of(i), k)], [house, host] = made;
+    host.position.set(Rooms.HOST.x, 0, Rooms.HOST.z); host.rotation.y = -0.45;
+    const me = actor(camp.position).clone(); me.position.set(Rooms.START.x, 0, Rooms.START.z); me.rotation.y = 2.6;
+    me.children[0].traverse(o => { if (o.isGroup) o.rotation.x = 0; }); // 걷다가 들어와도 팔다리를 바로 한다
+    g.add(house, host, me);
+    let pal = null;
+    if (friends.palPosition) {
+      pal = Animals.make(Animals.LIST[st.pal][0]); pal.scale.copy(actor(friends.palPosition).scale); pal.position.set(Rooms.START.x - 1.2, 0, Rooms.START.z + 0.5); pal.rotation.y = 2.4; made.push(pal); g.add(pal);
+    }
+    room.add(g);
+    inside = { i, g, made, host, me, pal, way: [], phase: 0, speak: 0, said: k };
+    $('roomT').textContent = `${camp.island.name} · 주민의 집`; $('roomT').hidden = $('exitBtn').hidden = false;
+    $('meet').hidden = true; document.body.classList.remove('meeting'); document.body.classList.add('indoor'); frameRoom();
+  };
+  const goOut = () => {
+    if (!inside) return;
+    letGo(); hush(); room.remove(inside.g);
+    // 뱃사공은 바깥의 것을 빌려 쓴 복사본이라 모양을 지우지 않는다
+    for (const o of inside.made) o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (o !== inside.host) m.material.dispose(); } });
+    inside = null; $('roomT').hidden = $('exitBtn').hidden = true; $('exitBtn').blur(); document.body.classList.remove('indoor');
+  };
+  $('enterBtn').onclick = goIn; $('exitBtn').onclick = goOut;
+  // 손님은 주인을 뚫고 지나가지 못한다
+  const roomStand = (x, z) => Rooms.canStand(x, z) && Math.hypot(x - inside.host.position.x, z - inside.host.position.z) > 0.9;
+  const screenAt = (p, h, cm) => { const v = new T.Vector3(p.x, p.y + h, p.z).project(cm); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
+  const roomTap = (x, y) => {
+    const near = [0.9, 1.8].some(h => { const q = screenAt(inside.host.position, h, roomCam); return Math.hypot(q.x - x, q.y - y) < 40; });
+    if (near) { inside.speak = 4; $('say').innerHTML = Villagers.line(inside.i, inside.said++); $('say').hidden = false; return; }
+    const ray = new T.Raycaster(), p = new T.Vector3();
+    ray.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), roomCam);
+    if (ray.ray.intersectPlane(floorPlane, p)) inside.way = Rooms.path(inside.me.position, p, roomStand);
+  };
+  // 뱃사공의 다리: upright 묶음의 셋째, 넷째
+  const roomStep = dt => {
+    const { me, host, pal } = inside, p = me.position;
+    const f = (keys.u || 0) - (keys.d || 0), r = (keys.r || 0) - (keys.l || 0);
+    let moving = false, step = 3.5 * dt;
+    const go = (x, z) => { me.rotation.y = Math.atan2(x - p.x, z - p.z); p.x = x; p.z = z; moving = true; };
+    if (f || r) { // 방향키: 막힌 쪽으로는 가지 않는다
+      inside.way = [];
+      const k = step / Math.hypot(r, f), x = p.x + r * k, z = p.z - f * k;
+      if (roomStand(x, z)) go(x, z); else if (r && roomStand(x, p.z)) go(x, p.z); else if (f && roomStand(p.x, z)) go(p.x, z);
+    }
+    while (inside.way.length && step > 1e-4) {
+      const n = inside.way[0], d = Math.hypot(n.x - p.x, n.z - p.z);
+      if (d <= step) { if (d > 1e-4) go(n.x, n.z); step -= d; inside.way.shift(); } else { go(p.x + (n.x - p.x) * step / d, p.z + (n.z - p.z) * step / d); step = 0; }
+    }
+    if (moving) inside.phase += dt * 9;
+    const s = moving ? Math.sin(inside.phase) * 0.6 : 0;
+    me.children[0].children[2].rotation.x = s; me.children[0].children[3].rotation.x = -s;
+    if (pal) {
+      const q = pal.position, d = Math.hypot(p.x - q.x, p.z - q.z);
+      let hop = 0;
+      if (d > 1.5) {
+        const n = Rest.walk(q, p, dt, roomStand, 3);
+        if (n.moving) { pal.rotation.y = Math.atan2(n.x - q.x, n.z - q.z); q.x = n.x; q.z = n.z; hop = Math.abs(Math.sin(clock * 11)) * 0.08; }
+      }
+      q.y = hop;
+    }
+    host.rotation.y = Animals.turn(host.rotation.y, Math.hypot(p.x - host.position.x, p.z - host.position.z) < 3.5 || inside.speak > 0 ? Math.atan2(p.x - host.position.x, p.z - host.position.z) : -0.45, 1 - Math.exp(-dt * 5));
+    if (inside.speak > 0) {
+      inside.speak -= dt;
+      if (inside.speak <= 0) $('say').hidden = true;
+      else {
+        const q = screenAt(host.position, 2.7, roomCam), e = $('say'), half = e.offsetWidth / 2 + 6;
+        e.style.left = `${clamp(q.x, half, innerWidth - half)}px`; e.style.top = `${clamp(q.y - 8, e.offsetHeight + 6, innerHeight - 6)}px`;
+      }
+    }
+  };
+
   // ---------- 모은 것 ----------
   $('countBtn').onclick = e => openBook(e.target.id === 'nB' ? 'bot' : 'isl');
   Journal.setup({ gl, scene, hide: [sky, sea, ship.root], lights: [hemi, sunL] });
@@ -509,6 +603,11 @@
     const ease = snap ? 1 : 1 - Math.exp(-dt * 0.8);
     for (const k in sight) sight[k] += ((aim[k] || 0) - sight[k]) * ease;
     const wind = Sim.windAt(st.wind), amp = calm ? 0.45 : 0.6 + wind.power * 0.4 + sight.rough * 0.25;
+    if (inside) { // 집 안에서는 바깥이 멈춘다
+      roomStep(dt); Sound.stopSong(); Sound.update(clock, 0, wind.power * 0.4); showNote(dt);
+      saveT += dt; if (saveT > 5) { saveT = 0; save(); }
+      return;
+    }
     if (playing && !shore) {
       const busy = !!angler; if (busy) boat.sail = 0;
       Sim.step(boat, { steer: busy ? 0 : (keys.r || 0) - (keys.l || 0), sail: busy ? 0 : (keys.u || 0) - (keys.d || 0) }, wind, dt);
@@ -532,6 +631,7 @@
     friends.update(clock, dt, !!angler, angler ? bobber.position : null); meet(); folk.update(clock, dt);
     if (shore) Rest.apart([{ p: camp.position, r: 0.55, w: 0 }, ...others()], camp.canStand);
     $('landBtn').hidden = !playing || !!shore || !nearIsland();
+    $('enterBtn').hidden = doorHere() < 0;
 
     // 섬: 물가에 닿으면 부드럽게 밀려난다
     for (const s of World.ISLANDS) {
@@ -621,7 +721,7 @@
     // 느린 기기에서는 해상도를 낮춘다
     slow = raw > 0.03 && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1); if (slow > 70 && quality > 0.5) { quality -= 0.25; slow = 0; resize(); }
     if (!book.open && !pals.open) step(dt);
-    gl.render(scene, cam);
+    if (inside) gl.render(room, roomCam); else gl.render(scene, cam);
   };
   requestAnimationFrame(frame);
   window.game = { boat, st, step, begin, camp, friends, folk, get info() { return gl.info.render; } };
