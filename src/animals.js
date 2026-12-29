@@ -98,6 +98,9 @@ const Animals = (() => {
       },
       land(i) { aboard = false; toShore(); spawn(i); },
       leave() { aboard = true; drop(wild); wild = null; wildI = -1; zs.forEach(z => { z.visible = false; }); toBoat(); },
+      // 함께 다니는 친구의 모형과 종류 (꾸미기)
+      get pal() { return pal; },
+      get palIndex() { return palI; },
       // 함께하기: 섬의 동물이 친구가 된다
       adopt() { if (!wild) return; drop(pal); pal = wild; palI = wildI; wild = null; wildI = -1; },
       // 아직 따라오지 않는 섬 동물까지의 거리

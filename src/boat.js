@@ -88,5 +88,6 @@ const makeBoat = () => {
     }
     return false;
   };
+  root.userData.cloth = cloth; root.userData.flag = flag; // 꾸미기에서 색을 바꾼다
   return { root, update, hitSail, get sailYaw() { return yaw; }, crew: v => { man.visible = v; oar.visible = v; } };
 };

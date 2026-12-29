@@ -5,7 +5,7 @@
 
   // ---------- 저장 ----------
   const boat = { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 };
-  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), back: {}, vol: { ...Sound.BASE }, sound: true, done: false };
+  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), back: {}, coin: 0, own: [], wear: [], vol: { ...Sound.BASE }, sound: true, done: false };
   let hasSave = false;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -77,7 +77,7 @@
     if (e.repeat) return;
     if (e.code === 'KeyB' && shore && !inside) goAboard();
     if (e.code === 'Escape' && inside && !book.open) goOut();
-    if (e.code === 'KeyE' && !e.repeat && playing && !document.querySelector('dialog[open]')) useNear();
+    if (e.code === 'KeyE' && !e.repeat && playing && !document.querySelector('dialog[open]')) { if (shore || inside) useNear(); else if (!angler) greet(); }
     if (e.code === 'KeyM') toggleBook(); else if (e.code === 'KeyN') toggleSound(); else if (e.code === 'KeyH') document.body.classList.toggle('bare');
   });
   addEventListener('keyup', e => { if (MAP[e.code]) keys[MAP[e.code]] = 0; });
@@ -135,6 +135,8 @@
     // 돛을 톡 누르면 자동으로 돌아간다
     if (trimming && trimming.id === e.pointerId) {
       const still = Math.hypot(e.clientX - trimming.x0, e.clientY - trimming.y0) < 10 && performance.now() - trimming.t < 500;
+      // 돛 너머의 배를 누른 것이면 인사가 먼저다
+      if (!trimming.moved && still && shipAt(e.clientX, e.clientY) && shipNear()) { trimming = null; tap = null; greet(); return; }
       if (!trimming.moved && still && boat.trim != null) { boat.trim = null; note('돛 자동', '돛이 바람을 알아서 받습니다.'); }
       trimming = null; tap = null; return;
     }
@@ -143,7 +145,7 @@
     if (!short) return;
     if (document.body.classList.contains('sheet')) { openSheet(false); return; }
     if (inside) { roomTap(e.clientX, e.clientY); return; }
-    if (!shore) return;
+    if (!shore) { if (shipAt(e.clientX, e.clientY)) greet(); return; }
     const ray = new T.Raycaster(), p = new T.Vector3();
     ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam);
     let land = null;
@@ -416,8 +418,8 @@
   const pointSay = dt => {
     if (!speaker) return;
     speakT -= dt;
-    if (speakT <= 0 || (speaker.self ? !shore : !folk.list.includes(speaker))) { hush(); return; }
-    head.copy(speaker.g.position); head.y += 2.7; head.project(cam);
+    if (speakT <= 0 || (speaker.ship ? !other || other.g !== speaker.g : speaker.self ? !shore : !folk.list.includes(speaker))) { hush(); return; }
+    head.copy(speaker.g.position); head.y += speaker.ship ? 4.5 : 2.7; head.project(cam);
     const e = $('say'); e.hidden = head.z >= 1;
     const half = e.offsetWidth / 2 + 6;
     e.style.left = `${clamp((head.x + 1) / 2 * innerWidth, half, innerWidth - half)}px`; e.style.top = `${clamp((1 - head.y) / 2 * innerHeight - 8, e.offsetHeight + 6, innerHeight - 6)}px`;
@@ -507,6 +509,7 @@
     let pal = null;
     if (friends.palPosition) {
       pal = Animals.make(Animals.LIST[st.pal][0]); pal.scale.copy(actor(friends.palPosition).scale); pal.position.set(start.x - 1.2, 0, start.z + 0.5); pal.rotation.y = 2.4; made.push(pal); g.add(pal);
+      Ships.dressPet(pal, st.pal, st.wear);
     }
     room.add(g);
     inside = { i, secret, g, made, host, loot, me, pal, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0, said: door.k || 0 };
@@ -635,52 +638,145 @@
     }
   };
 
-  // ---------- 주머니와 선물 ----------
+  // ---------- 주머니, 선물, 거래 ----------
   const pouch = $('bag');
-  let bagTab = 'fish', chosen = null, taker = null; // taker: 선물을 받을 주민이 할 말
-  const bagItems = () => bagTab === 'fish'
-    ? Fishing.FISH.filter(([n]) => st.bag.fish[n]).map(([n]) => ({ key: n, name: n, svg: Journal.fishSvg(n), n: st.bag.fish[n] }))
-    : st.bag.gem.map((n, i) => ({ key: i, name: Secrets.ITEMS[i][0], svg: Secrets.icon(i), n })).filter(o => o.n);
+  // mode: pouch(주머니) | gift(주민에게 선물) | shop(배와 거래)
+  let mode = 'pouch', bagTab = 'sell', chosen = null, taker = null, port = 0;
+  const TABS = { pouch: [['sell', '팔 것'], ['own', '산 것']], gift: [['fish', '물고기'], ['gem', '보물']], shop: [['sell', '팔기'], ['buy', '사기']] };
+  const fishCells = () => Fishing.FISH.filter(([n]) => st.bag.fish[n]).map(([n]) => ({ kind: 'fish', key: n, name: n, svg: Journal.fishSvg(n), n: st.bag.fish[n] }));
+  const gemCells = () => st.bag.gem.map((n, i) => ({ kind: 'gem', key: i, name: Secrets.ITEMS[i][0], svg: Secrets.icon(i), n })).filter(o => o.n);
+  const itemCell = (o, sub) => ({ kind: 'item', key: o.id, name: o.name, svg: `<i>${o.icon}</i>`, sub });
+  const bagItems = () => bagTab === 'fish' ? fishCells() : bagTab === 'gem' ? gemCells()
+    : bagTab === 'own' ? Bag.ITEMS.filter(o => st.own.includes(o.id)).map(o => ({ ...itemCell(o, st.wear.includes(o.id) ? '착용 중' : o.who), on: st.wear.includes(o.id) }))
+    : bagTab === 'buy' ? Bag.ITEMS.filter(o => o.ship === port).map(o => ({ ...itemCell(o, st.own.includes(o.id) ? '샀어요' : `🐚 ${o.price}`), off: st.own.includes(o.id) }))
+    : [...fishCells(), ...gemCells()].map(o => (mode === 'shop' ? { ...o, sub: `🐚 ${Bag.price(o.kind, o.key, port)}` } : o));
+  const count2 = t => t === 'own' ? st.own.length : t === 'buy' ? '' : t === 'sell' ? Bag.total(st.bag, 'fish') + Bag.total(st.bag, 'gem') : Bag.total(st.bag, t);
   const drawBag = () => {
-    const items = bagItems(), pick = items.find(o => o.key === chosen);
-    $('bagT').textContent = taker ? '무엇을 선물할까요?' : '주머니';
-    for (const b of $('bagTabs').children) { const k = b.dataset.t; b.textContent = `${k === 'fish' ? '물고기' : '보물'} ${Bag.total(st.bag, k)}`; b.setAttribute('aria-pressed', k === bagTab); }
+    const items = bagItems(), pick = items.find(o => `${o.kind}:${o.key}` === chosen && !o.off);
+    const coin = `<small>🐚 ${st.coin}</small>`;
+    $('bagT').innerHTML = mode === 'gift' ? '무엇을 선물할까요?' : mode === 'shop' ? `${Ships.KINDS[port].name} ${coin}` : `주머니 ${coin}`;
+    [...$('bagTabs').children].forEach((b, i) => { const [t, label] = TABS[mode][i]; b.dataset.t = t; b.textContent = `${label} ${mode === 'shop' ? '' : count2(t)}`.trim(); b.setAttribute('aria-pressed', t === bagTab); });
     $('bagGrid').replaceChildren(...items.map(o => {
-      const b = document.createElement('button'), label = document.createElement('span'), num = document.createElement('b');
-      b.innerHTML = o.svg; label.textContent = o.name; num.textContent = o.n; b.append(label, num);
-      b.disabled = !taker; b.setAttribute('aria-pressed', o.key === chosen);
-      b.onclick = () => { chosen = o.key; drawBag(); };
+      const b = document.createElement('button'), label = document.createElement('span');
+      b.innerHTML = o.svg; label.textContent = o.name; b.append(label);
+      if (o.sub) { const t = document.createElement('span'); t.textContent = o.sub; b.append(t); }
+      if (o.n) { const num = document.createElement('b'); num.textContent = o.n; b.append(num); }
+      const act = mode === 'gift' || mode === 'shop' || o.kind === 'item';
+      b.disabled = !act || !!o.off; b.setAttribute('aria-pressed', !!(o.on || chosen === `${o.kind}:${o.key}`));
+      b.onclick = () => {
+        if (mode === 'pouch') { st.wear = Bag.toggle(st.own, st.wear, o.key); redress(); save(); }
+        else chosen = `${o.kind}:${o.key}`;
+        drawBag();
+      };
       return b;
     }));
-    $('bagP').textContent = !items.length ? (bagTab === 'fish' ? '아직 물고기가 없어요. 낚시해 보세요.' : '아직 보물이 없어요. 비밀 공간을 찾아보세요.')
-      : taker ? '' : bagTab === 'fish' ? '낚시로 잡을 때마다 늘어납니다.' : '주운 보물은 시간이 지나면 그 섬에 다시 생겨요.';
-    $('bagGive').hidden = !taker || !pick; if (pick) $('bagGive').textContent = `${pick.name} 1개 선물하기`;
-    $('bagX').textContent = taker ? '그만두기' : '닫기';
+    let tip = '', label = '', can = true;
+    if (!items.length) tip = bagTab === 'own' ? '아직 산 것이 없어요. 바다에서 배를 만나 보세요.' : bagTab === 'gem' ? '아직 보물이 없어요. 비밀 공간을 찾아보세요.' : bagTab === 'fish' ? '아직 물고기가 없어요. 낚시해 보세요.' : '아직 팔 것이 없어요. 낚시하거나 보물을 찾아보세요.';
+    else if (mode === 'pouch') tip = bagTab === 'own' ? '누르면 착용하고, 다시 누르면 벗어요.' : '물고기와 보물은 바다의 배에 팔거나 주민에게 선물해요.';
+    else if (mode === 'shop') {
+      tip = bagTab === 'buy' ? '산 물건은 주머니의 산 것에서 착용해요.' : port === 0 ? '상인선은 보물을 후하게 쳐줘요.' : port === 2 ? '어선은 물고기를 후하게 쳐줘요.' : '';
+      if (pick && pick.kind === 'item') { const o = Bag.item(pick.key); can = st.coin >= o.price; label = `${o.name} 사기 (−${o.price})`; if (!can) tip = `조개 동전이 ${o.price - st.coin}개 모자라요.`; }
+      else if (pick) label = `${pick.name} 1개 팔기 (+${Bag.price(pick.kind, pick.key, port)})`;
+    } else if (pick) label = `${pick.name} 1개 선물하기`;
+    $('bagP').textContent = tip; $('bagGive').hidden = !label; $('bagGive').textContent = label; $('bagGive').disabled = !can;
+    $('bagX').textContent = mode === 'gift' ? '그만두기' : '닫기';
   };
-  const openBag = to => {
+  const openBag = (m, extra) => {
     letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false);
-    taker = to || null; chosen = null;
-    if (!Bag.total(st.bag, bagTab)) bagTab = bagTab === 'fish' ? 'gem' : 'fish';
-    if (!Bag.total(st.bag, bagTab)) bagTab = 'fish';
+    mode = m; chosen = null; taker = m === 'gift' ? extra : null; if (m === 'shop') port = extra;
+    bagTab = TABS[m][0][0];
+    if (m === 'gift' && !Bag.total(st.bag, 'fish')) bagTab = 'gem';
     drawBag(); pouch.showModal();
   };
-  // 말풍선에 선물하기를 붙인다. 가진 것이 있을 때만.
+  // 말풍선에 버튼을 붙인다
+  const sayButton = (text, run) => { const b = document.createElement('button'); b.className = 'gift'; b.textContent = text; b.onclick = run; $('say').append(b); };
+  // 선물하기는 가진 것이 있을 때만
   const offer = (reply, wait) => {
     if (!Bag.total(st.bag, 'fish') && !Bag.total(st.bag, 'gem')) return;
-    const b = document.createElement('button'); b.className = 'gift'; b.textContent = '🎁 선물하기';
-    b.onclick = () => openBag(reply);
-    $('say').append(b); wait();
+    sayButton('🎁 선물하기', () => openBag('gift', reply)); wait();
   };
-  $('bagBtn').onclick = () => { $('bagBtn').blur(); openBag(); };
+  $('bagBtn').onclick = () => { $('bagBtn').blur(); openBag('pouch'); };
   for (const b of $('bagTabs').children) b.onclick = () => { bagTab = b.dataset.t; chosen = null; drawBag(); };
   $('bagGive').onclick = () => {
-    const next = Bag.give(st.bag, bagTab, chosen), reply = taker;
-    if (!next || !reply) return;
-    st.bag = next; save(); pouch.close(); reply(Bag.thanks(bagTab, chosen)); Sound.pickup();
+    if (!chosen) return;
+    const [kind, raw] = chosen.split(':'), key = kind === 'gem' ? +raw : raw;
+    if (mode === 'gift') {
+      const next = Bag.give(st.bag, kind, key), reply = taker;
+      if (!next || !reply) return;
+      st.bag = next; save(); pouch.close(); reply(Bag.thanks(kind, key)); Sound.pickup(); return;
+    }
+    const next = kind === 'item' ? Bag.buy(st, key) : Bag.sell(st, kind, key, port);
+    if (!next) return;
+    Object.assign(st, next);
+    if (kind === 'item' || !st.bag[kind][key]) chosen = null;
+    save(); Sound.pickup(); drawBag();
   };
   $('bagX').onclick = () => pouch.close();
   // 창 바깥을 누를 때만 닫는다
   pouch.addEventListener('click', e => { const r = pouch.getBoundingClientRect(); if (e.target === pouch && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) pouch.close(); });
+
+  // ---------- 바다의 배 (한 번에 한 척) ----------
+  const sea2 = Ships.plan();
+  let other = null, dressed = null;
+  // 꾸미기: 사람(배와 섬의 뱃사공), 내 배, 함께 다니는 동물
+  const redress = () => { Ships.dressBoat(ship.root, st.wear); Ships.dressMan(scene, st.wear); dressed = null; };
+  const redressPet = () => { const p = friends.pal; if (p && p !== dressed) Ships.dressPet(p, friends.palIndex, st.wear); dressed = p; };
+  const unship = () => {
+    if (!other) return;
+    if (speaker && speaker.g === other.g) hush();
+    other.g.removeFromParent(); other.g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); other = null;
+  };
+  const open2 = (x, z) => World.ISLANDS.every(s => Math.hypot(x - s.x, z - s.z) > s.r * 1.4 + 12);
+  const spawnShip = () => {
+    for (let n = 0; n < 24; n++) {
+      const a = boat.heading + (Math.random() - 0.5) * 1.4, d = 42 + Math.random() * 16, x = boat.x + Math.sin(a) * d, z = boat.z + Math.cos(a) * d;
+      if (!open2(x, z) || Math.hypot(x, z) > 1050) continue;
+      const g = Ships.make(sea2.ship.kind), heading = boat.heading + (Math.random() < 0.5 ? 1 : -1) * 1.6;
+      g.position.set(x, 0, z); g.rotation.order = 'YXZ'; scene.add(g);
+      other = { g, x, z, heading, speed: 1.4, kind: sea2.ship.kind };
+      const name = Ships.KINDS[other.kind].name;
+      note('멀리 배가 보여요', `${name}${(name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '이' : '가'} 나타났어요. 배를 누르면 인사해요.`);
+      return;
+    }
+    sea2.retry();
+  };
+  const sail2 = (dt, amp) => {
+    const dist = other ? Math.hypot(other.x - boat.x, other.z - boat.z) : 0;
+    const busy = !!(speaker && speaker.ship) || (pouch.open && mode === 'shop');
+    const ev = sea2.tick(dt, { sea: playing && !shore && !inside, busy, dist });
+    if (ev === 'spawn') spawnShip(); else if (ev === 'leave') unship();
+    if (!other) return;
+    // 가까이 가면 멈춰 기다리고, 떠날 때는 뱃머리를 돌려 멀어진다
+    const leaving = sea2.ship.leaving, want = busy || (!leaving && dist < 24) ? 0 : leaving ? 4 : 1.4;
+    other.speed += (want - other.speed) * (1 - Math.exp(-dt * 1.5));
+    // 섬에 막히면 잠시 뱃머리를 돌려 비켜 간다
+    other.dodge = Math.max(0, other.dodge - dt || 0);
+    if (leaving && !other.dodge) other.heading += wrap(Math.atan2(other.x - boat.x, other.z - boat.z) - other.heading) * (1 - Math.exp(-dt));
+    const nx = other.x + Math.sin(other.heading) * other.speed * dt, nz = other.z + Math.cos(other.heading) * other.speed * dt;
+    if (open2(nx, nz)) { other.x = nx; other.z = nz; } else { other.heading += dt * 0.9; other.dodge = 3; }
+    // 두 배가 겹치지 않게 내 배를 살짝 밀어낸다
+    if (dist < 9 && dist > 0.1) { const k = (9 - dist) / dist; boat.x += (boat.x - other.x) * k; boat.z += (boat.z - other.z) * k; boat.speed *= Math.exp(-dt * 2); }
+    other.g.position.set(other.x, Sim.waveHeight(other.x, other.z, clock, amp) - 0.1, other.z);
+    other.g.rotation.set(Math.sin(clock * 0.9) * 0.03, other.heading, Math.sin(clock * 0.7) * 0.04);
+  };
+  let said = 0;
+  const shipNear = () => !!other && Math.hypot(other.x - boat.x, other.z - boat.z) <= 50;
+  const greet = () => {
+    if (!other) return;
+    if (!shipNear()) { note('배가 아직 멀어요', '조금 더 가까이 가서 눌러 보세요.'); return; }
+    const k = other.kind, lines = Ships.KINDS[k].say;
+    speaker = { g: other.g, ship: true }; speakT = 8; $('say').textContent = lines[said++ % lines.length]; $('say').hidden = false;
+    sayButton('🛒 거래하기', () => openBag('shop', k));
+  };
+  // 누른 곳이 다른 배인가
+  const shipAt = (x, y) => {
+    if (!other || !playing || shore || angler) return false;
+    other.g.updateMatrixWorld(true); ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); aim2.setFromCamera(ndc, cam);
+    if (aim2.intersectObject(other.g, true).length) return true;
+    head.copy(other.g.position); head.y += 2; head.project(cam);
+    return head.z < 1 && Math.hypot((head.x + 1) / 2 * innerWidth - x, (1 - head.y) / 2 * innerHeight - y) < 44;
+  };
+  redress();
 
   // ---------- 섬에서 눌러서 하는 일 ----------
   const glints = Interact.sparkles(room), outGlints = Interact.sparkles(scene);
@@ -785,7 +881,7 @@
   let sure = 0;
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
-    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.bag = Bag.empty(); st.back = {}; choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
+    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.bag = Bag.empty(); st.back = {}; st.coin = 0; st.own = []; st.wear = []; redress(); sea2.reset(); unship(); choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
     bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } count(); save(); book.close();
   };
 
@@ -857,6 +953,8 @@
     if (shore) Rest.apart([{ p: camp.position, r: 0.55, w: 0 }, ...others()], camp.canStand);
     $('landBtn').hidden = !playing || !!shore || !nearIsland();
     goalStep(); outSparkle();
+
+    sail2(dt, amp); redressPet();
 
     // 섬: 물가에 닿으면 부드럽게 밀려난다
     for (const s of World.ISLANDS) {

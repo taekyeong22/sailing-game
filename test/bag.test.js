@@ -45,3 +45,33 @@ test('보물과 물고기마다 인사말이 있다', () => {
   assert.match(Bag.thanks('fish', '고등어'), /고등어네!/);
   assert.match(Bag.thanks('fish', '해삼'), /해삼이네!/);
 });
+
+test('팔면 동전이 늘고, 사면 줄며, 같은 물건은 두 번 살 수 없다', () => {
+  let purse = { bag: Bag.addFish(Bag.empty(), '고등어'), coin: 0, own: [], wear: [] };
+  purse = { ...purse, ...Bag.sell(purse, 'fish', '고등어', 1) };
+  assert.strictEqual(purse.coin, 5);
+  assert.strictEqual(Bag.sell(purse, 'fish', '고등어', 1), null);
+  assert.strictEqual(Bag.buy(purse, 'scarf'), null);
+  purse = { ...purse, ...Bag.buy({ ...purse, coin: 100 }, 'scarf') };
+  assert.deepStrictEqual([purse.coin, purse.own], [40, ['scarf']]);
+  assert.strictEqual(Bag.buy({ ...purse, coin: 999 }, 'scarf'), null);
+  assert.strictEqual(Bag.price('gem', 0, 0), 45);
+  assert.strictEqual(Bag.price('fish', '고등어', 2), 8);
+  names.forEach(n => assert.ok(Bag.price('fish', n, 1) >= 1));
+});
+
+test('같은 자리의 꾸미기는 하나만 착용한다', () => {
+  const own = ['rainHat', 'topHat', 'scarf'];
+  let wear = Bag.toggle(own, [], 'rainHat');
+  wear = Bag.toggle(own, Bag.toggle(own, wear, 'scarf'), 'topHat');
+  assert.deepStrictEqual(wear, ['scarf', 'topHat']);
+  assert.deepStrictEqual(Bag.toggle(own, wear, 'topHat'), ['scarf']);
+  assert.deepStrictEqual(Bag.toggle(own, wear, 'wreath'), wear);
+});
+
+test('동전과 산 것은 저장에서 읽고, 없던 저장은 0개에서 시작한다', () => {
+  const old = Bag.load({}, ctx());
+  assert.deepStrictEqual([old.coin, old.own, old.wear], [0, [], []]);
+  const s = Bag.load({ bag: {}, coin: 12, own: ['bell', 'ribbon', '없는것', 'bell'], wear: ['bell', 'ribbon', 'topHat'] }, ctx());
+  assert.deepStrictEqual([s.coin, s.own, s.wear], [12, ['bell', 'ribbon'], ['ribbon']]);
+});

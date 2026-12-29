@@ -1,6 +1,40 @@
 // 주머니: 가진 물고기와 보물의 갯수, 선물, 주운 보물이 다시 생기는 시간
 const Bag = (() => {
   const GEMS = 16, MIN = 10 * 60e3, MAX = 30 * 60e3;
+  // 배에서 파는 물건. ship: 상인선 0, 해적선 1, 어선 2, 꽃배 3, 서커스배 4. 같은 slot 은 하나만 착용한다.
+  const ITEMS = [
+    ['scarf', '비단 목도리', '🧣', 0, 'neck', 60, '뱃사공'], ['lantern', '청사초롱', '🏮', 0, 'light', 80, '배'], ['bell', '방울 목걸이', '🔔', 0, 'petNeck', 50, '동물'],
+    ['pirateHat', '해적 모자', '🏴‍☠️', 1, 'hat', 70, '뱃사공'], ['skullFlag', '해골 깃발', '☠️', 1, 'flag', 90, '배'], ['eyepatch', '안대', '⚫', 1, 'petFace', 40, '동물'],
+    ['rainHat', '우비 모자', '🧢', 2, 'hat', 40, '뱃사공'], ['buoy', '부표 장식', '🛟', 2, 'side', 50, '배'], ['goggles', '물안경', '🥽', 2, 'petFace', 45, '동물'],
+    ['wreath', '화관', '💐', 3, 'hat', 55, '뱃사공'], ['flowers', '꽃 장식', '🌷', 3, 'bed', 70, '배'], ['ribbon', '리본', '🎀', 3, 'petNeck', 35, '동물'],
+    ['topHat', '마술사 모자', '🎩', 4, 'hat', 90, '뱃사공'], ['rainbowSail', '알록달록 돛', '🌈', 4, 'sail', 120, '배'], ['clownHat', '광대 모자', '🥳', 4, 'petHat', 50, '동물'],
+  ].map(([id, name, icon, ship, slot, price, who]) => ({ id, name, icon, ship, slot, price, who }));
+  const item = id => ITEMS.find(o => o.id === id);
+  const FISH_PRICE = { 고등어: 5, 전갱이: 4, 우럭: 6, 광어: 9, 오징어: 8, 삼치: 12, 참돔: 16, 복어: 18, '낡은 장화': 1, 멸치: 2, 갈치: 11, 도다리: 10, 농어: 12, 방어: 18, 연어: 18,
+    문어: 15, 꽃게: 9, 해마: 30, 해파리: 12, 가오리: 24, 참치: 40, 개복치: 60, 고래상어: 150, '황금 잉어': 80 };
+  // 상인선은 보물을, 어선은 물고기를 1.5배로 산다
+  const price = (kind, key, ship) => Math.ceil((kind === 'gem' ? 30 : FISH_PRICE[key] || 3) * ((ship === 0 && kind === 'gem') || (ship === 2 && kind === 'fish') ? 1.5 : 1));
+  // 하나를 판다
+  const sell = (purse, kind, key, ship) => {
+    const bag = give(purse.bag, kind, key);
+    return bag && { bag, coin: purse.coin + price(kind, key, ship) };
+  };
+  const buy = (purse, id) => {
+    const o = item(id);
+    return o && !purse.own.includes(id) && purse.coin >= o.price ? { coin: purse.coin - o.price, own: [...purse.own, id] } : null;
+  };
+  // 입거나 벗는다
+  const toggle = (own, wear, id) => {
+    if (wear.includes(id)) return wear.filter(w => w !== id);
+    return own.includes(id) ? [...wear.filter(w => item(w).slot !== item(id).slot), id] : wear;
+  };
+  // 동전, 산 것, 착용을 저장에서 읽는다
+  const shop = s => {
+    const own = [...new Set(Array.isArray(s && s.own) ? s.own : [])].filter(item);
+    let wear = [];
+    for (const id of Array.isArray(s && s.wear) ? s.wear : []) if (own.includes(id) && !wear.includes(id)) wear = toggle(own, wear, id);
+    return { coin: count(s && s.coin), own, wear };
+  };
   const count = v => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
   const later = (now, rnd) => now + MIN + Math.floor(rnd() * (MAX - MIN));
   // 저장에서 읽는다. 주머니가 없던 저장은 지금까지 잡은 물고기와 주운 보물을 담아 준다.
@@ -15,7 +49,7 @@ const Bag = (() => {
       for (const [n, f] of Object.entries(fish)) if (count(f.n)) bag.fish[n] = count(f.n);
       for (const i of gem) { bag.gem[i] = 1; back[i] = later(now, rnd); }
     }
-    return { bag, back };
+    return { bag, back, ...shop(s) };
   };
   const empty = () => ({ fish: {}, gem: Array(GEMS).fill(0) });
   const total = (bag, kind) => Object.values(bag[kind]).reduce((a, b) => a + b, 0);
@@ -48,6 +82,6 @@ const Bag = (() => {
     const last = key.charCodeAt(key.length - 1) - 0xac00, end = last >= 0 && last % 28 ? '이네' : '네';
     return `싱싱한 ${key}${end}! 오늘 저녁은 든든하겠어요. 고마워요 💛`;
   };
-  return { MIN, MAX, load, empty, total, addFish, give, ready, pick, thanks };
+  return { MIN, MAX, ITEMS, item, price, sell, buy, toggle, load, empty, total, addFish, give, ready, pick, thanks };
 })();
 if (typeof module !== 'undefined') module.exports = Bag;
