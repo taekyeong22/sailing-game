@@ -197,10 +197,20 @@
 
   // ---------- 화면 정보 ----------
   let taught = false;
-  let noteT = 0; const queue = [];
-  const note = (title, text) => queue.push([title, text]);
+  let noteT = 0, noteAge = 0; const queue = [];
+  const showNext = () => {
+    const [title, text] = queue.shift();
+    $('noteT').textContent = title; $('noteB').textContent = text;
+    noteT = Math.min(8, 2.5 + text.length * 0.07); noteAge = 0; // 짧은 안내는 빨리 사라진다
+  };
+  // 방금 한 일의 안내는 떠 있던 것을 밀어내고 바로 뜬다. 한꺼번에 나온 것과 저절로 생긴 일(later)은 차례를 기다린다.
+  const note = (title, text, later) => {
+    const wait = later ? noteT > 0 || queue.length : noteAge < 0.1 && noteT > 0;
+    if (wait) queue.push([title, text]);
+    else { queue.unshift([title, text]); showNext(); } // 기다리던 안내는 버리지 않고 뒤에 둔다
+  };
   const showNote = dt => {
-    noteT -= dt; if (noteT < -0.4 && queue.length) { const [a, b] = queue.shift(); $('noteT').textContent = a; $('noteB').textContent = b; noteT = 6; }
+    noteT -= dt; noteAge += dt; if (noteT < -0.2 && queue.length) showNext();
     $('note').classList.toggle('show', noteT > 0);
     // 보일 때만 눌린다. 가려졌거나 사라진 창이 터치를 가로채지 않게 한다.
     const cl = document.body.classList;
@@ -787,7 +797,7 @@
       g.position.set(x, 0, z); g.rotation.order = 'YXZ'; scene.add(g);
       other = { g, x, z, heading, speed: 1.4, kind: sea2.ship.kind };
       const name = Ships.KINDS[other.kind].name;
-      note('멀리 배가 보여요', `${name}${(name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '이' : '가'} 나타났어요. 배를 누르면 인사해요.`);
+      note('멀리 배가 보여요', `${name}${(name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '이' : '가'} 나타났어요. 배를 누르면 인사해요.`, true);
       return;
     }
     sea2.retry();
@@ -966,7 +976,7 @@
     st.giftAt = g.at;
     const what = g.coin ? `조개 +${g.coin}` : `${g.fish} +1`;
     if (g.coin) st.coin += g.coin; else st.bag = Bag.addFish(st.bag, g.fish);
-    petDo('found'); note(`${petName()}의 선물`, what); float(what, 0.2); Sound.pickup(); save();
+    petDo('found'); note(`${petName()}의 선물`, what, true); float(what, 0.2); Sound.pickup(); save();
   };
 
   // ---------- 섬에서 눌러서 하는 일 ----------
@@ -1181,7 +1191,7 @@
     if (lanterns) { const u = lanterns.userData, a = clock - u.t0; u.p.forEach(([x, z, y, v, o], i) => { tmp.position.set(x + Math.sin(a * 0.3 + o) * 4 + a * 0.6, y + a * v, z + Math.cos(a * 0.25 + o) * 4); tmp.updateMatrix(); lanterns.setMatrixAt(i, tmp.matrix); }); lanterns.instanceMatrix.needsUpdate = true; if (a > 170) { scene.remove(lanterns); lanterns = null; } }
     // 먼바다: 해류가 안쪽으로 되돌린다
     const far = Math.hypot(boat.x, boat.z);
-    if (far > 1400) { const p = (far - 1400) * 0.4 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.'); } } else if (far < 1000) warned = false;
+    if (far > 1400) { const p = (far - 1400) * 0.4 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.', true); } } else if (far < 1000) warned = false;
 
     // 배를 파도에 얹기
     const sn = Math.sin(boat.heading), cs = Math.cos(boat.heading), H = (x, z) => Sim.waveHeight(boat.x + x * cs + z * sn, boat.z - x * sn + z * cs, clock, amp);
