@@ -5,7 +5,13 @@
 <title>돛단배 유랑</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="3D 돛단배 항해 게임. 황포돛배를 몰고 바람을 읽으며 바다를 떠다니고, 여덟 섬과 유리병 편지를 찾는다. 낮과 밤이 바뀌는 로우폴리 바다 풍경. A relaxing low-poly 3D sailing and exploration game in Korean, with wind, islands, dolphins and a day-night cycle.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="돛단배 유랑">
+<meta name="theme-color" content="#0b6480">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Song+Myung&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -35,6 +41,7 @@
     <div><button id="wxGeo">현재 위치</button><button id="wxNew">새로고침</button><button id="wxX">닫기</button></div>
     <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>
   </section>
+  <div id="a2hs" role="status"><span>주소창 없이 하려면 <b>공유 → 홈 화면에 추가</b><small>홈 화면에서는 기록이 새로 시작될 수 있어요.</small></span><button id="a2hsX">닫기</button></div>
   <section id="note" role="status"><h2 id="noteT"></h2><p id="noteB"></p></section>
   <section id="helm">
     <button data-k="l" aria-label="왼쪽으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>

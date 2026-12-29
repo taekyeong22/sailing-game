@@ -268,6 +268,12 @@
     c2.fillStyle = '#ff6b4a'; c2.beginPath(); c2.moveTo(S / 2, 20); c2.lineTo(S / 2 - 11, 0); c2.lineTo(S / 2 + 11, 0); c2.fill();
   };
 
+  // iPhone 브라우저에는 홈 화면 추가를 한 번 안내한다 (가로모드에서만 보인다)
+  const HINT = 'dotdanbae-a2hs';
+  let hinted = false; try { hinted = !!localStorage.getItem(HINT); } catch {}
+  if (!hinted && /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone) $('a2hs').classList.add('on');
+  $('a2hsX').onclick = () => { $('a2hs').classList.remove('on'); try { localStorage.setItem(HINT, '1'); } catch {} };
+
   const begin = () => {
     playing = true; document.body.classList.add('play'); $('title').inert = true; Sound.start(); cv.focus?.();
     if (!hasSave) { note('돛을 올렸습니다', '좌우로 키를 돌리고, 위아래로 돛을 조절하세요.'); note('바람 읽기', '나침반의 하늘색 화살이 바람입니다. 옆에서 받을 때 가장 빨라요.'); }

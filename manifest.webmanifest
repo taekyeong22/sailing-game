@@ -1,0 +1,10 @@
+{
+  "name": "돛단배 유랑",
+  "short_name": "돛단배",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b6480",
+  "theme_color": "#0b6480",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
