@@ -437,6 +437,7 @@ const World = (() => {
         many(12, () => { const [x, y, z] = spot(s, 0.3, 0.9), k = 2 + rnd() * 3; rocks.push([x, y, z, k, k * 1.5, k, '#d6d1c6']); });
       }
       Houses.place(G, s, from, trunks, rocks);
+      if (typeof Secrets !== 'undefined') Secrets.place(G, s, from, trunks, rocks);
       lands.push({ s, parts: [land, ...merge(G, from)] });
     }
     const inst = (geo, list) => {

@@ -5,7 +5,7 @@
 
   // ---------- 저장 ----------
   const boat = { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 };
-  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, vol: { ...Sound.BASE }, sound: true, done: false };
+  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], vol: { ...Sound.BASE }, sound: true, done: false };
   let hasSave = false;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -16,6 +16,7 @@
       for (const [n] of Fishing.FISH) { const f = s.fish && s.fish[n]; if (f && Number.isFinite(f.n) && Number.isFinite(f.best)) st.fish[n] = { n: f.n, best: f.best }; }
       Object.assign(st, Animals.clean(s.pals, s.pal));
       st.visit = Villagers.visited(s.visit, st.isl);
+      st.gem = Secrets.clean(s.gem);
       for (const k in st.vol) if (s.vol && Number.isFinite(s.vol[k])) st.vol[k] = clamp(s.vol[k], 0, 100);
       st.done = st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length;
       hasSave = true;
@@ -445,57 +446,90 @@
     $('meet').hidden = !show; document.body.classList.toggle('meeting', show);
   };
 
-  // ---------- 주민의 집 ----------
+  // ---------- 주민의 집과 비밀 공간 ----------
   const room = new T.Scene(), roomCam = new T.PerspectiveCamera(46, 1, 0.1, 200), floorPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
-  { const d = new T.DirectionalLight(0xffe2b0, 1.6); d.position.set(4, 7, 6); room.add(new T.HemisphereLight(0xfff3df, 0x7a6450, 2.3), d); room.background = new T.Color(0x15202c); }
+  const roomSun = new T.DirectionalLight(), roomSky = new T.HemisphereLight(), lamp = new T.PointLight(0xffffff, 0, 16, 1.5);
+  roomSun.position.set(4, 7, 6); room.add(roomSky, roomSun, lamp); room.background = new T.Color();
+  const light = (bg, sky, ground, sun, hemi) => { room.background.setHex(bg); roomSky.color.setHex(sky); roomSky.groundColor.setHex(ground); roomSky.intensity = hemi; roomSun.color.setHex(sun === null ? 0xffe2b0 : 0xffffff); roomSun.intensity = sun === null ? 1.6 : sun; };
   const actor = p => scene.getObjectByProperty('position', p); // 위치 객체로 그 캐릭터를 찾는다
-  const doorHere = () => shore && !angler ? Rooms.doorAt(Houses.doors(camp.island.i), camp.position) : -1;
-  // 화면 크기에 맞춰 방 전체가 들어오게 물러선다
+  const doorHere = () => {
+    if (!shore || angler) return null;
+    const i = camp.island.i;
+    if (Secrets.near(i, camp.position)) return { secret: true, label: `${Secrets.ITEMS[i][1]} 들어가기` };
+    const k = Rooms.doorAt(Houses.doors(i), camp.position);
+    return k < 0 ? null : { k, label: '들어가기' };
+  };
+  // 화면 크기에 맞춰 방 전체가 들어오게 물러선다. 비밀 공간은 더 둥글고 넓다.
+  const VIEW = {
+    house: { look: [-0.1, 0.9, -0.4], dir: [9.3, 11.3, 19], x: [-4.8, 4.5], y: [0, 4.2], z: [-4.3, 4] },
+    secret: { look: [0, 1, -0.4], dir: [8, 16, 27.9], x: [-5.2, 5.2], y: [0, 4], z: [-5.2, 4.6] },
+  };
   const frameRoom = () => {
-    const look = new T.Vector3(-0.1, 0.9, -0.4), dir = new T.Vector3(9.3, 11.3, 19).normalize(), v = new T.Vector3();
+    const w = VIEW[inside.secret ? 'secret' : 'house'];
+    const look = new T.Vector3(...w.look), dir = new T.Vector3(...w.dir).normalize(), v = new T.Vector3();
     roomCam.aspect = innerWidth / innerHeight; roomCam.updateProjectionMatrix();
     const wide = innerHeight <= 500 && innerWidth > innerHeight, tallest = wide ? 0.92 : 0.72;
     for (let d = 14; d < 90; d += 1) {
       roomCam.position.copy(dir).multiplyScalar(d).add(look); roomCam.lookAt(look); roomCam.updateMatrixWorld(true);
-      if ([-4.8, 4.5].every(x => [0, 4.2].every(y => [-4.3, 4].every(z => { v.set(x, y, z).project(roomCam); return Math.abs(v.x) < 0.97 && Math.abs(v.y) < tallest; })))) break;
+      if (w.x.every(x => w.y.every(y => w.z.every(z => { v.set(x, y, z).project(roomCam); return Math.abs(v.x) < 0.97 && Math.abs(v.y) < tallest; })))) break;
     }
   };
   addEventListener('resize', () => { if (inside) frameRoom(); });
   const goIn = () => {
-    const k = doorHere(); if (inside || k < 0) return;
-    const i = camp.island.i, night = World.daylight(st.day).night > 0.5;
+    const door = doorHere(); if (inside || !door) return;
+    const i = camp.island.i, secret = !!door.secret, start = secret ? Secrets.START : Rooms.START;
     letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false); hush(); camp.set('stand'); pressed(); $('enterBtn').hidden = true; $('enterBtn').blur();
-    const g = new T.Group(), made = [Rooms.make(i, night), Villagers.make(Villagers.of(i), k)], [house, host] = made;
-    host.position.set(Rooms.HOST.x, 0, Rooms.HOST.z); host.rotation.y = -0.45;
-    const me = actor(camp.position).clone(); me.position.set(Rooms.START.x, 0, Rooms.START.z); me.rotation.y = 2.6;
+    const g = new T.Group(), made = [];
+    let host = null, loot = null;
+    if (secret) {
+      const space = Secrets.space(i), [, bg, amb, sun, hemi] = Secrets.LOOK[i];
+      made.push(space); loot = space.userData.loot; loot.visible = !st.gem.includes(i);
+      light(bg, amb, 0x504030, sun, hemi); lamp.color.setHex({ 5: 0xff5a20, 8: 0x80d0ff, 11: 0xffc050, 13: 0x8a70ff, 15: 0xff9040 }[i] || 0xfff0c0); lamp.intensity = { 4: 6, 6: 6, 7: 6, 9: 6, 10: 6, 8: 14 }[i] || 24; lamp.position.set(1.4, 2.8, -1.4);
+    } else {
+      host = Villagers.make(Villagers.of(i), door.k); host.position.set(Rooms.HOST.x, 0, Rooms.HOST.z); host.rotation.y = -0.45;
+      made.push(Rooms.make(i, World.daylight(st.day).night > 0.5), host);
+      light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
+    }
+    const me = actor(camp.position).clone(); me.position.set(start.x, 0, start.z); me.rotation.y = 2.6;
     me.children[0].traverse(o => { if (o.isGroup) o.rotation.x = 0; }); // 걷다가 들어와도 팔다리를 바로 한다
-    g.add(house, host, me);
+    g.add(...made, me);
     let pal = null;
     if (friends.palPosition) {
-      pal = Animals.make(Animals.LIST[st.pal][0]); pal.scale.copy(actor(friends.palPosition).scale); pal.position.set(Rooms.START.x - 1.2, 0, Rooms.START.z + 0.5); pal.rotation.y = 2.4; made.push(pal); g.add(pal);
+      pal = Animals.make(Animals.LIST[st.pal][0]); pal.scale.copy(actor(friends.palPosition).scale); pal.position.set(start.x - 1.2, 0, start.z + 0.5); pal.rotation.y = 2.4; made.push(pal); g.add(pal);
     }
     room.add(g);
-    inside = { i, g, made, host, me, pal, way: [], phase: 0, speak: 0, said: k };
-    $('roomT').textContent = `${camp.island.name} · 주민의 집`; $('roomT').hidden = $('exitBtn').hidden = false;
-    $('meet').hidden = true; document.body.classList.remove('meeting'); document.body.classList.add('indoor'); frameRoom();
+    inside = { i, secret, g, made, host, loot, me, pal, way: [], take: false, phase: 0, speak: 0, said: door.k };
+    $('roomT').textContent = `${camp.island.name} · ${secret ? Secrets.ITEMS[i][1] : '주민의 집'}`; $('roomT').hidden = $('exitBtn').hidden = false;
+    $('takeBtn').textContent = `${Secrets.ITEMS[i][0]} 줍기`; $('takeBtn').hidden = !secret || st.gem.includes(i);
+    $('meet').hidden = true; document.body.classList.remove('meeting'); document.body.classList.add('indoor'); document.body.classList.toggle('secret', secret); frameRoom();
   };
   const goOut = () => {
     if (!inside) return;
     letGo(); hush(); room.remove(inside.g);
     // 뱃사공은 바깥의 것을 빌려 쓴 복사본이라 모양을 지우지 않는다
     for (const o of inside.made) o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (o !== inside.host) m.material.dispose(); } });
-    inside = null; $('roomT').hidden = $('exitBtn').hidden = true; $('exitBtn').blur(); document.body.classList.remove('indoor');
+    inside = null; $('roomT').hidden = $('exitBtn').hidden = $('takeBtn').hidden = true; $('exitBtn').blur(); document.body.classList.remove('indoor', 'secret');
   };
-  $('enterBtn').onclick = goIn; $('exitBtn').onclick = goOut;
+  // 받침 곁으로 걸어가서 줍는다
+  const take = () => {
+    if (!inside || !inside.secret || st.gem.includes(inside.i)) return;
+    inside.way = Rooms.path(inside.me.position, { x: Secrets.LOOT.x, z: Secrets.LOOT.z + 1.1 }, roomStand); inside.take = true; $('takeBtn').blur();
+  };
+  const pickUp = () => {
+    const i = inside.i, name = Secrets.ITEMS[i][0];
+    inside.take = false; st.gem.push(i); inside.loot.visible = false; $('takeBtn').hidden = true;
+    note(`${name}${Animals.eul(name)} 주웠어요`, '항해일지의 보물에 담았어요.'); Sound.pickup(); save();
+  };
+  $('enterBtn').onclick = goIn; $('exitBtn').onclick = goOut; $('takeBtn').onclick = take;
   // 손님은 주인을 뚫고 지나가지 못한다
-  const roomStand = (x, z) => Rooms.canStand(x, z) && Math.hypot(x - inside.host.position.x, z - inside.host.position.z) > 0.9;
+  const roomStand = (x, z) => inside.secret ? Secrets.canStand(inside.i, x, z) : Rooms.canStand(x, z) && Math.hypot(x - inside.host.position.x, z - inside.host.position.z) > 0.9;
   const screenAt = (p, h, cm) => { const v = new T.Vector3(p.x, p.y + h, p.z).project(cm); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
   const roomTap = (x, y) => {
-    const near = [0.9, 1.8].some(h => { const q = screenAt(inside.host.position, h, roomCam); return Math.hypot(q.x - x, q.y - y) < 40; });
+    const near = !!inside.host && [0.9, 1.8].some(h => { const q = screenAt(inside.host.position, h, roomCam); return Math.hypot(q.x - x, q.y - y) < 40; });
     if (near) { inside.speak = 4; $('say').innerHTML = Villagers.line(inside.i, inside.said++); $('say').hidden = false; return; }
     const ray = new T.Raycaster(), p = new T.Vector3();
     ray.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), roomCam);
-    if (ray.ray.intersectPlane(floorPlane, p)) inside.way = Rooms.path(inside.me.position, p, roomStand);
+    if (ray.ray.intersectPlane(floorPlane, p)) inside.take = false, inside.way = Rooms.path(inside.me.position, p, roomStand);
   };
   // 뱃사공의 다리: upright 묶음의 셋째, 넷째
   const roomStep = dt => {
@@ -504,7 +538,7 @@
     let moving = false, step = 3.5 * dt;
     const go = (x, z) => { me.rotation.y = Math.atan2(x - p.x, z - p.z); p.x = x; p.z = z; moving = true; };
     if (f || r) { // 방향키: 막힌 쪽으로는 가지 않는다
-      inside.way = [];
+      inside.way = []; inside.take = false;
       const k = step / Math.hypot(r, f), x = p.x + r * k, z = p.z - f * k;
       if (roomStand(x, z)) go(x, z); else if (r && roomStand(x, p.z)) go(x, p.z); else if (f && roomStand(p.x, z)) go(p.x, z);
     }
@@ -513,6 +547,7 @@
       if (d <= step) { if (d > 1e-4) go(n.x, n.z); step -= d; inside.way.shift(); } else { go(p.x + (n.x - p.x) * step / d, p.z + (n.z - p.z) * step / d); step = 0; }
     }
     if (moving) inside.phase += dt * 9;
+    if (inside.take && !inside.way.length) pickUp();
     const s = moving ? Math.sin(inside.phase) * 0.6 : 0;
     me.children[0].children[2].rotation.x = s; me.children[0].children[3].rotation.x = -s;
     if (pal) {
@@ -524,7 +559,7 @@
       }
       q.y = hop;
     }
-    host.rotation.y = Animals.turn(host.rotation.y, Math.hypot(p.x - host.position.x, p.z - host.position.z) < 3.5 || inside.speak > 0 ? Math.atan2(p.x - host.position.x, p.z - host.position.z) : -0.45, 1 - Math.exp(-dt * 5));
+    if (host) host.rotation.y = Animals.turn(host.rotation.y, Math.hypot(p.x - host.position.x, p.z - host.position.z) < 3.5 || inside.speak > 0 ? Math.atan2(p.x - host.position.x, p.z - host.position.z) : -0.45, 1 - Math.exp(-dt * 5));
     if (inside.speak > 0) {
       inside.speak -= dt;
       if (inside.speak <= 0) $('say').hidden = true;
@@ -560,7 +595,7 @@
   let sure = 0;
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
-    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
+    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
     bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } count(); save(); book.close();
   };
 
@@ -631,7 +666,8 @@
     friends.update(clock, dt, !!angler, angler ? bobber.position : null); meet(); folk.update(clock, dt);
     if (shore) Rest.apart([{ p: camp.position, r: 0.55, w: 0 }, ...others()], camp.canStand);
     $('landBtn').hidden = !playing || !!shore || !nearIsland();
-    $('enterBtn').hidden = doorHere() < 0;
+    const door = doorHere(); $('enterBtn').hidden = !door;
+    if (door && $('enterBtn').textContent !== door.label) $('enterBtn').textContent = door.label;
 
     // 섬: 물가에 닿으면 부드럽게 밀려난다
     for (const s of World.ISLANDS) {

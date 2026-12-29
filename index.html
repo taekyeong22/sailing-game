@@ -61,6 +61,7 @@
   <div id="say" hidden role="status"></div>
   <button id="enterBtn" hidden>들어가기</button>
   <p id="roomT" hidden></p>
+  <button id="takeBtn" hidden></button>
   <button id="exitBtn" hidden>나가기</button>
   <button id="boatBtn" hidden aria-label="배 쪽으로 걸어가기">⛵<i></i></button>
   <section id="meet" hidden role="status"><span id="meetT"></span><button id="meetBtn">함께하기</button></section>
@@ -85,7 +86,7 @@
 
 <dialog id="book" aria-labelledby="bookT">
   <header><h2 id="bookT">항해일지</h2><button id="bookX">닫기</button></header>
-  <nav id="tabs"><button data-t="isl">섬</button><button data-t="bot">유리병</button><button data-t="fish">물고기</button><button data-t="pal">친구</button></nav>
+  <nav id="tabs"><button data-t="isl">섬</button><button data-t="bot">유리병</button><button data-t="fish">물고기</button><button data-t="pal">친구</button><button data-t="gem">보물</button></nav>
   <h3 id="pageT"></h3>
   <div id="pages"></div>
   <button id="reset">처음부터 다시 항해하기</button>
@@ -102,6 +103,7 @@
 <script src="src/villagers.js"></script>
 <script src="src/houses.js"></script>
 <script src="src/rooms.js"></script>
+<script src="src/secrets.js"></script>
 <script src="src/journal.js"></script>
 <script src="src/wake.js"></script>
 <script src="src/weather.js"></script>

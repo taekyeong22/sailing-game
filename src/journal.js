@@ -1,4 +1,4 @@
-// 책 모양 항해일지: 섬, 유리병, 물고기, 친구를 그림과 함께 모아 본다
+// 책 모양 항해일지: 섬, 유리병, 물고기, 친구, 보물을 그림과 함께 모아 본다
 const Journal = (() => {
   // 물고기 그림 (SVG). dim이면 아직 못 잡은 그림자.
   const fishSvg = (name, dim) => {
@@ -94,6 +94,10 @@ const Journal = (() => {
     fish: st => [`물고기 ${Fishing.FISH.filter(([n]) => st.fish[n]).length} / ${Fishing.FISH.length}`, 'three', Fishing.FISH.map(([n]) => {
       const got = st.fish[n];
       return card(art(fishSvg(n, !got)), got ? n : '???', got ? `${got.n}마리 · 최대 ${got.best}cm` : '', !got);
+    })],
+    gem: st => [`보물 ${st.gem.length} / ${Secrets.ITEMS.length}`, 'three', Secrets.ITEMS.map(([name, place], i) => {
+      const got = st.gem.includes(i);
+      return card(art(Secrets.icon(i, !got)), got ? name : '???', got ? `${World.ISLANDS[i].name} · ${place}` : World.ISLANDS[i].name, !got);
     })],
     pal: st => {
       const p = Animals.pictures(st.pals);

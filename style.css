@@ -229,3 +229,10 @@ body:not(.rest) #sheet>div button{min-width:120px}
   .indoor #hud #note,.indoor #hud #note.show{left:calc(12px + env(safe-area-inset-left));right:auto;top:64px;width:200px;transform:none;padding:10px 12px}
   #exitBtn{left:auto;right:calc(16px + env(safe-area-inset-right));transform:none;bottom:calc(16px + env(safe-area-inset-bottom))}
 }
+/* 비밀 공간과 보물 */
+#takeBtn{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:52px;padding:0 30px;background:#b9540f;color:#fff8e8;white-space:nowrap}
+#takeBtn[hidden]{display:none}
+.indoor.secret #exitBtn{background:#2f4f5f}
+.indoor #hud>#takeBtn:not([hidden]){display:block!important}
+#pages svg[viewBox="0 0 70 70"]{display:block;width:64px;height:64px;margin:0 auto}
+@media(orientation:landscape) and (max-height:500px){#takeBtn{left:auto;right:calc(16px + env(safe-area-inset-right));transform:none;bottom:calc(80px + env(safe-area-inset-bottom))}}
