@@ -47,8 +47,6 @@ button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
 #sail>div:last-child{display:grid;gap:8px}
 #sail button{min-height:52px}
 button.on,button.on:hover{background:#b9540f}
-#gauge{width:18px;border-radius:9px;background:var(--glass);position:relative;overflow:hidden}
-#gauge i{position:absolute;inset:auto 0 0;background:#f09a3e}
 #keys{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);font-size:14px;padding:6px 14px;border-radius:10px;background:var(--glass);white-space:nowrap}
 @media(max-width:960px),(pointer:coarse){#keys{display:none}}
 
@@ -131,18 +129,7 @@ body:not(.rest) #sheet>div button{min-width:120px}
 .sheet #landBtn,.sheet #helm,.sheet #sail{display:none!important}
 .fishing #note{visibility:hidden}
 @media(max-width:700px){.rest #note{top:auto;bottom:76px}}
-#hud #wx{position:fixed;left:16px;top:160px;min-height:40px;padding:0 14px;font-size:14px;white-space:nowrap}
-#wxPanel{left:16px;top:208px;width:min(280px,calc(100vw - 32px));padding:14px 16px;background:var(--paper);color:var(--ink);border-radius:8px;box-shadow:0 8px 0 rgba(8,42,56,.25);z-index:3}
-#wxPanel select{display:block;width:100%;min-height:44px;margin:8px 0;font:inherit;font-size:16px}
-#wxPanel div{display:flex;gap:6px}
-#wxPanel button{flex:1;padding:0 4px;background:var(--ink)}
-#wxPanel a{display:block;margin-top:10px;font-size:12px;color:inherit}
-@media(max-width:700px){#hud #wx{left:10px;top:152px}#wxPanel{left:10px;top:200px}}
 .rest #compass{width:84px;height:84px}
-.rest #hud #wx{top:108px}.rest #hud #wxPanel{top:156px}
-@media(max-width:700px){.rest #hud #wx{top:102px}.rest #hud #wxPanel{top:150px}}
-.fishing #wx,.fishing #wxPanel{display:none!important}
-@media(max-height:480px){#hud #wx{left:16px;top:154px}#hud #wxPanel{left:16px;top:8px}.rest #hud #wx{top:108px}.rest #hud #wxPanel{top:8px}}
 #meet{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:12px;align-items:center;white-space:nowrap;padding:10px 14px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 6px 0 rgba(8,42,56,.25)}
 #meet{cursor:pointer}
 #meet[hidden]{display:none}
@@ -169,7 +156,7 @@ body:not(.rest) #sheet>div button{min-width:120px}
 @media(min-width:701px) and (max-width:1100px){#note{left:auto;right:16px;top:70px;width:min(380px,calc(100vw - 320px));transform:translateY(-12px)}#note.show{transform:none}}
 
 /* 홈 화면에서 열었을 때 노치와 홈 막대를 피한다 */
-#hud #nav,#hud #wx,#hud #wxPanel,#hud #helm,#hud #fish{margin-left:env(safe-area-inset-left,0px)}
+#hud #nav,#hud #helm,#hud #fish{margin-left:env(safe-area-inset-left,0px)}
 #hud #log,#hud #sail,#hud #mixer{margin-right:env(safe-area-inset-right,0px)}
 #hud #helm,#hud #sail,#hud #landBtn{margin-bottom:env(safe-area-inset-bottom,0px)}
 #actBtn{margin-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
@@ -181,12 +168,11 @@ body:not(.rest) #sheet>div button{min-width:120px}
 /* 휴대폰 가로모드: 계기와 버튼을 작게 */
 @media(orientation:landscape) and (max-height:500px) and (pointer:coarse){
   #hud #nav{left:10px;top:8px;gap:6px}#hud #compass{width:74px;height:74px}#hud #nav div{padding:4px 10px;font-size:12px;line-height:1.3}#hud #nav b{font-size:17px}
-  #hud #wx{left:10px;top:88px;min-height:30px;padding:0 10px;font-size:12px}
   #hud #log{right:10px;top:8px;width:auto;max-width:none;flex-wrap:nowrap;gap:6px}
   #hud #log #countBtn{display:flex;gap:8px;width:auto;min-height:36px;padding:0 10px;font-size:12px}
   #hud #log button:not(#countBtn){width:auto;min-height:36px;padding:0 10px;font-size:12px}
   #hud #helm{left:10px;bottom:8px;gap:8px}#hud #helm button{width:58px;height:58px}#helm svg{width:28px}
-  #hud #sail{right:10px;bottom:8px;gap:6px}#sail>div:last-child{gap:6px}#hud #sail button{min-height:36px;font-size:12px}#gauge{width:12px}
+  #hud #sail{right:10px;bottom:8px;gap:6px}#sail>div:last-child{gap:6px}#hud #sail button{min-height:36px;font-size:12px}
   #actBtn{width:60px;min-height:36px;margin-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   .rest #actBtn{margin-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   .sheet #actBtn{margin-bottom:0}
@@ -194,10 +180,9 @@ body:not(.rest) #sheet>div button{min-width:120px}
   #sheet{width:min(640px,100%);padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));font-size:12px}
   #sheet>div{grid-template-columns:repeat(6,1fr);gap:6px;margin-top:4px}#sheet button{min-height:40px;font-size:12px}
   #hud #note{left:50%;right:auto;top:52px;bottom:auto;width:min(300px,calc(100vw - 410px));padding:8px 14px;font-size:12px;transform:translate(-50%,-12px)}#hud #note.show{transform:translate(-50%,0)}#note h2{font-size:16px}
-  .rest #compass{width:74px;height:74px}.rest #hud #wx{top:88px}.rest #hud #wxPanel{top:8px}
+  .rest #compass{width:74px;height:74px}
   #hud #mixer{right:10px;top:8px}
   #hud #fish{left:10px;top:8px;width:300px}
-  .sheet #wx{visibility:visible}
   #a2hs.on{display:flex;gap:12px;align-items:center;position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 20px);padding:8px 12px;border-radius:12px;background:var(--paper);color:var(--ink);font-size:13px;box-shadow:0 6px 0 rgba(8,42,56,.25)}
   #a2hs small{display:block;opacity:.75}
   #a2hs button{min-height:32px;background:var(--ink)}
@@ -232,7 +217,6 @@ body:not(.rest) #sheet>div button{min-width:120px}
 #bagBtn svg{width:36px;height:36px}
 #hud #log button#soundBtn{width:52px;min-width:52px;height:52px;min-height:52px;padding:0;display:grid;place-items:center}
 #soundBtn svg{width:40px;height:40px}
-.mixing #hud #log button#bagBtn{visibility:hidden}
 #bag{width:min(460px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:16px;border:0;border-radius:10px;background:var(--paper);color:var(--ink);overflow:auto;text-align:center}
 #bag h2{margin:0 0 8px;font-size:22px}
 #bagTabs{display:flex;gap:8px;justify-content:center}
@@ -258,13 +242,14 @@ body:not(.rest) #sheet>div button{min-width:120px}
 @media(orientation:landscape) and (max-height:500px){#bag{padding:10px 16px;width:min(600px,calc(100vw - 24px))}#bagGrid{grid-template-columns:repeat(8,1fr)}#bagGrid button{min-height:70px}#bagEnd{bottom:-10px;margin-bottom:-10px;padding-bottom:10px}}
 /* 태블릿 폭: 안내창이 주머니를 가리지 않게 */
 @media(min-width:701px) and (max-width:1100px) and (min-height:501px){#note{top:132px}}
-/* 함께 다니는 동물의 메뉴와 떠오르는 ♥ */
-#petMenu{position:fixed;z-index:5;width:196px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+/* 함께 다니는 동물의 메뉴(둥근 버튼과 하트)와 떠오르는 ♥ */
+#petMenu{position:fixed;left:0;top:0;z-index:5}
 #petMenu[hidden],.bare #petMenu,.sheet #petMenu{display:none}
-#petMenu b{grid-column:1/-1;text-align:center;font-size:13px;color:#c8324c;background:#fdf3dcee;border-radius:9px;padding:3px}
-#petMenu button{min-width:0;min-height:40px;padding:0 2px;font-size:12px;line-height:1.25;word-break:keep-all;border-radius:9px;background:#12303fe6;color:#fdf3dc}
-#petMenu button:disabled{opacity:.55}
+#petMenu b{position:fixed;transform:translate(-50%,-50%);white-space:nowrap;font-size:15px;letter-spacing:1px;color:#ff5c77;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}
+#petMenu button{position:fixed;width:56px;height:56px;min-width:0;min-height:0;padding:0 3px;border:0;border-radius:50%;box-shadow:none;font-size:11.5px;line-height:1.2;word-break:keep-all;background:#12303fa6;color:#fdf3dc}
 .float{position:fixed;z-index:4;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-weight:700;font-size:17px;color:#fff;text-shadow:0 1px 4px #0f4152,0 0 2px #0f4152;animation:float 1.5s ease-out both}
 .float.heart{color:#ff6b81;font-size:24px}
 .bare .float{display:none}
 @keyframes float{0%{opacity:0;margin-top:0}15%{opacity:1}75%{opacity:1}100%{opacity:0;margin-top:-52px}}
+@media(min-width:701px){#hud #mixer{right:78px}}
+@media(max-height:480px){#hud #mixer{right:70px}}

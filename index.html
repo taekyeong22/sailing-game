@@ -32,14 +32,7 @@
   </section>
   <section id="log">
     <button id="countBtn" title="모은 것 보기"><span id="nI"></span><span id="nB"></span></button>
-    <button id="bookBtn">항해일지</button><button id="soundBtn" aria-expanded="false" aria-label="소리 설정"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 21h5v7H5z" fill="#f7e6c0"/><path d="M9 23h21v3H9z" fill="#e9b45a"/><path d="M27 23q9-1 15-11v25q-6-10-15-11z" fill="#f2c14e"/><path d="M41 12h3v25h-3z" fill="#f7e6c0"/><path d="M15 25v8q0 4 5 4h7q5 0 5-5v-6" stroke="#c9793a" stroke-width="3.5" fill="none"/><path d="M16 23v-7M21 23v-7M26 23v-7" stroke="#e9b45a" stroke-width="3" /><path d="M14 16h4M19 16h4M24 16h4" stroke="#f7e6c0" stroke-width="3" stroke-linecap="round"/></svg></button><button id="bagBtn" aria-label="주머니 열기"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 15L11 6q6 3 8 0q5 4 10 0q2 3 8 0l-6 9z" fill="#e9b45a"/><path d="M16 16h16q11 9 11 18q0 10-19 10T5 34q0-9 11-18z" fill="#c9793a"/><path d="M11 30q2-6 8-10" stroke="#f0c58a" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="14" y="13.5" width="20" height="5" rx="2.5" fill="#f7e6c0"/><path d="M29 18q4 4 3 10M29 18q7 2 9 7" stroke="#f7e6c0" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
-  </section>
-  <button id="wx" aria-expanded="false" aria-controls="wxPanel">날씨 확인 중</button>
-  <section id="wxPanel" hidden aria-label="날씨 설정">
-    <b>날씨 지역</b>
-    <select id="wxPlace" aria-label="날씨 지역"></select>
-    <div><button id="wxGeo">현재 위치</button><button id="wxNew">새로고침</button><button id="wxX">닫기</button></div>
-    <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>
+    <button id="bookBtn">항해일지</button><button id="soundBtn" aria-expanded="false" aria-label="소리 설정"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 18h8l11-9v30l-11-9H7z" fill="#f7e6c0"/><path d="M31 18q5 6 0 12M36 13q9 11 0 22" stroke="#f2c14e" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg></button><button id="bagBtn" aria-label="주머니 열기"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 15L11 6q6 3 8 0q5 4 10 0q2 3 8 0l-6 9z" fill="#e9b45a"/><path d="M16 16h16q11 9 11 18q0 10-19 10T5 34q0-9 11-18z" fill="#c9793a"/><path d="M11 30q2-6 8-10" stroke="#f0c58a" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="14" y="13.5" width="20" height="5" rx="2.5" fill="#f7e6c0"/><path d="M29 18q4 4 3 10M29 18q7 2 9 7" stroke="#f7e6c0" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
   </section>
   <div id="a2hs" role="status"><span>주소창 없이 하려면 <b>공유 → 홈 화면에 추가</b><small>홈 화면에서는 기록이 새로 시작될 수 있어요.</small></span><button id="a2hsX">닫기</button></div>
   <div id="petMenu" hidden></div>
@@ -49,7 +42,6 @@
     <button data-k="r" aria-label="오른쪽으로"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   </section>
   <section id="sail">
-    <div id="gauge"><i id="sailBar"></i></div>
     <div><button data-k="u">돛 올림</button><button data-k="d">돛 내림</button></div>
   </section>
   <button id="landBtn" hidden>섬에 내리기</button>

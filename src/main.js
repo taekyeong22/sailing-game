@@ -71,7 +71,7 @@
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!playing || pals.open || $('bag').open) return;
-    if (e.code === 'Escape') { openSheet(false); openWx(false); openMap(false); }
+    if (e.code === 'Escape') { openSheet(false); openMap(false); }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (angler && !book.open && e.code === 'Space' && (e.target.tagName !== 'BUTTON' || e.target.id === 'restFishBtn' || e.target.id === 'actBtn')) { e.preventDefault(); if (!e.repeat) pull(); return; }
     if (MAP[e.code] && !book.open) { keys[MAP[e.code]] = 1; e.preventDefault(); }
@@ -218,7 +218,7 @@
   });
   const toggleSound = () => { st.sound = !st.sound; Sound.set(st.sound); label(); save(); };
   const label = () => { $('muteBtn').textContent = st.sound ? '소리 끄기' : '소리 켜기'; };
-  const openMixer = v => { if (v) { openSheet(false); openWx(false); openMap(false); } mixer.hidden = !v; document.body.classList.toggle('mixing', v); $('soundBtn').setAttribute('aria-expanded', v); };
+  const openMixer = v => { if (v) { closePet(); openSheet(false); openMap(false); } mixer.hidden = !v; document.body.classList.toggle('mixing', v); $('soundBtn').setAttribute('aria-expanded', v); };
   $('soundBtn').onclick = () => openMixer(mixer.hidden); $('mixerX').onclick = () => openMixer(false); $('muteBtn').onclick = toggleSound;
   const sliders = () => { for (const k in st.vol) $(`v-${k}`).value = st.vol[k]; Sound.volumes(st.vol); };
   for (const k in st.vol) $(`v-${k}`).oninput = e => { st.vol[k] = +e.target.value; Sound.volumes(st.vol); save(); };
@@ -227,20 +227,7 @@
   // ---------- 날씨 ----------
   const sight = { cloud: 0, rough: 0, fog: 0 }, grey = new T.Color(), dusk = new T.Color(0x121722), fall = Weather.makeFall(scene);
   let aim = {};
-  const wx = $('wx');
-  const weather = Weather.create(({ place, snap: w, loading }) => {
-    const look = w && Weather.look(w.code), night = Math.sin((Weather.dayOf(new Date()) - 0.25) * 6.283) < -0.1;
-    aim = look || {};
-    wx.textContent = `${place.name} · ${look ? `${night && w.code < 2 ? '🌙' : look.emoji} ${look.label} ${Math.round(w.temp)}°C` : loading ? '날씨 확인 중' : '날씨 연결 안 됨'}`;
-    $('wxPlace').value = place.id;
-  });
-  const openWx = v => { if (v) { openMixer(false); openSheet(false); openMap(false); } $('wxPanel').hidden = !v; wx.setAttribute('aria-expanded', v); };
-  $('wxPlace').replaceChildren(...[...Weather.PLACES, { id: 'current', name: '현재 위치' }].map(p => { const o = new Option(p.name, p.id); o.hidden = o.disabled = p.id === 'current'; return o; }));
-  wx.onclick = () => openWx($('wxPanel').hidden); $('wxX').onclick = () => openWx(false);
-  $('wxPlace').onchange = e => { const p = Weather.PLACES.find(q => q.id === e.target.value); if (p) weather.use(p); e.target.blur(); };
-  $('wxGeo').onclick = () => { note('위치 확인 중', '위치 권한을 물으면 허용해 주세요.'); weather.locate(() => note('위치를 확인하지 못했어요', '지역을 직접 골라 주세요.')); };
-  $('wxNew').onclick = () => weather.refresh();
-  weather.refresh();
+  Weather.create(w => { aim = w; });
 
   // ---------- 낚시 ----------
   const say = (title, text) => { $('fishT').textContent = title; $('fishP').textContent = text; };
@@ -308,7 +295,7 @@
   // ---------- 섬에서 쉬기 ----------
   const nearIsland = () => World.ISLANDS.find(s => World.inland(s, boat.x, boat.z) * s.r > -22);
   const pressed = () => { [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']].forEach(([id, p]) => $(id).setAttribute('aria-pressed', camp.pose === p)); $('fireBtn').setAttribute('aria-pressed', camp.fire); $('restFishBtn').setAttribute('aria-pressed', !!shore && !!angler); };
-  const openSheet = v => { if (v) { closePet(); openMixer(false); openWx(false); openMap(false); } document.body.classList.toggle('sheet', v); $('actBtn').setAttribute('aria-expanded', v); $('actBtn').setAttribute('aria-label', v ? '행동 메뉴 닫기' : '행동 메뉴 열기'); $('actBtn').textContent = v ? '▼' : '▲'; };
+  const openSheet = v => { if (v) { closePet(); openMixer(false); openMap(false); } document.body.classList.toggle('sheet', v); $('actBtn').setAttribute('aria-expanded', v); $('actBtn').setAttribute('aria-label', v ? '행동 메뉴 닫기' : '행동 메뉴 열기'); $('actBtn').textContent = v ? '▼' : '▲'; };
   const probe = new T.PerspectiveCamera();
   const moor = () => {
     const s = camp.island, m = camp.position, tall = innerWidth < innerHeight, d = tall ? 11 : 9.5, out = Math.atan2(shore.ox, shore.oz);
@@ -340,7 +327,7 @@
   });
   const goAshore = () => {
     const s = nearIsland(); if (!s || shore) return;
-    stopFishing(); letGo(); openSheet(false); openWx(false); openMap(false); boat.speed = 0; boat.turn = 0; recenter(); cam.clearViewOffset();
+    stopFishing(); letGo(); openSheet(false); openMap(false); boat.speed = 0; boat.turn = 0; recenter(); cam.clearViewOffset();
     // 연꽃섬은 꽃잎 섬의 좁은 길에 갇히지 않게 가운데 섬의 꽃잎 사이로 내린다
     let from = boat;
     if (s.kind === 'lotus') { const gap = 0.63 + Math.PI / 5, a = gap + Math.round((Math.atan2(boat.x - s.x, boat.z - s.z) - gap) / (Math.PI * 0.4)) * Math.PI * 0.4; from = { x: s.x + Math.sin(a) * s.r, z: s.z + Math.cos(a) * s.r }; }
@@ -516,7 +503,7 @@
   const goIn = door => {
     if (inside || !shore) return;
     const i = camp.island.i, secret = !!door.secret, start = secret ? Secrets.START : Rooms.START;
-    letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false); hush(); closePet(); friends.stop(); goal = null; camp.set('stand'); pressed();
+    letGo(); openSheet(false); openMap(false); openMixer(false); hush(); closePet(); friends.stop(); goal = null; camp.set('stand'); pressed();
     const g = new T.Group(), made = [];
     const walk = secret && i >= Newlands.BASE ? Newlands.walkway(i - Newlands.BASE) : null; // 정해진 길
     let host = null, loot = null, parts = {};
@@ -742,7 +729,7 @@
     $('bagX').textContent = mode === 'gift' || mode === 'feed' ? '그만두기' : '닫기';
   };
   const openBag = (m, extra) => {
-    letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false);
+    letGo(); openSheet(false); openMap(false); openMixer(false);
     mode = m; chosen = null; taker = m === 'gift' ? extra : null; if (m === 'shop') port = extra;
     bagTab = TABS[m][0][0];
     if (m === 'gift' && !Bag.total(st.bag, 'fish')) bagTab = 'gem';
@@ -875,7 +862,7 @@
   const closePet = () => { menu.hidden = true; };
   let petView = 'main', petWhere = '';
   const where = () => (inside ? 'room' : shore ? 'shore' : 'boat');
-  const openPet = () => { if (!playing || st.pal < 0 || angler) return; hush(); openSheet(false); openWx(false); openMap(false); openMixer(false); petView = 'main'; petWhere = where(); menu.hidden = false; drawPet(); placePet(); };
+  const openPet = () => { if (!playing || st.pal < 0 || angler) return; hush(); openSheet(false); openMap(false); openMixer(false); petView = 'main'; petWhere = where(); menu.hidden = false; drawPet(); placePet(); };
   // 놀이를 시작하기 전에 일어서서 멈춘다
   const ready2 = () => { closePet(); goal = null; camp.stop(); if (camp.perched) camp.unperch(); else if (camp.pose !== 'stand') camp.set('stand'); pressed(); };
   const pat = () => {
@@ -891,7 +878,6 @@
     const [kind, , word] = Play.SPECIALS[st.pal];
     ready2();
     if (kind === 'fetch') {
-      if (Date.now() - fetched < Play.FETCH_WAIT) { float('조금 쉬어야 해요'); return; }
       petDo('fetch', { onEnd: () => { fetched = Date.now(); const n = Play.GIFT_FISH[Math.floor(Math.random() * Play.GIFT_FISH.length)]; st.bag = Bag.addFish(st.bag, n); float(`${n} +1`); Sound.pickup(); love('special'); } });
       float(word, 1.8); return;
     }
@@ -932,30 +918,38 @@
   const found = () => { if (friends.doing !== 'hide') return; petDo('found'); Sound.arrive(); love('hide'); };
   const drawPet = () => {
     if (st.pal < 0) { closePet(); return; }
-    const head = document.createElement('b'); head.textContent = `${Animals.LIST[st.pal][2]} ${petName()} ${Play.row(Play.hearts(st.bond, st.pal))}`;
-    const btn = (text, run, off) => { const b = document.createElement('button'); b.textContent = text; b.disabled = !!off; b.onclick = run; return b; };
+    const head = document.createElement('b'); head.textContent = Play.row(Play.hearts(st.bond, st.pal));
+    const btn = (text, run) => { const b = document.createElement('button'); b.textContent = text; b.onclick = run; return b; };
+    // 지금 할 수 없는 것은 버튼을 만들지 않는다
+    const food = Object.entries(st.bag.fish).some(([n, c]) => c && n !== '낡은 장화') ? [btn('먹이', () => { closePet(); openBag('feed'); })] : [];
     const go2 = v => () => { petView = v; drawPet(); placePet(); };
     let list;
     if (petWhere === 'room') list = [btn('쓰다듬기', pat)];
-    else if (petWhere === 'boat') list = [btn('쓰다듬기', pat), btn('먹이', () => { closePet(); openBag('feed'); })];
+    else if (petWhere === 'boat') list = [btn('쓰다듬기', pat), ...food];
     else if (petView === 'play') list = [btn('공 던지기', throwBall), btn('숨바꼭질', hide), btn('뒤로', go2('main'))];
-    else if (petView === 'tricks') list = [...Play.TRICKS.map(([id, label, need]) => { const locked = Play.hearts(st.bond, st.pal) < need; return btn(locked ? `${label} ♡${need}` : label, () => trick(id), locked); }), btn('뒤로', go2('main'))];
+    else if (petView === 'tricks') list = [...Play.TRICKS.filter(t => Play.hearts(st.bond, st.pal) >= t[2]).map(([id, label]) => btn(label, () => trick(id))), btn('뒤로', go2('main'))];
     else {
       const held = friends.doing === 'hold', on = friends.keeping && !held;
+      const tired = Play.SPECIALS[st.pal][0] === 'fetch' && Date.now() - fetched < Play.FETCH_WAIT;
       list = [btn('쓰다듬기', pat), btn(held ? '내려놓기' : '안기', () => { closePet(); if (held) friends.stop(); else { ready2(); petDo('hold'); love('pet'); } }),
-        btn('먹이', () => { closePet(); openBag('feed'); }), btn('놀이', go2('play')), btn('재주', go2('tricks')),
-        btn(on ? '그만' : Play.SPECIALS[st.pal][1], on ? () => { closePet(); friends.stop(); } : special)];
+        ...food, btn('놀이', go2('play')), btn('재주', go2('tricks')),
+        ...(tired && !on ? [] : [btn(on ? '그만' : Play.SPECIALS[st.pal][1], on ? () => { closePet(); friends.stop(); } : special)])];
     }
     menu.replaceChildren(head, ...list);
   };
-  // 메뉴는 동물 위에. 위가 좁으면 아래에 둔다.
+  // 버튼은 동물 둘레에 둥글게, 하트는 동물 바로 위에. 가장자리에서는 원을 안으로 옮긴다.
   const placePet = () => {
     if (menu.hidden) return;
     const q = petScreen();
     if (!q || petWhere !== where() || st.pal < 0) { closePet(); return; }
-    const w = menu.offsetWidth, h = menu.offsetHeight, above = q.y - h - 46;
-    const top = clamp(above > (innerHeight <= 480 ? 60 : 8) ? above : q.y + 36, 8, innerHeight - h - 8), edge = top < 230 ? 72 : 8; // 위쪽에서는 오른쪽 버튼을 비켜 둔다
-    menu.style.left = `${clamp(q.x - w / 2, 8, innerWidth - w - edge)}px`; menu.style.top = `${top}px`;
+    const [head, ...list] = menu.children, n = list.length, R = n <= 2 ? 62 : 78, half = 28;
+    const cy = clamp(q.y, R + half + 6, innerHeight - R - half - 6);
+    const cx = clamp(q.x, R + half + 6, innerWidth - R - half - 6);
+    list.forEach((b, i) => {
+      const a = n === 1 ? Math.PI / 2 : n === 2 ? (i ? 0 : Math.PI) : -Math.PI / 2 + i * 2 * Math.PI / n;
+      b.style.left = `${cx + Math.cos(a) * R - half}px`; b.style.top = `${cy + Math.sin(a) * R - half}px`;
+    });
+    head.style.left = `${clamp(q.x, 46, innerWidth - 46)}px`; head.style.top = `${clamp(q.y - 38, 14, innerHeight - 14)}px`;
   };
   // 매 장면: 메뉴 따라가기, 숨은 동물의 부스럭, 하트가 가득 찬 친구의 선물
   const petStep = dt => {
@@ -1076,7 +1070,7 @@
       `<g class="me" transform="${meAt()}"><path d="M0-30L18 24L0 13L-18 24Z" fill="#d8412f" stroke="#fff6e0" stroke-width="4"/></g>`;
   };
   const openMap = v => {
-    if (v) { openSheet(false); openMixer(false); openWx(false); $('mapSvg').innerHTML = chart(); }
+    if (v) { closePet(); openSheet(false); openMixer(false); $('mapSvg').innerHTML = chart(); }
     $('map').hidden = !v; $('mapBtn').setAttribute('aria-expanded', v);
   };
   $('mapBtn').onclick = () => { openMap($('map').hidden); $('mapBtn').blur(); }; $('mapX').onclick = () => openMap(false);
@@ -1122,7 +1116,10 @@
   let snap = true;
 
   const step = dt => {
-    clock += dt; st.wind += dt; st.day = Weather.dayOf(new Date());
+    clock += dt; st.wind += dt;
+    // 시간대가 바뀔 때는 하늘이 뚝 끊기지 않게 가까운 쪽으로 천천히 넘어간다
+    const turn = ((Weather.dayOf(new Date()) - st.day + 1.5) % 1) - 0.5;
+    st.day = (st.day + turn * (snap ? 1 : 1 - Math.exp(-dt * 0.3)) + 1) % 1;
     const ease = snap ? 1 : 1 - Math.exp(-dt * 0.8);
     for (const k in sight) sight[k] += ((aim[k] || 0) - sight[k]) * ease;
     const wind = Sim.windAt(st.wind), amp = calm ? 0.45 : 0.6 + wind.power * 0.4 + sight.rough * 0.25;
@@ -1240,7 +1237,7 @@
     if (playing) showNote(dt);
     pointBoat(); pointSay(dt); petStep(dt);
     hud -= dt; if (hud < 0) {
-      hud = 0.1; drawCompass(wind); $('windN').textContent = Sim.windName(rel); $('spd').textContent = `${(boat.speed * 0.8).toFixed(1)}노트`; $('sailBar').style.height = `${boat.sail * 100}%`;
+      hud = 0.1; drawCompass(wind); $('windN').textContent = Sim.windName(rel); $('spd').textContent = `${(boat.speed * 0.8).toFixed(1)}노트`;
       const n = World.ISLANDS.filter(s => !st.isl.includes(s.i)).map(s => Math.max(0, Math.hypot(s.x - boat.x, s.z - boat.z) - s.r)).sort((p, q) => p - q)[0];
       if (!$('map').hidden) { const me = $('mapSvg').querySelector('.me'); if (me) me.setAttribute('transform', meAt()); }
       $('near').textContent = n === undefined ? '모든 섬을 찾았어요' : `새 섬까지 ${Math.round(n / 10) * 10}m`;
