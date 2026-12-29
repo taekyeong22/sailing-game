@@ -185,7 +185,12 @@
   const showNote = dt => {
     noteT -= dt; if (noteT < -0.4 && queue.length) { const [a, b] = queue.shift(); $('noteT').textContent = a; $('noteB').textContent = b; noteT = 6; }
     $('note').classList.toggle('show', noteT > 0);
+    // 보일 때만 눌린다. 가려졌거나 사라진 창이 터치를 가로채지 않게 한다.
+    const cl = document.body.classList;
+    $('note').style.pointerEvents = noteT > 0 && !cl.contains('sheet') && !cl.contains('meeting') && !cl.contains('fishing') ? 'auto' : '';
   };
+  // 안내창을 누르면 닫는다. 기다리는 안내가 있으면 이어서 뜬다.
+  $('note').onclick = () => { noteT = 0; $('note').classList.remove('show'); $('note').style.pointerEvents = ''; };
   const book = $('book');
   const mixer = $('mixer');
   const openBook = t => { letGo(); openSheet(false); openMap(false); Journal.open(t, st); book.showModal(); };
