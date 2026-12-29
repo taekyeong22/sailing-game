@@ -180,11 +180,13 @@ const Secrets = (() => {
     ][i]();
     const gy = i === 6 ? 1 : y; G(0xfff2b0, x, gy, z, 0.95, 0.16);
     for (let k = 0; k < 6; k++) add(at, new T.OctahedronGeometry(0.11), new T.MeshBasicMaterial({ color: 0xfff6c8 }), x + Math.sin(k * 1.05) * 1.05, gy + Math.cos(k * 2.1) * 0.7, z + 0.1);
+    // 앞쪽 발판: 누르면 밖으로 나간다
+    at = g; B(0xc4623f, 1.6, 0.08, 0.8, MAT.x, 0.08, MAT.z); B(0xf2c14e, 1.25, 0.09, 0.5, MAT.x, 0.08, MAT.z);
     merge(loot); merge(g); g.userData.loot = loot;
     return g;
   };
   // 걸을 수 있는 곳: 가운데에서 REACH 안쪽, 살림과 벽([x, z, 반지름])은 피한다
-  const REACH = 4.5, START = { x: -0.4, z: 2.4 }, LOOT = { x: 1.4, z: -2.2 };
+  const REACH = 4.5, START = { x: -0.4, z: 2.4 }, MAT = { x: -0.4, z: 3.6 }, LOOT = { x: 1.4, z: -2.2 };
   const BLOCK = [
     [[3.8, -1.6, 0.75], [4.2, -0.2, 0.75], [3.7, 1.1, 0.75], [0.2, -3.6, 1.1], [-3, -2.6, 1.3]],
     [[-3.5, -1, 0.5], [-2.8, 1.8, 0.5], [3.8, -1.4, 0.5]],
@@ -268,8 +270,8 @@ const Secrets = (() => {
     if (!best) return;
     const g = mouth(s.i);
     g.position.set(best.p.x, best.p.y - 0.1, best.p.z); g.rotation.y = best.turn; g.userData.r = 2.1; G.add(g);
-    fronts.set(s.i, best.front);
+    fronts.set(s.i, { ...best.front, hx: best.p.x, hz: best.p.z });
   };
-  return { ITEMS, LOOK, START, LOOT, icon, space, canStand, clean, mouth, place, door, near };
+  return { ITEMS, LOOK, START, MAT, LOOT, icon, space, canStand, clean, mouth, place, door, near };
 })();
 if (typeof module !== 'undefined') module.exports = Secrets;

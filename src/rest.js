@@ -96,6 +96,8 @@ const Rest = (() => {
     // 누른 곳 표시
     const mark = add(camp, new T.RingGeometry(0.45, 0.65, 24), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: T.DoubleSide }), 0, 0, 0, m => { m.rotation.x = -Math.PI / 2; });
 
+    let perched = null; // 지형지물에 앉기 전에 서 있던 곳
+    const unperch = () => { if (!perched) return; man.position.x = perched.x; man.position.z = perched.z; perched = null; pose = 'stand'; stand(); };
     let island = null, target = null, pose = 'sit', lit = false, fishing = false, next = 0, strum = 0, phase = 0, solids = [];
     const ground = (x, z) => World.ground(island, x, z);
     const canStand = (x, z) => ground(x, z) >= 0.5 && !solids.some(o => Math.hypot(x - o.x, z - o.z) < o.r) && !(lit && Math.hypot(x - fire.position.x, z - fire.position.z) < 1.3);
@@ -114,7 +116,7 @@ const Rest = (() => {
       get heading() { return man.rotation.y; }, clearOf: (x, z, pad) => !solids.some(o => Math.hypot(x - o.x, z - o.z) < o.r + pad), get moving() { return !!target; }, canStand: (x, z) => canStand(x, z),
       land(s, px, pz) {
         let spot = beach(s, px, pz);
-        island = s; target = null; pose = 'stand'; lit = false; fishing = false; next = 0;
+        island = s; target = null; perched = null; pose = 'stand'; lit = false; fishing = false; next = 0;
         // 집, 등대, 야자수는 지나갈 수 없다
         solids = islands.children.filter(o => o.isGroup && Math.hypot(o.position.x - s.x, o.position.z - s.z) < s.r * 1.6)
           .map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r || (s.kind === 'light' && Math.hypot(o.position.x - s.x, o.position.z - s.z) < 1 ? 7 : 3.6) }));
@@ -142,18 +144,23 @@ const Rest = (() => {
         mark.visible = false; camp.visible = true; show(false);
         return spot;
       },
-      leave() { camp.visible = false; light.intensity = 0; lit = false; fishing = false; target = null; },
+      // 그 자리에 앉거나 선다. 걷거나 다른 행동을 하면 원래 서 있던 곳으로 돌아온다.
+      perch(x, y, z, ry, p) { this.stop(); unperch(); perched = { x: man.position.x, z: man.position.z }; man.position.set(x, y, z); man.rotation.y = ry; pose = p; show(false); },
+      unperch() { unperch(); show(false); }, get perched() { return !!perched; },
+      leave() { perched = null; camp.visible = false; light.intensity = 0; lit = false; fishing = false; target = null; },
       goTo(x, z, marked) {
         if (fishing) return;
+        unperch();
         if (pose !== 'stand') pose = 'stand';
         const w = man.position.way;
         if (!target) man.position.way = w && w.failed ? { retry: -w.side || 1 } : null; // 못 갔던 곳은 반대쪽으로 다시 시도한다
         target = { x, z }; mark.visible = !!marked; mark.position.set(x, Math.max(ground(x, z), 0) + 0.15, z);
       },
       stop() { target = null; mark.visible = false; },
-      set(p) { this.stop(); pose = p; next = 0; if (p !== 'stand') man.rotation.y = Math.atan2(man.position.x - island.x, man.position.z - island.z) + 0.6; show(false); },
+      set(p) { this.stop(); unperch(); pose = p; next = 0; if (p !== 'stand') man.rotation.y = Math.atan2(man.position.x - island.x, man.position.z - island.z) + 0.6; show(false); },
       // others: 모닥불을 피해서 놓을 동물과 주민의 위치
       toggleFire(others = []) {
+        if (perched) { unperch(); show(false); }
         if (lit) lit = false;
         else {
           const at = (a, d) => ({ x: man.position.x + Math.sin(man.rotation.y + a) * d, z: man.position.z + Math.cos(man.rotation.y + a) * d });
@@ -167,7 +174,7 @@ const Rest = (() => {
       },
       // 낚시를 시작하면 to 쪽을 보고 낚싯대를 쥔다. 손의 위치를 돌려준다.
       fishAt(to) {
-        this.stop(); fishing = true; pose = 'stand'; man.rotation.y = Math.atan2(to.x - man.position.x, to.z - man.position.z); show(false);
+        this.stop(); unperch(); fishing = true; pose = 'stand'; man.rotation.y = Math.atan2(to.x - man.position.x, to.z - man.position.z); show(false);
         man.updateMatrixWorld(true); return man.localToWorld(new T.Vector3(0, 1.15, 0.7));
       },
       endFishing() { fishing = false; if (camp.visible) show(false); },

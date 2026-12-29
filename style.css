@@ -144,8 +144,8 @@ body:not(.rest) #sheet>div button{min-width:120px}
 .fishing #wx,.fishing #wxPanel{display:none!important}
 @media(max-height:480px){#hud #wx{left:16px;top:154px}#hud #wxPanel{left:16px;top:8px}.rest #hud #wx{top:108px}.rest #hud #wxPanel{top:8px}}
 #meet{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:12px;align-items:center;white-space:nowrap;padding:10px 14px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 6px 0 rgba(8,42,56,.25)}
+#meet{cursor:pointer}
 #meet[hidden]{display:none}
-#meet button{background:#b9540f;color:#fff8e8}
 .fishing #meet,.sheet #meet,.mixing #meet{display:none}
 .meeting:not(.sheet,.mixing,.fishing) #note{visibility:hidden}
 #pals{width:min(460px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:16px;border:0;border-radius:10px;background:var(--paper);color:var(--ink);overflow:auto;text-align:center}
@@ -214,25 +214,15 @@ body:not(.rest) #sheet>div button{min-width:120px}
   #pages{grid-template-columns:repeat(4,1fr)}#pages.three{grid-template-columns:repeat(6,1fr)}#pages.one{grid-template-columns:1fr}
 }
 /* 집 */
-#enterBtn,#exitBtn{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:52px;padding:0 30px;background:#b9540f;color:#fff8e8;white-space:nowrap}
-#exitBtn{bottom:calc(24px + env(safe-area-inset-bottom))}
-#enterBtn[hidden],#exitBtn[hidden],#roomT[hidden],.sheet #enterBtn,.mixing #enterBtn,.fishing #enterBtn{display:none}
-.meeting #enterBtn{bottom:calc(150px + env(safe-area-inset-bottom))}
+#roomT[hidden]{display:none}
 #roomT{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);margin:0;padding:9px 18px;border-radius:12px;background:var(--paper);color:var(--ink);white-space:nowrap}
-.indoor #hud>:not(#note,#say,#roomT,#exitBtn){display:none!important}
+.indoor #hud>:not(#note,#say,#roomT){display:none!important}
 .indoor #note{top:64px;bottom:auto}
 /* 세로 화면에서는 안내창이 아래에 뜨므로 그 위로 올린다 */
-@media(max-width:700px) and (orientation:portrait){.rest:not(.indoor) #note.show~#enterBtn{bottom:calc(232px + env(safe-area-inset-bottom))}}
 /* 가로 화면에서는 방을 가리지 않게 가장자리로 */
 @media(orientation:landscape) and (max-height:500px){
   #roomT{left:calc(12px + env(safe-area-inset-left));transform:none}
   .indoor #hud #note,.indoor #hud #note.show{left:calc(12px + env(safe-area-inset-left));right:auto;top:64px;width:200px;transform:none;padding:10px 12px}
-  #exitBtn{left:auto;right:calc(16px + env(safe-area-inset-right));transform:none;bottom:calc(16px + env(safe-area-inset-bottom))}
 }
 /* 비밀 공간과 보물 */
-#takeBtn{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:52px;padding:0 30px;background:#b9540f;color:#fff8e8;white-space:nowrap}
-#takeBtn[hidden]{display:none}
-.indoor.secret #exitBtn{background:#2f4f5f}
-.indoor #hud>#takeBtn:not([hidden]){display:block!important}
 #pages svg[viewBox="0 0 70 70"]{display:block;width:64px;height:64px;margin:0 auto}
-@media(orientation:landscape) and (max-height:500px){#takeBtn{left:auto;right:calc(16px + env(safe-area-inset-right));transform:none;bottom:calc(80px + env(safe-area-inset-bottom))}}
