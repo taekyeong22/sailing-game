@@ -18,7 +18,7 @@ const Animals = (() => {
     return { pals: got, pal: got.includes(pal) ? pal : -1 };
   };
   // 뱃사공이 하는 일에 따라 친구가 할 일
-  const mode = (pose, fishing, moving) => moving || pose === 'stand' ? 'follow' : fishing ? 'watch' : pose === 'lie' ? 'sleep' : pose === 'guitar' ? 'dance' : 'sit';
+  const mode = (pose, fishing, moving) => moving ? 'follow' : fishing ? 'watch' : pose === 'stand' ? 'follow' : pose === 'lie' ? 'sleep' : pose === 'guitar' ? 'dance' : 'sit';
   // 뱃사공 기준 [옆, 앞] 자리
   const SLOT = { follow: [1.1, -1.3], sleep: [1.3, 0], dance: [-1.6, 0.4], watch: [-1.3, 0.3], sit: [1.4, 0.3] };
   const slot = (man, heading, m, flip = 1) => {

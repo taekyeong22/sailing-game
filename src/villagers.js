@@ -11,6 +11,24 @@ const Villagers = (() => {
     [13, 1, 0x7b5aa6, 0x3f2f5c, 0xf2c14e, 'mush', 0xd8413f], [14, 3, 0x4fb3c4, 0x2d6a7a, 0xffffff, 'leaf', 0x5fae4a],
   ];
   const of = i => OUT.find(o => o[0] === i);
+  // 섬마다 하는 말
+  const SAY = {
+    0: ['밤마다 불을 켜 두니<br>길 잃지 말아요.', '등대 꼭대기에선<br>먼 섬도 보여요.'],
+    1: ['솔바람 소리<br>좋지요?', '솔방울 주우러<br>가던 참이에요.'],
+    2: ['밥 짓는 냄새 나지요?<br>한술 뜨고 가요.', '지붕에 새 짚을<br>얹을 때가 됐어요.'],
+    3: ['바위 문으로 지는 해가<br>일품이라오.', '서두르지 말고<br>쉬었다 가오.'],
+    4: ['꽃잎이 바다까지<br>배웅해 줄 거예요.', '화관 하나<br>만들어 드릴까요?'],
+    5: ['산이 낮게 숨 쉬는 소리,<br>들려요?', '따끈한 돌에 고구마를<br>묻어 뒀어요.'],
+    7: ['갈매기한테<br>간식을 뺏기지 마세요.', '오늘 바람은<br>갈매기가 더 잘 알아요.'],
+    8: ['손 시리죠?<br>불 좀 쬐고 가요.', '눈 위 발자국은<br>펭귄 거예요.'],
+    9: ['댓잎 소리를<br>비로 착각했지 뭐예요.', '죽순이 밤새<br>한 뼘 자랐어요.'],
+    10: ['단풍 한 장<br>책갈피로 가져가요.', '가을 바다는<br>유난히 반짝여요.'],
+    11: ['보물?<br>나도 아직 찾는 중이야!', '지도는<br>아무한테나 안 보여 줘.'],
+    12: ['물 한 잔 하세요.<br>귀한 거예요.', '밤 사막엔<br>별이 쏟아져요.'],
+    13: ['밤에 오면 버섯이<br>반짝반짝해요.', '그 빨간 버섯은<br>우리 집 지붕이랑 닮았죠.'],
+    14: ['무지개<br>두 번 다 보고 가요.', '폭포 물은<br>한겨울처럼 시원해요.'],
+  };
+  const line = (i, n) => SAY[i][n % SAY[i].length];
   // 방문한 섬. 이 기록이 없는 예전 저장은 발견한 섬을 방문한 것으로 본다.
   const visited = (saved, found) => Array.isArray(saved) ? [...new Set(saved.filter(i => Number.isInteger(i) && i >= 0))] : [...found];
 
@@ -45,7 +63,7 @@ const Villagers = (() => {
   };
 
   const create = (scene, camp) => {
-    let folk = [];
+    let folk = [], at = null, talk = 0;
     const ground = (x, z) => World.ground(camp.island, x, z);
     const clear = () => { for (const f of folk) { f.g.removeFromParent(); f.g.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); } folk = []; };
     // 내린 자리에서 섬 안쪽으로, 서로 떨어진 집 앞자리를 고른다
@@ -60,30 +78,50 @@ const Villagers = (() => {
     };
     return {
       get list() { return folk; },
+      // 말을 건 주민이 할 말
+      talk(f) { f.hold = 4; f.goal = null; return line(at, talk++); },
       // greet: 전에 왔던 섬이면 다가와 반긴다
       land(i, greet) {
-        clear();
+        clear(); at = i;
         const o = of(i);
         if (!o) return;
-        folk = homes(o[1]).map((home, k) => {
-          const g = make(o, k); g.position.set(home.x, ground(home.x, home.z), home.z); g.rotation.y = k * 2.3; scene.add(g);
-          return { g, home, k, goal: null, rest: 1 + k, greet: greet ? 14 : 0, side: null, wave: 0, phase: 0, stuck: 0 };
+        // 집이 있으면 문 앞에서 지낸다. 반길 때 집이 멀면 마중 나온 것처럼 가까이에서 시작한다.
+        const near = homes(o[1]), doors = Houses.doors(i), m = camp.position;
+        folk = near.map((spot, k) => {
+          const door = doors[k], home = door && camp.canStand(door.x, door.z) ? door : spot;
+          const from = greet && Math.hypot(home.x - m.x, home.z - m.z) > 14 ? spot : home;
+          const g = make(o, k); g.position.set(from.x, ground(from.x, from.z), from.z); g.rotation.y = k * 2.3; scene.add(g);
+          return { g, home, k, goal: null, rest: 1 + k, greet: greet ? 14 : 0, spot: null, side: null, wave: 0, phase: 0, stuck: 0, hold: 0 };
         });
       },
       leave: clear,
       update(t, dt) {
-        const m = camp.position;
+        const m = camp.position, taken = [];
+        // 반길 때 설 자리는 서로 겹치지 않게 함께 정한다
+        const greeting = folk.filter(f => f.greet > 0);
+        for (const f of greeting) {
+          if (f.spot && Math.hypot(f.spot.x - m.x, f.spot.z - m.z) < 5 && camp.canStand(f.spot.x, f.spot.z)) { taken.push(f.spot); continue; }
+          const first = greeting[0];
+          if (first.side === null) first.side = Math.atan2(first.g.position.x - m.x, first.g.position.z - m.z);
+          const want = first.side + (f.k - (folk.length - 1) / 2) * 0.75;
+          f.spot = null;
+          for (const r of [3.2, 4.4, 2.6]) {
+            for (const d of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.14]) {
+              const q = { x: m.x + Math.sin(want + d) * r, z: m.z + Math.cos(want + d) * r };
+              if (camp.canStand(q.x, q.z) && taken.every(p => Math.hypot(p.x - q.x, p.z - q.z) > 2)) { f.spot = q; break; }
+            }
+            if (f.spot) break;
+          }
+          if (f.spot) taken.push(f.spot);
+        }
         for (const f of folk) {
           const p = f.g.position, { legs, arms } = f.g.userData;
           let to = f.goal, speed = 1.4, waving = false;
-          if (f.greet > 0) {
+          if (f.hold > 0) { f.hold -= dt; if (f.greet > 0) f.greet -= dt; to = null; } // 말하는 동안은 서 있는다
+          else if (f.greet > 0) {
             f.greet -= dt;
-            // 뱃사공 둘레의 제 자리로 간다
-            if (f.side === null) f.side = Math.atan2(p.x - m.x, p.z - m.z);
-            const a = f.side + (f.k - (folk.length - 1) / 2) * 0.35;
-            const near = [3, 2.4, 3.8].flatMap(r => [a, a + Math.PI].map(b => ({ x: m.x + Math.sin(b) * r, z: m.z + Math.cos(b) * r }))).find(q => camp.canStand(q.x, q.z));
-            to = near || null; speed = 4;
-            if (!to || Math.hypot(to.x - p.x, to.z - p.z) < 0.4 || Math.hypot(p.x - m.x, p.z - m.z) < 2.2 || f.stuck > 1) { to = null; waving = true; }
+            to = f.spot; speed = 4;
+            if (!to || Math.hypot(to.x - p.x, to.z - p.z) < 0.4 || f.stuck > 1) { to = null; waving = true; }
             if (f.greet <= 0) f.goal = f.home;
           } else if (!to) {
             f.rest -= dt;
@@ -99,7 +137,7 @@ const Villagers = (() => {
           // 뱃사공과 겹치면 비켜선다
           const gx = p.x - m.x, gz = p.z - m.z, gap = Math.hypot(gx, gz);
           if (gap > 0.01 && gap < 1.3) { const x = m.x + gx / gap * 1.3, z = m.z + gz / gap * 1.3; if (camp.canStand(x, z)) { p.x = x; p.z = z; } }
-          if (!moving && (waving || gap < 4)) f.g.rotation.y = Animals.turn(f.g.rotation.y, Math.atan2(m.x - p.x, m.z - p.z), 1 - Math.exp(-dt * 6));
+          if (!moving && (waving || f.hold > 0 || gap < 4)) f.g.rotation.y = Animals.turn(f.g.rotation.y, Math.atan2(m.x - p.x, m.z - p.z), 1 - Math.exp(-dt * 6));
           p.y = ground(p.x, p.z);
           const s = moving ? Math.sin(f.phase) * 0.55 : 0;
           legs[0].rotation.x = s; legs[1].rotation.x = -s; arms[0].rotation.x = -s;
@@ -112,6 +150,6 @@ const Villagers = (() => {
     };
   };
 
-  return { OUT, of, visited, make, create };
+  return { OUT, SAY, line, of, visited, make, create };
 })();
 if (typeof module !== 'undefined') module.exports = Villagers;

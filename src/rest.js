@@ -8,15 +8,43 @@ const Rest = (() => {
     return { x: s.x + ox * r, z: s.z + oz * r, ox, oz };
   };
 
-  // 목표 쪽으로 한 걸음. 막히면 한 축으로 미끄러지고, 그것도 안 되면 멈춘다.
+  // 목표 쪽으로 한 걸음. 막히면 비스듬히 돌아간다.
+  // 한동안 목표에 가까워지지 못하면 멈춘다. 그 기억은 p.way 에 둔다.
   const walk = (p, to, dt, canStand, speed = 5) => {
-    const dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz);
-    if (d < 0.15) return { x: p.x, z: p.z, moving: false };
-    const k = Math.min(d, speed * dt) / d, nx = p.x + dx * k, nz = p.z + dz * k;
-    // 막히면 한 축으로 같은 속도로 미끄러진다. 거의 못 움직이면 멈춘다.
-    const step = speed * dt, slide = v => Math.sign(v) * Math.min(Math.abs(v), step);
-    for (const [x, z] of [[nx, nz], [p.x + slide(dx), p.z], [p.x, p.z + slide(dz)]]) if (Math.hypot(x - p.x, z - p.z) > Math.min(step, d) * 0.2 && canStand(x, z)) return { x, z, moving: true };
-    return { x: p.x, z: p.z, moving: false };
+    const dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz), way = p.way || (p.way = {});
+    const done = () => ({ x: p.x, z: p.z, moving: false, way });
+    if (d < 0.15) return done();
+    if (way.best === undefined || Math.hypot(to.x - way.x, to.z - way.z) > 0.5) Object.assign(way, { x: to.x, z: to.z, best: d, lost: 0, side: way.retry || 0, failed: false });
+    if (d < way.best - 0.1) { way.best = d; way.lost = 0; } else if ((way.lost += dt) > (way.retry ? 1.5 : 0.45)) { way.failed = true; return done(); }
+    const step = speed * dt, k = Math.min(d, step) / d, nx = p.x + dx * k, nz = p.z + dz * k;
+    if (canStand(nx, nz)) return { x: nx, z: nz, moving: true, way };
+    // 덜 꺾는 것부터 시험한다. 한쪽을 정하면 그쪽으로만 돌아서 왔다 갔다 하지 않는다.
+    for (const turn of [0.35, 0.7, 1.05, 1.4, 1.65, 2]) {
+      let best = null;
+      for (const side of way.side ? [way.side] : [1, -1]) {
+        const a = Math.atan2(dx, dz) + side * turn, x = p.x + Math.sin(a) * step, z = p.z + Math.cos(a) * step, left = Math.hypot(to.x - x, to.z - z);
+        if (canStand(x, z) && (!best || left < best.left)) best = { x, z, side, left };
+      }
+      if (best) { way.side = best.side; return { x: best.x, z: best.z, moving: true, way }; }
+    }
+    return done();
+  };
+
+  // 사람과 동물이 겹치면 서로 밀어낸다. r: 몸 반지름, w: 밀리는 정도(0이면 안 밀린다)
+  const apart = (list, canStand) => {
+    for (let n = 0; n < 2; n++) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j], dx = b.p.x - a.p.x, dz = b.p.z - a.p.z, d = Math.hypot(dx, dz), need = a.r + b.r - d, total = a.w + b.w;
+      if (need <= 0 || !total) continue;
+      const ux = d ? dx / d : 1, uz = d ? dz / d : 0;
+      for (const [o, k] of [[a, -a.w / total], [b, b.w / total]]) {
+        if (!k) continue;
+        // 뒤가 막혔으면 옆으로 비킨다
+        for (const [mx, mz] of [[ux, uz], [-uz, ux], [uz, -ux]]) {
+          const x = o.p.x + mx * need * k, z = o.p.z + mz * need * k;
+          if (canStand(x, z)) { o.p.x = x; o.p.z = z; break; }
+        }
+      }
+    }
   };
 
   // 두 점을 잇는 막대
@@ -70,7 +98,7 @@ const Rest = (() => {
 
     let island = null, target = null, pose = 'sit', lit = false, fishing = false, next = 0, strum = 0, phase = 0, solids = [];
     const ground = (x, z) => World.ground(island, x, z);
-    const canStand = (x, z) => ground(x, z) >= 0.5 && !solids.some(o => Math.hypot(x - o.x, z - o.z) < o.r);
+    const canStand = (x, z) => ground(x, z) >= 0.5 && !solids.some(o => Math.hypot(x - o.x, z - o.z) < o.r) && !(lit && Math.hypot(x - fire.position.x, z - fire.position.z) < 1.3);
     const stand = () => { man.position.y = ground(man.position.x, man.position.z); };
     const show = moving => {
       const p = moving ? 'walk' : fishing ? 'fish' : pose, up = p === 'walk' || p === 'stand';
@@ -80,42 +108,31 @@ const Rest = (() => {
       notes.forEach(n => { n.visible = p === 'guitar'; }); fire.visible = lit;
     };
 
-    // 사람(낚시할 때는 찌도)과 카메라 사이를 가리는 나무와 바위는 잠시 치운다
-    const hidden = [], M = new T.Matrix4(), P = new T.Vector3(), none = new T.Matrix4().makeScale(0, 0, 0), seen = new T.Vector4(1e9);
-    let wide = false;
-    const restore = () => { for (const [mesh, i, m] of hidden.splice(0)) { mesh.setMatrixAt(i, m); mesh.instanceMatrix.needsUpdate = true; } };
-    const near = (a, cam) => {
-      const dx = cam.x - a.x, dz = cam.z - a.z, k = Math.min(1, Math.max(0, ((P.x - a.x) * dx + (P.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
-      return Math.hypot(P.x - a.x - dx * k, P.z - a.z - dz * k) < 4;
-    };
-    const clearView = (cam, bobber) => {
-      const a = man.position, b = bobber || a;
-      if (Math.hypot(a.x - seen.x, a.z - seen.y) < 0.5 && Math.hypot(cam.x - seen.z, cam.z - seen.w) < 1 && !!bobber === wide) return;
-      seen.set(a.x, a.z, cam.x, cam.z); wide = !!bobber; restore();
-      for (const mesh of islands.children) {
-        if (!mesh.isInstancedMesh) continue;
-        for (let i = 0; i < mesh.count; i++) {
-          mesh.getMatrixAt(i, M); P.setFromMatrixPosition(M);
-          if (near(a, cam) || (bobber && near(b, cam))) { hidden.push([mesh, i, M.clone()]); mesh.setMatrixAt(i, none); mesh.instanceMatrix.needsUpdate = true; }
-        }
-      }
-    };
-
     return {
       beach,
-      get pose() { return pose; }, get fire() { return lit; }, get island() { return island; }, position: man.position,
+      get pose() { return pose; }, get fire() { return lit; }, get firePosition() { return fire.position; }, get island() { return island; }, position: man.position,
       get heading() { return man.rotation.y; }, clearOf: (x, z, pad) => !solids.some(o => Math.hypot(x - o.x, z - o.z) < o.r + pad), get moving() { return !!target; }, canStand: (x, z) => canStand(x, z),
       land(s, px, pz) {
         let spot = beach(s, px, pz);
-        island = s; target = null; pose = 'sit'; lit = false; fishing = false; next = 0; seen.x = 1e9;
+        island = s; target = null; pose = 'stand'; lit = false; fishing = false; next = 0;
         // 집, 등대, 야자수는 지나갈 수 없다
         solids = islands.children.filter(o => o.isGroup && Math.hypot(o.position.x - s.x, o.position.z - s.z) < s.r * 1.6)
           .map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r || (s.kind === 'light' && Math.hypot(o.position.x - s.x, o.position.z - s.z) < 1 ? 7 : 3.6) }));
-        // 큰 바위와 문바위도 막는다
+        // 나무와 바위도 막는다
         const Q = new T.Vector3(), S = new T.Vector3(), q = new T.Quaternion(), m = new T.Matrix4();
+        const near = p => Math.hypot(p.x - s.x, p.z - s.z) < s.r * 1.6;
         for (const o of islands.children) {
-          if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.decompose(Q, q, S); const r = Math.max(S.x, S.z); if (o.geometry.type === 'DodecahedronGeometry' && r > 1.5 && Math.hypot(Q.x - s.x, Q.z - s.z) < s.r * 1.6) solids.push({ x: Q.x, z: Q.z, r: r * (o.geometry.parameters.radius || 1) }); }
-          else if (o.isMesh && o.geometry.type === 'DodecahedronGeometry' && Math.hypot(o.position.x - s.x, o.position.z - s.z) < s.r && o.position.y - o.scale.y < ground(o.position.x, o.position.z) + 2) solids.push({ x: o.position.x, z: o.position.z, r: Math.max(o.scale.x, o.scale.z) * (o.geometry.parameters.radius || 1) });
+          const type = o.geometry && o.geometry.type, size = (o.geometry && o.geometry.parameters && o.geometry.parameters.radius) || 1;
+          if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) {
+            o.getMatrixAt(i, m); m.decompose(Q, q, S);
+            if (!near(Q)) continue;
+            const w = Math.max(S.x, S.z);
+            // 줄기, 소나무의 낮은 가지, 바위
+            if (type === 'CylinderGeometry') solids.push({ x: Q.x, z: Q.z, r: w + 0.2 });
+            else if (type === 'ConeGeometry') solids.push({ x: Q.x, z: Q.z, r: w * 0.75 });
+            else if (type === 'DodecahedronGeometry' && w > 0.6) solids.push({ x: Q.x, z: Q.z, r: w * size + 0.35 });
+          }
+          else if (o.isMesh && type === 'DodecahedronGeometry' && near(o.position) && o.position.y - o.scale.y < ground(o.position.x, o.position.z) + 2) solids.push({ x: o.position.x, z: o.position.z, r: Math.max(o.scale.x, o.scale.z) * size + 0.35 });
         }
         // 내릴 자리에 물건이 있으면 물가를 따라 옆으로 비켜 내린다
         const inside = p => solids.some(o => Math.hypot(o.x - p.x, o.z - p.z) <= o.r), a = Math.atan2(spot.oz, spot.ox);
@@ -125,30 +142,36 @@ const Rest = (() => {
         mark.visible = false; camp.visible = true; show(false);
         return spot;
       },
-      leave() { restore(); camp.visible = false; light.intensity = 0; lit = false; fishing = false; target = null; },
+      leave() { camp.visible = false; light.intensity = 0; lit = false; fishing = false; target = null; },
       goTo(x, z, marked) {
         if (fishing) return;
         if (pose !== 'stand') pose = 'stand';
+        const w = man.position.way;
+        if (!target) man.position.way = w && w.failed ? { retry: -w.side || 1 } : null; // 못 갔던 곳은 반대쪽으로 다시 시도한다
         target = { x, z }; mark.visible = !!marked; mark.position.set(x, Math.max(ground(x, z), 0) + 0.15, z);
       },
       stop() { target = null; mark.visible = false; },
-      set(p) { this.stop(); pose = p; next = 0; man.rotation.y = Math.atan2(man.position.x - island.x, man.position.z - island.z) + 0.6; show(false); },
-      toggleFire() {
-        lit = !lit;
-        if (lit) {
-          const at = a => ({ x: man.position.x + Math.sin(man.rotation.y + a) * 2.2, z: man.position.z + Math.cos(man.rotation.y + a) * 2.2 });
-          const p = [0.3, 1.6, -1.6, 3.14].map(at).find(q => canStand(q.x, q.z)) || at(0.3);
+      set(p) { this.stop(); pose = p; next = 0; if (p !== 'stand') man.rotation.y = Math.atan2(man.position.x - island.x, man.position.z - island.z) + 0.6; show(false); },
+      // others: 모닥불을 피해서 놓을 동물과 주민의 위치
+      toggleFire(others = []) {
+        if (lit) lit = false;
+        else {
+          const at = (a, d) => ({ x: man.position.x + Math.sin(man.rotation.y + a) * d, z: man.position.z + Math.cos(man.rotation.y + a) * d });
+          const tries = [2.3, 3, 3.8].flatMap(d => [0.3, -0.3, 0.9, -0.9, 1.6, -1.6, 2.4, -2.4, 3.14].map(a => at(a, d)));
+          const free = (q, gap) => canStand(q.x, q.z) && !solids.some(o => Math.hypot(q.x - o.x, q.z - o.z) < o.r + 0.8) && others.every(o => Math.hypot(q.x - o.x, q.z - o.z) > gap);
+          const p = tries.find(q => free(q, 2.2)) || tries.find(q => free(q, 1.6)) || tries.find(q => canStand(q.x, q.z)) || at(0.3, 2.3);
           fire.position.set(p.x, ground(p.x, p.z), p.z); light.position.set(p.x, fire.position.y + 1.4, p.z);
+          lit = true;
         }
         show(!!target);
       },
       // 낚시를 시작하면 to 쪽을 보고 낚싯대를 쥔다. 손의 위치를 돌려준다.
       fishAt(to) {
-        this.stop(); fishing = true; pose = 'sit'; man.rotation.y = Math.atan2(to.x - man.position.x, to.z - man.position.z); show(false);
+        this.stop(); fishing = true; pose = 'stand'; man.rotation.y = Math.atan2(to.x - man.position.x, to.z - man.position.z); show(false);
         man.updateMatrixWorld(true); return man.localToWorld(new T.Vector3(0, 1.15, 0.7));
       },
       endFishing() { fishing = false; if (camp.visible) show(false); },
-      update(t, dt, cam, bobber) {
+      update(t, dt) {
         if (!camp.visible) return;
         let moving = false;
         if (target) {
@@ -160,7 +183,6 @@ const Rest = (() => {
         show(moving);
         const s = moving ? Math.sin(phase) * 0.6 : 0;
         legs.forEach((l, i) => { l.rotation.x = i ? -s : s; }); swing.forEach((a, i) => { a.rotation.x = i ? s : -s; });
-        if (cam) clearView(cam, bobber);
         flames.scale.set(1 + Math.sin(t * 13) * 0.06, 1 + Math.sin(t * 9) * 0.12 + Math.sin(t * 23) * 0.06, 1 + Math.cos(t * 11) * 0.06);
         light.intensity = lit ? 46 + Math.sin(t * 11) * 8 : 0;
         if (lit && Math.random() < dt * 9) Sound.crackle();
@@ -220,6 +242,6 @@ const Rest = (() => {
       },
     };
   };
-  return { create, beach, walk, tackle };
+  return { create, beach, walk, apart, tackle };
 })();
 if (typeof module !== 'undefined') module.exports = Rest;

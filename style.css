@@ -23,6 +23,14 @@ button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
 #hud section{position:fixed}
 #nav{left:16px;top:16px;display:flex;gap:12px;align-items:center;pointer-events:none}
 #compass{width:132px;height:132px;display:block}
+#mapBtn{padding:0;border-radius:50%;background:none;pointer-events:auto}#mapBtn:hover{background:none}
+#hud #map{left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px),calc(100dvh - 90px));z-index:6;padding:10px;border-radius:16px;background:rgba(251,240,214,.82);color:var(--ink);text-align:center}
+#map[hidden],.bare #map{display:none}
+#map header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#map header b{font:400 22px "Song Myung",serif}
+#map svg{width:100%;display:block}#map svg text{fill:var(--ink);text-anchor:middle}#map p{margin:6px 0 0}#map p span{color:#d8412f}
+#say{position:fixed;z-index:4;transform:translate(-50%,-100%);width:max-content;max-width:230px;padding:8px 13px;border-radius:16px;background:#fff;color:var(--ink);font-size:14px;line-height:1.45;text-align:center;box-shadow:0 3px 8px rgba(8,42,56,.3);pointer-events:none}
+#say::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fff}
+#say[hidden],.bare #say,.sheet #say,.mixing #say{display:none}
 #nav div{display:grid;background:var(--glass);border-radius:10px;padding:10px 14px;line-height:1.4}
 #nav b{font:400 26px/1.2 "Song Myung",serif;font-variant-numeric:tabular-nums}
 #near{color:#ffd76a}
@@ -83,7 +91,7 @@ button.on,button.on:hover{background:#b9540f}
 #mixer input{flex:1;accent-color:#b9540f}
 #mixer div{display:flex;gap:8px;margin-top:6px}
 #mixer button{flex:1}
-.rest #nav,.rest #helm,.rest #sail,.rest #keys{display:none!important}
+.rest #nav div,.rest #helm,.rest #sail,.rest #keys{display:none!important}
 .fishing #helm,.fishing #sail,.fishing #landBtn{display:none!important}
 #hud #fish{left:16px;top:16px;bottom:auto;transform:none}
 .fishing #nav{display:none!important}
@@ -132,10 +140,11 @@ body:not(.rest) #sheet>div button{min-width:120px}
 #wxPanel button{flex:1;padding:0 4px;background:var(--ink)}
 #wxPanel a{display:block;margin-top:10px;font-size:12px;color:inherit}
 @media(max-width:700px){#hud #wx{left:10px;top:152px}#wxPanel{left:10px;top:200px}}
-.rest #hud #wx{top:16px}.rest #hud #wxPanel{top:64px}
-@media(max-width:700px){.rest #hud #wx{top:10px}.rest #hud #wxPanel{top:58px}}
+.rest #compass{width:84px;height:84px}
+.rest #hud #wx{top:108px}.rest #hud #wxPanel{top:156px}
+@media(max-width:700px){.rest #hud #wx{top:102px}.rest #hud #wxPanel{top:150px}}
 .fishing #wx,.fishing #wxPanel{display:none!important}
-@media(max-height:480px){#hud #wx{left:16px;top:154px}#hud #wxPanel{left:16px;top:8px}.rest #hud #wx{top:16px}.rest #hud #wxPanel{top:64px}}
+@media(max-height:480px){#hud #wx{left:16px;top:154px}#hud #wxPanel{left:16px;top:8px}.rest #hud #wx{top:108px}.rest #hud #wxPanel{top:8px}}
 #meet{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:12px;align-items:center;white-space:nowrap;padding:10px 14px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 6px 0 rgba(8,42,56,.25)}
 #meet[hidden]{display:none}
 #meet button{background:#b9540f;color:#fff8e8}
@@ -187,7 +196,7 @@ body:not(.rest) #sheet>div button{min-width:120px}
   #sheet{width:min(640px,100%);padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));font-size:12px}
   #sheet>div{grid-template-columns:repeat(6,1fr);gap:6px;margin-top:4px}#sheet button{min-height:40px;font-size:12px}
   #hud #note{left:50%;right:auto;top:52px;bottom:auto;width:min(300px,calc(100vw - 410px));padding:8px 14px;font-size:12px;transform:translate(-50%,-12px)}#hud #note.show{transform:translate(-50%,0)}#note h2{font-size:16px}
-  .rest #hud #wx{top:8px}.rest #hud #wxPanel{top:52px}
+  .rest #compass{width:74px;height:74px}.rest #hud #wx{top:88px}.rest #hud #wxPanel{top:8px}
   #hud #mixer{right:10px;top:8px}
   #hud #fish{left:10px;top:8px;width:300px}
   .sheet #wx{visibility:visible}

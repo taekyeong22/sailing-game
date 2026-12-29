@@ -75,7 +75,7 @@
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!playing || coll.open || pals.open) return;
-    if (e.code === 'Escape') { openSheet(false); openWx(false); }
+    if (e.code === 'Escape') { openSheet(false); openWx(false); openMap(false); }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (angler && !book.open && e.code === 'Space' && (e.target.tagName !== 'BUTTON' || e.target.id === 'restFishBtn' || e.target.id === 'actBtn')) { e.preventDefault(); if (!e.repeat) pull(); return; }
     if (MAP[e.code] && !book.open) { keys[MAP[e.code]] = 1; e.preventDefault(); }
@@ -112,6 +112,8 @@
       ray.ray.at(d, p);
       if (p.y <= Math.max(World.ground(camp.island, p.x, p.z), 0)) land = { x: p.x, z: p.z, d };
     }
+    const who = tapped(e.clientX, e.clientY, Math.min(40, land ? land.d + 4 : 40));
+    if (who) { chat(who); return; }
     // 배를 누르면 탄다. 땅이 배를 가리면 땅이 먼저다.
     ship.root.updateMatrixWorld(true);
     const hit = ray.intersectObject(ship.root, true)[0], mid = ship.root.localToWorld(new T.Vector3(0, 1.2, 0)), far = cam.position.distanceTo(mid);
@@ -137,7 +139,7 @@
   $('bookBtn').onclick = toggleBook; $('bookX').onclick = () => book.close(); book.addEventListener('click', e => { if (e.target === book) book.close(); });
   const toggleSound = () => { st.sound = !st.sound; Sound.set(st.sound); label(); save(); };
   const label = () => { $('muteBtn').textContent = st.sound ? '소리 끄기' : '소리 켜기'; };
-  const openMixer = v => { if (v) { openSheet(false); openWx(false); } mixer.hidden = !v; document.body.classList.toggle('mixing', v); $('soundBtn').setAttribute('aria-expanded', v); };
+  const openMixer = v => { if (v) { openSheet(false); openWx(false); openMap(false); } mixer.hidden = !v; document.body.classList.toggle('mixing', v); $('soundBtn').setAttribute('aria-expanded', v); };
   $('soundBtn').onclick = () => openMixer(mixer.hidden); $('mixerX').onclick = () => openMixer(false); $('muteBtn').onclick = toggleSound;
   const sliders = () => { for (const k in st.vol) $(`v-${k}`).value = st.vol[k]; Sound.volumes(st.vol); };
   for (const k in st.vol) $(`v-${k}`).oninput = e => { st.vol[k] = +e.target.value; Sound.volumes(st.vol); save(); };
@@ -153,7 +155,7 @@
     wx.textContent = `${place.name} · ${look ? `${night && w.code < 2 ? '🌙' : look.emoji} ${look.label} ${Math.round(w.temp)}°C` : loading ? '날씨 확인 중' : '날씨 연결 안 됨'}`;
     $('wxPlace').value = place.id;
   });
-  const openWx = v => { if (v) { openMixer(false); openSheet(false); } $('wxPanel').hidden = !v; wx.setAttribute('aria-expanded', v); };
+  const openWx = v => { if (v) { openMixer(false); openSheet(false); openMap(false); } $('wxPanel').hidden = !v; wx.setAttribute('aria-expanded', v); };
   $('wxPlace').replaceChildren(...[...Weather.PLACES, { id: 'current', name: '현재 위치' }].map(p => { const o = new Option(p.name, p.id); o.hidden = o.disabled = p.id === 'current'; return o; }));
   wx.onclick = () => openWx($('wxPanel').hidden); $('wxX').onclick = () => openWx(false);
   $('wxPlace').onchange = e => { const p = Weather.PLACES.find(q => q.id === e.target.value); if (p) weather.use(p); e.target.blur(); };
@@ -163,7 +165,7 @@
 
   // ---------- 낚시 ----------
   const say = (title, text) => { $('fishT').textContent = title; $('fishP').textContent = text; };
-  const stopFishing = () => { angler = null; bobber.visible = false; gear.hide(); camp.endFishing(); $('fish').hidden = true; document.body.classList.remove('fishing'); };
+  const stopFishing = () => { angler = null; bobber.visible = false; gear.hide(); camp.endFishing(); $('fish').hidden = true; document.body.classList.remove('fishing'); pressed(); };
   // 점이 지금 화면 안에 보이는가
   const seenAt = new T.Vector3();
   // 오른쪽 위 버튼들 가까이는 터치가 버튼으로 가므로 뺀다
@@ -207,7 +209,7 @@
   };
   const startFishing = () => {
     if (angler) return;
-    letGo(); openMixer(false);
+    letGo(); openMixer(false); openMap(false);
     castLine();
   };
   const settle = () => {
@@ -225,8 +227,8 @@
 
   // ---------- 섬에서 쉬기 ----------
   const nearIsland = () => World.ISLANDS.find(s => World.inland(s, boat.x, boat.z) * s.r > -22);
-  const pressed = () => { [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']].forEach(([id, p]) => $(id).setAttribute('aria-pressed', camp.pose === p)); $('fireBtn').setAttribute('aria-pressed', camp.fire); };
-  const openSheet = v => { if (v) { openMixer(false); openWx(false); } document.body.classList.toggle('sheet', v); $('actBtn').setAttribute('aria-expanded', v); $('actBtn').setAttribute('aria-label', v ? '행동 메뉴 닫기' : '행동 메뉴 열기'); $('actBtn').textContent = v ? '▼' : '▲'; };
+  const pressed = () => { [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']].forEach(([id, p]) => $(id).setAttribute('aria-pressed', camp.pose === p)); $('fireBtn').setAttribute('aria-pressed', camp.fire); $('restFishBtn').setAttribute('aria-pressed', !!shore && !!angler); };
+  const openSheet = v => { if (v) { openMixer(false); openWx(false); openMap(false); } document.body.classList.toggle('sheet', v); $('actBtn').setAttribute('aria-expanded', v); $('actBtn').setAttribute('aria-label', v ? '행동 메뉴 닫기' : '행동 메뉴 열기'); $('actBtn').textContent = v ? '▼' : '▲'; };
   const probe = new T.PerspectiveCamera();
   const moor = () => {
     const s = camp.island, m = camp.position, tall = innerWidth < innerHeight, d = tall ? 11 : 9.5, out = Math.atan2(shore.ox, shore.oz);
@@ -255,7 +257,7 @@
   });
   const goAshore = () => {
     const s = nearIsland(); if (!s || shore) return;
-    stopFishing(); letGo(); openSheet(false); openWx(false); boat.speed = 0; boat.turn = 0;
+    stopFishing(); letGo(); openSheet(false); openWx(false); openMap(false); boat.speed = 0; boat.turn = 0;
     shore = camp.land(s, boat.x, boat.z); ship.crew(false); yaw = 0; pitch = 0.44; zoom = 1; camA = camA0 = moor();
     $('restT').textContent = `${s.name}에서 쉬는 중`; $('restFishBtn').textContent = '낚시'; $('landBtn').hidden = true; document.body.classList.add('rest'); pressed();
     friends.land(s.i);
@@ -265,15 +267,16 @@
     note(greet ? `${s.name} 사람들이 반겨줘요` : `${s.name}에 내렸어요`, st.pals.includes(s.i) ? '땅을 누르면 걸어가요. 배를 누르면 다시 탑니다.' : `이 섬에는 ${Animals.LIST[s.i][1]} 친구가 살아요. 배를 누르면 다시 탑니다.`);
   };
   const goAboard = () => {
-    letGo(); stopFishing(); openSheet(false); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
+    letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
     $('restT').textContent = '항해 메뉴'; $('restFishBtn').textContent = '낚시하기'; document.body.classList.remove('rest');
   };
   $('landBtn').onclick = goAshore; $('actBtn').onclick = () => openSheet(!document.body.classList.contains('sheet'));
   // 고르면 메뉴는 내려간다
   const act = (id, f) => { $(id).onclick = () => { openSheet(false); f(); }; };
-  act('restFishBtn', () => { startFishing(); if (shore) pressed(); });
-  for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { stopFishing(); camp.set(p); pressed(); });
-  act('fireBtn', () => { camp.toggleFire(); pressed(); });
+  // 켜진 행동을 다시 누르면 멈춘다
+  act('restFishBtn', () => { if (angler) stopFishing(); else startFishing(); pressed(); });
+  for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { const on = camp.pose === p; stopFishing(); camp.set(on ? 'stand' : p); pressed(); });
+  act('fireBtn', () => { camp.toggleFire(others().map(o => o.p)); pressed(); });
 
   // ---------- 배가 화면 밖일 때의 화살표 ----------
   const boatBtn = $('boatBtn'), toBoat = new T.Vector3(), seen = new T.Vector3();
@@ -321,6 +324,37 @@
     boatBtn.style.left = `${x - 26}px`; boatBtn.style.top = `${y - 26}px`;
     boatBtn.lastElementChild.style.transform = `rotate(${Math.atan2(-dy, dx)}rad) translateX(34px)`;
   };
+
+  // ---------- 주민 말풍선 ----------
+  let speaker = null, speakT = 0;
+  const head = new T.Vector3();
+  const hush = () => { speaker = null; $('say').hidden = true; };
+  // 누른 곳에 있는 주민
+  const tapped = (x, y, reach) => {
+    let best = null, near = 36;
+    for (const f of folk.list) for (const h of [0.9, 1.8]) {
+      head.copy(f.g.position); head.y += h; head.project(cam);
+      const d = Math.hypot((head.x + 1) / 2 * innerWidth - x, (1 - head.y) / 2 * innerHeight - y);
+      if (head.z < 1 && d < near && cam.position.distanceTo(f.g.position) < reach) { near = d; best = f; }
+    }
+    return best;
+  };
+  const chat = f => { speaker = f; speakT = 4; $('say').innerHTML = folk.talk(f); };
+  const pointSay = dt => {
+    if (!speaker) return;
+    speakT -= dt;
+    if (speakT <= 0 || !folk.list.includes(speaker)) { hush(); return; }
+    head.copy(speaker.g.position); head.y += 2.7; head.project(cam);
+    const e = $('say'); e.hidden = head.z >= 1;
+    const half = e.offsetWidth / 2 + 6;
+    e.style.left = `${clamp((head.x + 1) / 2 * innerWidth, half, innerWidth - half)}px`; e.style.top = `${clamp((1 - head.y) / 2 * innerHeight - 8, e.offsetHeight + 6, innerHeight - 6)}px`;
+  };
+  // 섬에 함께 있는 동물과 주민
+  const others = () => [
+    ...(friends.palPosition ? [{ p: friends.palPosition, r: 0.5, w: 0.25 }] : []),
+    ...(friends.wildPosition ? [{ p: friends.wildPosition, r: 0.5, w: 1 }] : []),
+    ...folk.list.map(f => ({ p: f.g.position, r: 0.75, w: 1 })),
+  ];
 
   // ---------- 동물 친구 ----------
   const pals = $('pals');
@@ -371,13 +405,24 @@
   const count = () => { $('nI').textContent = `섬 ${st.isl.length}/${World.ISLANDS.length}`; $('nB').textContent = `유리병 ${st.bot.length}/${World.BOTTLES.length}`; };
   count();
   // 해도: 위쪽이 +z(북), 오른쪽이 -x(동)
-  const drawBook = () => {
-    const X = x => (-x).toFixed(1), Y = z => (-z).toFixed(1), f = i => st.isl.includes(i);
-    $('chart').innerHTML = `<g stroke="#2d6f78" stroke-opacity=".25" fill="none">${[270, 540, 810].map(r => `<circle r="${r}" stroke-width="2"/>`).join('')}<path d="M-1090 0H1090M0-1090V1090" stroke-width="2"/></g>` +
+  const X = x => (-x).toFixed(1), Y = z => (-z).toFixed(1);
+  // 내 위치 표시: 섬에 내렸으면 뱃사공, 아니면 배
+  const meAt = () => { const p = shore ? camp.position : boat, h = shore ? camp.heading : boat.heading; return `translate(${X(p.x)} ${Y(p.z)}) rotate(${(-h * 180 / Math.PI).toFixed(1)}) scale(1.8)`; };
+  const chart = () => {
+    const f = i => st.isl.includes(i);
+    return `<g stroke="#2d6f78" stroke-opacity=".25" fill="none">${[270, 540, 810].map(r => `<circle r="${r}" stroke-width="2"/>`).join('')}<path d="M-1090 0H1090M0-1090V1090" stroke-width="2"/></g>` +
       World.ISLANDS.map(s => f(s.i)
         ? `<path d="${[...Array(40)].map((_, j) => { const a = j / 40 * 6.283, w = s.r * (1 + 0.14 * Math.sin(a * 3 + s.seed) + 0.08 * Math.sin(a * 5 + s.seed * 2)); return (j ? 'L' : 'M') + X(s.x + Math.cos(a) * w) + ' ' + Y(s.z + Math.sin(a) * w); }).join('')}Z" fill="#7fa35a" stroke="#e6cf92" stroke-width="12"/><text style="font-size:72px" x="${X(s.x)}" y="${+Y(s.z) + s.r + 78}">${s.name}</text>`
         : `<circle cx="${X(s.x)}" cy="${Y(s.z)}" r="44" fill="none" stroke="#2d6f78" stroke-width="7" stroke-dasharray="15 15"/><text style="font-size:72px" x="${X(s.x)}" y="${+Y(s.z) + 26}" opacity=".7">?</text>`).join('') +
-      `<g transform="translate(${X(boat.x)} ${Y(boat.z)}) rotate(${(-boat.heading * 180 / Math.PI).toFixed(1)}) scale(1.8)"><path d="M0-30L18 24L0 13L-18 24Z" fill="#d8412f" stroke="#fff6e0" stroke-width="4"/></g>`;
+      `<g class="me" transform="${meAt()}"><path d="M0-30L18 24L0 13L-18 24Z" fill="#d8412f" stroke="#fff6e0" stroke-width="4"/></g>`;
+  };
+  const openMap = v => {
+    if (v) { openSheet(false); openMixer(false); openWx(false); $('mapSvg').innerHTML = chart(); }
+    $('map').hidden = !v; $('mapBtn').setAttribute('aria-expanded', v);
+  };
+  $('mapBtn').onclick = () => { openMap($('map').hidden); $('mapBtn').blur(); }; $('mapX').onclick = () => openMap(false);
+  const drawBook = () => {
+    $('chart').innerHTML = chart();
     const li = t => { const e = document.createElement('li'); e.textContent = t; return e; };
     $('islands').replaceChildren(...(st.isl.length ? st.isl.map(i => li(`${World.ISLANDS[i].name}. ${World.ISLANDS[i].text}`)) : [li('아직 발견한 섬이 없어요. 나침반의 빈 동그라미를 따라가 보세요.')]));
     $('letters').replaceChildren(...(st.bot.length ? st.bot.map(i => li(World.BOTTLES[i].text)) : [li('아직 주운 병이 없어요. 물 위로 솟은 빛줄기 아래에 떠 있어요.')]));
@@ -444,13 +489,14 @@
       if (before !== now) { if (now === 'bite') { say('입질이 왔어요!', '지금 당기세요.'); Sound.bite(); } else settle(); }
     }
     if (angler) { const bite = angler.state === 'bite'; bobber.position.y = Sim.waveHeight(bobber.position.x, bobber.position.z, clock, amp) - (bite ? 0.35 + Math.abs(Math.sin(clock * 14)) * 0.2 : 0); }
-    camp.update(clock, dt, shore ? cam.position : null, angler ? bobber.position : null);
+    camp.update(clock, dt);
     if (angler) {
       if (!shore) { ship.root.updateMatrixWorld(true); hand = ship.root.localToWorld(new T.Vector3(0.3, 2.1, -2.7)); }
       gear.update(clock, hand, bobber.position, angler.state === 'caught' ? angler.fish : null);
       bobber.visible = angler.state !== 'caught';
     }
     friends.update(clock, dt, !!angler, angler ? bobber.position : null); meet(); folk.update(clock, dt);
+    if (shore) Rest.apart([{ p: camp.position, r: 0.55, w: 0 }, ...others()], camp.canStand);
     $('landBtn').hidden = !playing || !!shore || !nearIsland();
 
     // 섬: 물가에 닿으면 부드럽게 밀려난다
@@ -458,7 +504,7 @@
       const dx = boat.x - s.x, dz = boat.z - s.z, d = Math.hypot(dx, dz) || 1;
       const e = World.inland(s, boat.x, boat.z) + 5 / s.r;
       if (e > 0) { boat.x += dx / d * e * s.r; boat.z += dz / d * e * s.r; boat.speed *= Math.exp(-dt * 1.6); }
-      if (playing && d < s.r + 42 && !st.isl.includes(s.i)) { st.isl.push(s.i); note(`${s.name} 발견`, s.text); Sound.arrive(); count(); pop = 1; save(); }
+      if (playing && d < s.r + 42 && !st.isl.includes(s.i)) { st.isl.push(s.i); if (!$('map').hidden) $('mapSvg').innerHTML = chart(); note(`${s.name} 발견`, s.text); Sound.arrive(); count(); pop = 1; save(); }
     }
     for (const b of bottles) {
       if (!b.mesh.visible) continue;
@@ -528,10 +574,11 @@
 
     // 계기
     if (playing) showNote(dt);
-    pointBoat();
+    pointBoat(); pointSay(dt);
     hud -= dt; if (hud < 0) {
       hud = 0.1; drawCompass(wind); $('windN').textContent = Sim.windName(rel); $('spd').textContent = `${(boat.speed * 0.8).toFixed(1)}노트`; $('sailBar').style.height = `${boat.sail * 100}%`;
       const n = World.ISLANDS.filter(s => !st.isl.includes(s.i)).map(s => Math.max(0, Math.hypot(s.x - boat.x, s.z - boat.z) - s.r)).sort((p, q) => p - q)[0];
+      if (!$('map').hidden) { const me = $('mapSvg').querySelector('.me'); if (me) me.setAttribute('transform', meAt()); }
       $('near').textContent = n === undefined ? '모든 섬을 찾았어요' : `새 섬까지 ${Math.round(n / 10) * 10}m`;
     }
     pop -= dt; $('log').classList.toggle('pop', pop > 0);

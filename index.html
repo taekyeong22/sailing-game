@@ -27,7 +27,7 @@
 
 <div id="hud">
   <section id="nav">
-    <canvas id="compass" width="264" height="264" role="img" aria-label="나침반"></canvas>
+    <button id="mapBtn" aria-label="지도 열기" aria-expanded="false"><canvas id="compass" width="264" height="264"></canvas></button>
     <div><b id="spd">0노트</b><span id="windN">옆바람</span><span id="near"></span></div>
   </section>
   <section id="log">
@@ -57,6 +57,8 @@
     <div id="sheet"><p id="restT">항해 메뉴</p>
     <div><button id="sitBtn">앉기</button><button id="lieBtn">눕기</button><button id="guitarBtn">기타 치기</button><button id="fireBtn">모닥불</button><button id="restFishBtn">낚시하기</button><button id="palsBtn">친구들</button></div></div>
   </section>
+  <section id="map" hidden aria-label="지도"><header><b>지도</b><button id="mapX">닫기</button></header><svg id="mapSvg" viewBox="-1120 -1120 2240 2240" role="img" aria-label="해도"></svg><p><span>▲</span> 지금 내 위치</p></section>
+  <div id="say" hidden role="status"></div>
   <button id="boatBtn" hidden aria-label="배 쪽으로 걸어가기">⛵<i></i></button>
   <section id="meet" hidden role="status"><span id="meetT"></span><button id="meetBtn">함께하기</button></section>
   <section id="fish" hidden role="status"><h2 id="fishT"></h2><p id="fishP"></p><div><button id="pullBtn">당기기</button><button id="stopBtn">그만하기</button></div></section>
@@ -102,6 +104,7 @@
 <script src="src/rest.js"></script>
 <script src="src/animals.js"></script>
 <script src="src/villagers.js"></script>
+<script src="src/houses.js"></script>
 <script src="src/weather.js"></script>
 <script src="src/main.js"></script>
 </body>

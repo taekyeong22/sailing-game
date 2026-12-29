@@ -397,6 +397,7 @@ const World = (() => {
         many(14, () => tree(s, 'ball', LEAF, 0.3, 0.7));
         many(12, () => { const [x, y, z] = spot(s, 0.3, 0.9), k = 2 + rnd() * 3; rocks.push([x, y, z, k, k * 1.5, k, '#d6d1c6']); });
       }
+      Houses.place(G, s, from, trunks, rocks);
       lands.push({ s, parts: [land, ...merge(G, from)] });
     }
     const inst = (geo, list) => {

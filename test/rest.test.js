@@ -27,3 +27,14 @@ test('막힌 곳 앞에서 제자리걸음하지 않는다', () => {
   do p = Rest.walk(p, { x: 20, z: 0.5 }, 1 / 60, x => x < 5); while (p.moving && ++n < 600);
   assert.ok(n < 100, `${n}`);
 });
+test('둥근 것에 정면으로 막히면 돌아서 지나간다', () => {
+  const p = go({ x: 0, z: 0 }, { x: 10, z: 0 }, (x, z) => Math.hypot(x - 5, z) >= 1.2);
+  assert.ok(Math.hypot(p.x - 10, p.z) < 0.2, `${p.x},${p.z}`);
+});
+test('겹친 사람과 동물은 서로 떨어지고, 뱃사공은 밀리지 않는다', () => {
+  const man = { p: { x: 0, z: 0 }, r: 0.55, w: 0 }, a = { p: { x: 0.2, z: 0 }, r: 0.6, w: 1 }, b = { p: { x: 0.2, z: 0 }, r: 0.6, w: 1 };
+  for (let i = 0; i < 20; i++) Rest.apart([man, a, b], () => true);
+  const gap = (m, n) => Math.hypot(m.p.x - n.p.x, m.p.z - n.p.z);
+  assert.deepStrictEqual(man.p, { x: 0, z: 0 });
+  assert.ok(gap(man, a) > 1.1 && gap(man, b) > 1.1 && gap(a, b) > 1.15);
+});
