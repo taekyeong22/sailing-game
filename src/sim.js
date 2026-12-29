@@ -43,7 +43,8 @@ const Sim = (() => {
   };
   const drive = (rel, trim) => {
     const auto = sailForce(rel);
-    return trim == null ? auto : lerp(auto * 0.6, Math.max(auto, 0.5) * 1.25, trimMatch(trim, rel));
+    // 손으로 돌린 돛은 어느 각도여도 나아가고, 잘 맞출수록 빨라진다
+    return trim == null ? auto : lerp(Math.max(auto * 0.9, 0.45), Math.max(auto, 0.5) * 1.25, trimMatch(trim, rel));
   };
 
   const MAX_SPEED = 15;

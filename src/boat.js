@@ -77,7 +77,16 @@ const makeBoat = () => {
     oar.rotation.y = b.turn * 0.9; man.rotation.y = b.turn * 0.5;
     light.intensity = night * (55 + Math.sin(t * 9) * 3); lamp.emissiveIntensity = 0.1 + night * 1.8;
   };
-  // 광선이 돛에 닿는가
-  const hitSail = ray => { sg.computeBoundingSphere(); return ray.intersectObject(cloth).length > 0; };
+  // 광선이 돛에 닿는가. 옆에서 얇게 보일 때도 잡히도록 화면에서 pad 픽셀 안이면 잡은 것으로 친다.
+  const dot = new T.Vector3();
+  const hitSail = (ray, cam, x, y, pad = 36) => {
+    sg.computeBoundingSphere();
+    if (ray.intersectObject(cloth).length > 0) return true;
+    for (let i = 0; i < sp.count; i++) {
+      dot.fromBufferAttribute(sp, i).applyMatrix4(cloth.matrixWorld).project(cam);
+      if (dot.z < 1 && Math.hypot((dot.x + 1) / 2 * innerWidth - x, (1 - dot.y) / 2 * innerHeight - y) < pad) return true;
+    }
+    return false;
+  };
   return { root, update, hitSail, get sailYaw() { return yaw; }, crew: v => { man.visible = v; oar.visible = v; } };
 };

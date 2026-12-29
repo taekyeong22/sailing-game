@@ -104,7 +104,7 @@
   const onSail = e => {
     if (shore || angler || !playing || boat.sail < 0.05 || document.body.classList.contains('sheet')) return false;
     ship.root.updateMatrixWorld(true); ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); aim2.setFromCamera(ndc, cam);
-    return ship.hitSail(aim2);
+    return ship.hitSail(aim2, cam, e.clientX, e.clientY);
   };
   const release2 = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; if (trimming && trimming.id === e.pointerId) trimming = null; };
   cv.addEventListener('pointerdown', e => {
