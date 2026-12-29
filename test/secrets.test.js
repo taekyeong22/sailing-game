@@ -1,12 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert');
+global.Newlands = require('../src/newlands.js');
 const Secrets = require('../src/secrets.js');
 const Rooms = require('../src/rooms.js');
 
 test('열여섯 섬마다 아이템과 공간이 있다', () => {
-  assert.strictEqual(Secrets.ITEMS.length, 16);
-  assert.strictEqual(Secrets.LOOK.length, 16);
-  assert.strictEqual(new Set(Secrets.ITEMS.map(i => i[0])).size, 16);
+  assert.strictEqual(Secrets.ITEMS.length, 24);
+  assert.strictEqual(Secrets.LOOK.length, 24);
+  assert.strictEqual(new Set(Secrets.ITEMS.map(i => i[0])).size, 24);
 });
 
 test('모든 공간에서 들어간 자리부터 아이템 곁까지 걸어간다', () => {
@@ -22,4 +23,15 @@ test('모든 공간에서 들어간 자리부터 아이템 곁까지 걸어간�
 test('저장에서 읽은 보물은 올바른 것만 한 번씩 남는다', () => {
   assert.deepStrictEqual(Secrets.clean([0, 3, 3, 99, -1, 'a', 1.5]), [0, 3]);
   assert.deepStrictEqual(Secrets.clean(undefined), []);
+});
+
+test('새 섬의 비밀 공간은 끊기지 않은 길로 아이템 곁까지 이어지고, 누를 곳이 길 위에 있다', () => {
+  for (let k = 0; k < 8; k++) {
+    const { points, stops } = Newlands.walkway(k);
+    for (let n = 1; n < points.length; n++) assert.ok(Math.hypot(points[n].x - points[n - 1].x, points[n].y - points[n - 1].y, points[n].z - points[n - 1].z) <= 0.21, `${k}-${n}`);
+    assert.ok(stops[Newlands.TOUCH[k].s] !== undefined, `${k} 누를 곳`);
+    const end = points[points.length - 1], [x, , z] = Newlands.LOOTS[k];
+    assert.ok(Math.hypot(end.x - x, end.z - z) < 3, `${k} 아이템`);
+    assert.ok(points.every(p => Secrets.canStand(16 + k, p.x, p.z)));
+  }
 });

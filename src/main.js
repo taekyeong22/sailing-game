@@ -301,11 +301,14 @@
   const probe = new T.PerspectiveCamera();
   const moor = () => {
     const s = camp.island, m = camp.position, tall = innerWidth < innerHeight, d = tall ? 11 : 9.5, out = Math.atan2(shore.ox, shore.oz);
+    // 가파른 새 섬에서는 언덕이 뱃사공을 가리는 각도를 버린다
+    const hidden = () => s.shape && [...Array(10)].some((_, k) => { const t = (k + 1) / 11, c = probe.position; return World.ground(s, m.x + (c.x - m.x) * t, m.z + (c.z - m.z) * t) > m.y + 1 + (c.y - m.y - 1) * t; });
     // 물가를 따라 바라보는 각도를 차례로 시험하고, 안 되면 촘촘히 넓게 다시 찾는다
-    for (const [gap, pad, range] of [[2, 3, 30], [1, 1, 45]]) for (const turn of [1.55, -1.55, 1.15, -1.15, 2, -2, 0.75, -0.75, 2.45, -2.45, 3.14]) {
+    for (const loose of [false, true]) for (const [gap, pad, range] of [[2, 3, 30], [1, 1, 45]]) for (const turn of [1.55, -1.55, 1.15, -1.15, 2, -2, 0.75, -0.75, 2.45, -2.45, 3.14]) {
       const b = out + turn;
       probe.copy(cam); probe.position.set(m.x + Math.sin(b) * Math.cos(pitch) * d, m.y + 1 + Math.sin(pitch) * d, m.z + Math.cos(b) * Math.cos(pitch) * d);
       probe.lookAt(m.x, m.y + 0.8, m.z); probe.updateMatrixWorld(true);
+      if (!loose && hidden()) continue;
       let best = null, near = range;
       for (let x = m.x - range; x <= m.x + range; x += gap) for (let z = m.z - range; z <= m.z + range; z += gap) {
         const r = Math.hypot(x - m.x, z - m.z);
@@ -327,7 +330,12 @@
   const goAshore = () => {
     const s = nearIsland(); if (!s || shore) return;
     stopFishing(); letGo(); openSheet(false); openWx(false); openMap(false); boat.speed = 0; boat.turn = 0; recenter(); cam.clearViewOffset();
-    shore = camp.land(s, boat.x, boat.z); ship.crew(false); yaw = 0; pitch = 0.44; zoom = 1; camA = camA0 = moor();
+    // 연꽃섬은 꽃잎 섬의 좁은 길에 갇히지 않게 가운데 섬의 꽃잎 사이로 내린다
+    let from = boat;
+    if (s.kind === 'lotus') { const gap = 0.63 + Math.PI / 5, a = gap + Math.round((Math.atan2(boat.x - s.x, boat.z - s.z) - gap) / (Math.PI * 0.4)) * Math.PI * 0.4; from = { x: s.x + Math.sin(a) * s.r, z: s.z + Math.cos(a) * s.r }; }
+    shore = camp.land(s, from.x, from.z);
+    // 산호섬처럼 뚫린 곳으로 다가가면 땅이 나올 때까지 방향을 조금씩 옮겨 다시 내린다
+    for (let k = 1, a = Math.atan2(from.x - s.x, from.z - s.z); k <= 24 && s.shape && World.ground(s, camp.position.x, camp.position.z) < 0.5; k++) { const b = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.25; shore = camp.land(s, s.x + Math.sin(b) * s.r, s.z + Math.cos(b) * s.r); } ship.crew(false); yaw = 0; pitch = 0.44; zoom = 1; camA = camA0 = moor();
     $('restT').textContent = `${s.name}에서 쉬는 중`; $('restFishBtn').textContent = '낚시'; $('landBtn').hidden = true; document.body.classList.add('rest'); pressed();
     friends.land(s.i);
     const again = st.visit.includes(s.i), greet = again && !!Villagers.of(s.i);
@@ -474,8 +482,15 @@
     house: { look: [-0.1, 0.9, -0.4], dir: [9.3, 11.3, 19], x: [-4.8, 4.5], y: [0, 4.2], z: [-4.3, 4] },
     secret: { look: [0, 1, -0.4], dir: [8, 16, 27.9], x: [-5.2, 5.2], y: [0, 4], z: [-5.2, 4.6] },
   };
+  // 새 섬의 비밀 공간은 크기가 저마다 달라 화면 범위를 따로 잡는다
+  const viewOf = () => {
+    if (!inside.secret) return VIEW.house;
+    if (!inside.walk) return VIEW.secret;
+    const v = Newlands.VIEWS[inside.i - Newlands.BASE], mid = r => (r[0] + r[1]) / 2;
+    return { ...v, look: [mid(v.x), mid(v.y), mid(v.z)], dir: inside.i - Newlands.BASE === 4 ? [3, 24, 17] : VIEW.secret.dir };
+  };
   const frameRoom = () => {
-    const w = VIEW[inside.secret ? 'secret' : 'house'];
+    const w = viewOf();
     const look = new T.Vector3(...w.look), dir = new T.Vector3(...w.dir).normalize(), v = new T.Vector3();
     roomCam.aspect = innerWidth / innerHeight; roomCam.updateProjectionMatrix();
     const wide = innerHeight <= 500 && innerWidth > innerHeight, tallest = wide ? 0.92 : 0.72;
@@ -492,6 +507,7 @@
     const i = camp.island.i, secret = !!door.secret, start = secret ? Secrets.START : Rooms.START;
     letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false); hush(); goal = null; camp.set('stand'); pressed();
     const g = new T.Group(), made = [];
+    const walk = secret && i >= Newlands.BASE ? Newlands.walkway(i - Newlands.BASE) : null; // 정해진 길
     let host = null, loot = null, parts = {};
     if (secret) {
       const space = Secrets.space(i), [, bg, amb, sun, hemi] = Secrets.LOOK[i];
@@ -504,16 +520,18 @@
       light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
     }
     const me = actor(camp.position).clone(); me.position.set(start.x, 0, start.z); me.rotation.y = 2.6;
+    if (walk) me.position.copy(walk.points[Math.min(6, walk.points.length - 1)]);
     me.children[0].traverse(o => { if (o.isGroup) o.rotation.x = 0; }); // 걷다가 들어와도 팔다리를 바로 한다
     g.add(...made, me);
     let pal = null;
     if (friends.palPosition) {
-      pal = Animals.make(Animals.LIST[st.pal][0]); pal.scale.copy(actor(friends.palPosition).scale); pal.position.set(start.x - 1.2, 0, start.z + 0.5); pal.rotation.y = 2.4; made.push(pal); g.add(pal);
+      pal = Animals.make(Animals.LIST[st.pal][0]); pal.scale.copy(actor(friends.palPosition).scale); pal.position.set(start.x - 1.2, 0, start.z + 0.5); if (walk) pal.position.copy(walk.points[0]); pal.rotation.y = 2.4; made.push(pal); g.add(pal);
       Ships.dressPet(pal, st.pal, st.wear);
     }
     room.add(g);
-    inside = { i, secret, g, made, host, loot, me, pal, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0, said: door.k || 0 };
+    inside = { i, secret, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0, said: door.k || 0 };
     for (const k in parts) inside.base[k] = parts[k].rotation.clone();
+    inside.to = inside.at;
     $('roomT').textContent = `${camp.island.name} · ${secret ? Secrets.ITEMS[i][1] : '주민의 집'}`; $('roomT').hidden = false;
     $('meet').hidden = true; document.body.classList.remove('meeting'); document.body.classList.add('indoor'); frameRoom();
     if (!told) { told = true; note('반짝이는 것을 눌러 보세요', '주황 발판을 누르면 밖으로 나가요.'); }
@@ -538,35 +556,48 @@
   const roomSpots = () => inside.secret ? [Interact.SECRET[inside.i]] : Rooms.PLAN[inside.i].spots;
   // 걸어가서 then 을 한다
   const walkTo = (p, then) => { inside.way = Rooms.path(inside.me.position, p, roomStand); inside.then = then; inside.goal = p; };
+  // 정해진 길에서는 점 번호로 걸어간다
+  const walkAlong = (to, then) => { inside.to = to; inside.then = then; };
+  const lootSpot = () => (inside.walk ? Newlands.LOOTS[inside.i - Newlands.BASE] : [Secrets.LOOT.x, inside.i === 6 ? 1 : 1.75, Secrets.LOOT.z]);
   const roomSay = (text, at, h) => { inside.speak = 4; inside.speakAt = at; inside.speakH = h; $('say').innerHTML = text; $('say').hidden = false; };
   const getUp = () => {
     const u = inside.used; if (!u) return;
-    inside.used = null; Interact.pose(inside.me, 'stand'); inside.me.position.set(u.back.x, 0, u.back.z);
+    inside.used = null; Interact.pose(inside.me, 'stand'); inside.me.position.set(u.back.x, u.back.y, u.back.z);
     const part = inside.parts[u.spot.fx]; if (part) { part.rotation.copy(inside.base[u.spot.fx]); part.scale.setScalar(1); }
   };
   const use = spot => {
-    const me = inside.me, back = { x: me.position.x, z: me.position.z };
+    const me = inside.me, back = { x: me.position.x, y: me.position.y, z: me.position.z };
     if (spot.seat) { const [x, y, z, ry] = spot.seat; me.position.set(x, y, z); me.rotation.y = ry; }
     else me.rotation.y = Math.atan2(spot.at[0] - me.position.x, spot.at[2] - me.position.z);
     Interact.pose(me, spot.pose); inside.used = { spot, back, t: 0 };
     roomSay(spot.say, me.position, spot.pose === 'lie' ? 1.4 : 2.7); Sound.pickup();
   };
-  const goSpot = spot => walkTo({ x: spot.from[0], z: spot.from[1] }, () => use(spot));
+  const goSpot = spot => (inside.walk ? walkAlong(inside.walk.stops[spot.s], () => use(spot)) : walkTo({ x: spot.from[0], z: spot.from[1] }, () => use(spot)));
   // 누를 수 있는 것: 주인, 발판, 보물, 가구
   const roomTargets = () => {
     const list = [], add = (p, h, reach, run, spot) => { const q = screenAt(p, h, roomCam); list.push({ x: q.x, y: q.y, reach, run, spot }); };
     const unit = Math.max(30, Math.min(innerWidth, innerHeight) * 0.09), mat = inside.secret ? Secrets.MAT : Rooms.MAT;
     if (inside.host) for (const h of [0.9, 1.8]) add(inside.host.position, h, unit, () => { roomSay(Villagers.line(inside.i, inside.said++), inside.host.position, 2.7); offer(text => roomSay(text, inside.host.position, 2.7), () => { inside.speak = 8; }); });
-    add({ x: mat.x, y: 0, z: mat.z }, 0.1, unit * 1.2, () => walkTo(mat, goOut));
-    if (inside.secret && Bag.ready(st.back, inside.i, Date.now())) add({ x: Secrets.LOOT.x, y: 0, z: Secrets.LOOT.z }, inside.i === 6 ? 1 : 1.75, unit * 1.3, () => walkTo({ x: Secrets.LOOT.x, z: Secrets.LOOT.z + 1.1 }, pickUp));
+    const way = inside.walk, door = way ? way.points[0] : { x: mat.x, y: 0, z: mat.z };
+    add(door, 0.1, unit * 1.2, () => (way ? walkAlong(0, goOut) : walkTo(mat, goOut)));
+    if (inside.secret && Bag.ready(st.back, inside.i, Date.now())) {
+      const [x, y, z] = lootSpot();
+      add({ x, y: 0, z }, y, unit * 1.3, () => (way ? walkAlong(way.points.length - 1, pickUp) : walkTo({ x: Secrets.LOOT.x, z: Secrets.LOOT.z + 1.1 }, pickUp)));
+    }
     for (const spot of roomSpots()) add({ x: spot.at[0], y: spot.at[1], z: spot.at[2] }, 0, unit * 1.4, () => goSpot(spot), spot);
     return list;
   };
   const roomTap = (x, y) => {
     const hit = Interact.pick(roomTargets(), x, y), was = inside.used;
-    getUp(); inside.then = null; inside.way = [];
+    getUp(); inside.then = null; inside.way = []; inside.to = inside.at;
     if (hit) { if (!was || was.spot !== hit.spot) hit.run(); return; }
     const ray = new T.Raycaster(), p = new T.Vector3();
+    if (inside.walk) { // 누른 곳에서 화면상 가장 가까운 길의 점으로
+      let best = -1, near = Math.min(innerWidth, innerHeight) * 0.2;
+      inside.walk.points.forEach((q, n) => { const c = screenAt(q, 0, roomCam), d = Math.hypot(c.x - x, c.y - y); if (d < near) { near = d; best = n; } });
+      if (!was && best >= 0) walkAlong(best, null);
+      return;
+    }
     ray.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), roomCam);
     if (!was && ray.ray.intersectPlane(floorPlane, p)) walkTo(p, null);
   };
@@ -595,7 +626,18 @@
     const f = (keys.u || 0) - (keys.d || 0), r = (keys.r || 0) - (keys.l || 0);
     let moving = false, step = 3.5 * dt;
     const go = (x, z) => { me.rotation.y = Math.atan2(x - p.x, z - p.z); p.x = x; p.z = z; moving = true; };
-    if (f || r) { // 방향키: 막힌 쪽으로는 가지 않는다
+    if (inside.walk) { // 길 위: 위·오른쪽은 앞으로, 아래·왼쪽은 뒤로
+      const way = inside.walk.points, key = (f || r) && (f > 0 || (!f && r > 0) ? 1 : -1);
+      if (key) { getUp(); inside.then = null; inside.to = clamp(inside.at + key * 2, 0, way.length - 1); }
+      // 한 장면에 한 점보다 적게 갈 때는 남은 만큼을 모았다가 옮긴다
+      inside.left = inside.at === inside.to ? 0 : (inside.left || 0) + step / 0.2;
+      if (inside.at !== inside.to) moving = true;
+      let n = Math.floor(inside.left); inside.left -= n;
+      for (; n > 0 && inside.at !== inside.to; n--) {
+        inside.at += Math.sign(inside.to - inside.at);
+        const q = way[inside.at]; if (Math.hypot(q.x - p.x, q.z - p.z) > 0.01) me.rotation.y = Math.atan2(q.x - p.x, q.z - p.z); p.set(q.x, q.y, q.z);
+      }
+    } else if (f || r) { // 방향키: 막힌 쪽으로는 가지 않는다
       getUp(); inside.way = []; inside.then = null;
       const k = step / Math.hypot(r, f), x = p.x + r * k, z = p.z - f * k;
       if (roomStand(x, z)) go(x, z); else if (r && roomStand(x, p.z)) go(x, p.z); else if (f && roomStand(p.x, z)) go(p.x, z);
@@ -607,18 +649,22 @@
     if (moving) inside.phase += dt * 9;
     const s = moving ? Math.sin(inside.phase) * 0.6 : 0;
     me.children[0].children[2].rotation.x = s; me.children[0].children[3].rotation.x = -s;
-    if (inside.then && !inside.way.length) {
+    if (inside.then && !inside.way.length && (!inside.walk || inside.at === inside.to)) {
       // 길이 막혀 닿지 못했으면 아무것도 하지 않는다
       const then = inside.then; inside.then = null;
       // 설 자리가 물건에 조금 걸치는 곳이 있어 1 까지는 닿은 것으로 본다
-      if (then === goOut || Math.hypot(p.x - inside.goal.x, p.z - inside.goal.z) < 1) then();
+      if (inside.walk || then === goOut || Math.hypot(p.x - inside.goal.x, p.z - inside.goal.z) < 1) then();
       if (!inside) return;
     }
     roomFx(dt);
     glints.begin();
     for (const sp of roomSpots()) if (!inside.used || inside.used.spot !== sp) glints.at(sp.at[0], sp.at[1] + (inside.secret ? 0.5 : 0.2), sp.at[2], inside.t);
     glints.end();
-    if (pal) {
+    if (pal && inside.walk) { // 길 위에서는 뒤를 따라온다
+      const q = pal.position, b = inside.walk.points[Math.max(0, inside.at - 6)];
+      if (Math.hypot(b.x - q.x, b.z - q.z) > 0.01) pal.rotation.y = Math.atan2(b.x - q.x, b.z - q.z);
+      q.set(b.x, b.y + (moving ? Math.abs(Math.sin(clock * 11)) * 0.08 : 0), b.z);
+    } else if (pal) {
       const q = pal.position, d = Math.hypot(p.x - q.x, p.z - q.z);
       let hop = 0;
       if (d > 1.5) {
@@ -846,8 +892,8 @@
   };
   // 키보드: E 는 가까이 있는 것을 누른 것과 같다
   const useNear = () => {
-    if (inside) { const u = inside.used; getUp(); if (u) return; const p = inside.me.position, d = sp => Math.hypot(sp.from[0] - p.x, sp.from[1] - p.z), best = [...roomSpots()].sort((a, b) => d(a) - d(b))[0];
-      if (inside.secret && Bag.ready(st.back, inside.i, Date.now()) && Math.hypot(Secrets.LOOT.x - p.x, Secrets.LOOT.z - p.z) < 2) pickUp(); else if (d(best) < 1.6) goSpot(best); return; }
+    if (inside) { const u = inside.used; getUp(); if (u) return; const p = inside.me.position, d = sp => Math.hypot(sp.from[0] - p.x, sp.from[1] - p.z), [lx, , lz] = inside.secret ? lootSpot() : [0, 0, 0], best = [...roomSpots()].sort((a, b) => d(a) - d(b))[0];
+      if (inside.secret && Bag.ready(st.back, inside.i, Date.now()) && (inside.walk ? inside.at === inside.walk.points.length - 1 : Math.hypot(lx - p.x, lz - p.z) < 2)) pickUp(); else if (d(best) < 1.6) goSpot(best); return; }
     if (!shore || angler) return;
     if (camp.perched) { camp.unperch(); pressed(); return; }
     const i = camp.island.i, p = camp.position, k = Rooms.doorAt(Houses.doors(i), p), sc = spotOf();
@@ -865,11 +911,13 @@
   const X = x => (-x).toFixed(1), Y = z => (-z).toFixed(1);
   // 내 위치 표시: 섬에 내렸으면 뱃사공, 아니면 배
   const meAt = () => { const p = shore ? camp.position : boat, h = shore ? camp.heading : boat.heading; return `translate(${X(p.x)} ${Y(p.z)}) rotate(${(-h * 180 / Math.PI).toFixed(1)}) scale(1.8)`; };
+  // 가운데에서 각 방향으로 가장 바깥 땅까지를 잇는다
+  const outline = s => [...Array(72)].map((_, j) => { const a = j / 72 * 6.283; let r = s.r * 1.45; while (r > 2 && World.inland(s, s.x + Math.cos(a) * r, s.z + Math.sin(a) * r) < 0) r -= 1.5; return (j ? 'L' : 'M') + X(s.x + Math.cos(a) * r) + ' ' + Y(s.z + Math.sin(a) * r); }).join('') + 'Z';
   const chart = () => {
     const f = i => st.isl.includes(i);
-    return `<g stroke="#2d6f78" stroke-opacity=".25" fill="none">${[270, 540, 810].map(r => `<circle r="${r}" stroke-width="2"/>`).join('')}<path d="M-1090 0H1090M0-1090V1090" stroke-width="2"/></g>` +
+    return `<g stroke="#2d6f78" stroke-opacity=".25" fill="none">${[350, 700, 1050].map(r => `<circle r="${r}" stroke-width="2"/>`).join('')}<path d="M-1410 0H1410M0-1410V1410" stroke-width="2"/></g>` +
       World.ISLANDS.map(s => f(s.i)
-        ? `<path d="${[...Array(40)].map((_, j) => { const a = j / 40 * 6.283, w = s.r * (1 + 0.14 * Math.sin(a * 3 + s.seed) + 0.08 * Math.sin(a * 5 + s.seed * 2)); return (j ? 'L' : 'M') + X(s.x + Math.cos(a) * w) + ' ' + Y(s.z + Math.sin(a) * w); }).join('')}Z" fill="#7fa35a" stroke="#e6cf92" stroke-width="12"/><text style="font-size:72px" x="${X(s.x)}" y="${+Y(s.z) + s.r + 78}">${s.name}</text>`
+        ? `<path d="${s.shape ? outline(s) : [...Array(40)].map((_, j) => { const a = j / 40 * 6.283, w = s.r * (1 + 0.14 * Math.sin(a * 3 + s.seed) + 0.08 * Math.sin(a * 5 + s.seed * 2)); return (j ? 'L' : 'M') + X(s.x + Math.cos(a) * w) + ' ' + Y(s.z + Math.sin(a) * w); }).join('') + 'Z'}" fill="#7fa35a" stroke="#e6cf92" stroke-width="12"/><text style="font-size:72px" x="${X(s.x)}" y="${+Y(s.z) + s.r + 78}">${s.name}</text>`
         : `<circle cx="${X(s.x)}" cy="${Y(s.z)}" r="44" fill="none" stroke="#2d6f78" stroke-width="7" stroke-dasharray="15 15"/><text style="font-size:72px" x="${X(s.x)}" y="${+Y(s.z) + 26}" opacity=".7">?</text>`).join('') +
       `<g class="me" transform="${meAt()}"><path d="M0-30L18 24L0 13L-18 24Z" fill="#d8412f" stroke="#fff6e0" stroke-width="4"/></g>`;
   };
@@ -894,7 +942,7 @@
     c2.fillStyle = '#f7e6c0'; c2.font = '600 26px "Gowun Dodum",sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
     [['북', 0], ['서', Math.PI / 2], ['남', Math.PI], ['동', -Math.PI / 2]].forEach(([n, a]) => c2.fillText(n, ...at(a, 72)));
     for (const s of World.ISLANDS) {
-      const d = Math.hypot(s.x - boat.x, s.z - boat.z), got = st.isl.includes(s.i), [x, y] = at(Math.atan2(s.x - boat.x, s.z - boat.z), 101), r = lerp(11, 5, clamp(d / 1100, 0, 1));
+      const d = Math.hypot(s.x - boat.x, s.z - boat.z), got = st.isl.includes(s.i), [x, y] = at(Math.atan2(s.x - boat.x, s.z - boat.z), 101), r = lerp(11, 5, clamp(d / 1400, 0, 1));
       c2.beginPath(); c2.arc(x, y, r, 0, 7); c2.fillStyle = got ? '#8fc46a' : 'rgba(8,42,56,1)'; c2.strokeStyle = got ? '#8fc46a' : '#ffd76a'; c2.lineWidth = 4; c2.fill(); c2.stroke();
     }
     c2.rotate(-(wind.angle - boat.heading)); c2.fillStyle = '#7fd6e8'; c2.beginPath(); c2.moveTo(0, -48); c2.lineTo(17, -16); c2.lineTo(6, -20); c2.lineTo(6, 44); c2.lineTo(-6, 44); c2.lineTo(-6, -20); c2.lineTo(-17, -16); c2.fill(); c2.restore();
@@ -960,7 +1008,17 @@
     for (const s of World.ISLANDS) {
       const dx = boat.x - s.x, dz = boat.z - s.z, d = Math.hypot(dx, dz) || 1;
       const e = World.inland(s, boat.x, boat.z) + 5 / s.r;
-      if (e > 0) { boat.x += dx / d * e * s.r; boat.z += dz / d * e * s.r; boat.speed *= Math.exp(-dt * 1.6); }
+      if (e > 0 && !s.shape) { boat.x += dx / d * e * s.r; boat.z += dz / d * e * s.r; boat.speed *= Math.exp(-dt * 1.6); }
+      // 새 섬은 윤곽이 들쭉날쭉해, 가운데 반대쪽이 아니라 해안에서 멀어지는 쪽으로 조금씩 민다
+      if (e > 0 && s.shape) {
+        for (let n = 0; n < 6; n++) {
+          const over = World.inland(s, boat.x, boat.z) + 5 / s.r; if (over <= 0) break;
+          const h = 1.5, gx = World.inland(s, boat.x + h, boat.z) - World.inland(s, boat.x - h, boat.z), gz = World.inland(s, boat.x, boat.z + h) - World.inland(s, boat.x, boat.z - h), g = Math.hypot(gx, gz);
+          if (g < 1e-6) break;
+          const push = Math.min(over * s.r, 12 * dt); boat.x -= gx / g * push; boat.z -= gz / g * push;
+        }
+        boat.speed *= Math.exp(-dt * 1.6);
+      }
       if (playing && d < s.r + 42 && !st.isl.includes(s.i)) { st.isl.push(s.i); if (!$('map').hidden) $('mapSvg').innerHTML = chart(); note(`${s.name} 발견`, s.text); Sound.arrive(); count(); pop = 1; save(); }
     }
     for (const b of bottles) {
@@ -972,7 +1030,7 @@
     if (lanterns) { const u = lanterns.userData, a = clock - u.t0; u.p.forEach(([x, z, y, v, o], i) => { tmp.position.set(x + Math.sin(a * 0.3 + o) * 4 + a * 0.6, y + a * v, z + Math.cos(a * 0.25 + o) * 4); tmp.updateMatrix(); lanterns.setMatrixAt(i, tmp.matrix); }); lanterns.instanceMatrix.needsUpdate = true; if (a > 170) { scene.remove(lanterns); lanterns = null; } }
     // 먼바다: 해류가 안쪽으로 되돌린다
     const far = Math.hypot(boat.x, boat.z);
-    if (far > 1080) { const p = (far - 1080) * 0.4 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.'); } } else if (far < 1000) warned = false;
+    if (far > 1400) { const p = (far - 1400) * 0.4 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.'); } } else if (far < 1000) warned = false;
 
     // 배를 파도에 얹기
     const sn = Math.sin(boat.heading), cs = Math.cos(boat.heading), H = (x, z) => Sim.waveHeight(boat.x + x * cs + z * sn, boat.z - x * sn + z * cs, clock, amp);

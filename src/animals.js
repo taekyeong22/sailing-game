@@ -1,7 +1,8 @@
-// 섬의 동물 친구 16종 (ISLANDS 순서): 모양, 저장, 함께하는 움직임
+// 섬의 동물 친구 24종 (ISLANDS 순서): 모양, 저장, 함께하는 움직임
 const Animals = (() => {
   const LIST = [['cat', '고양이', '🐱'], ['squirrel', '다람쥐', '🐿️'], ['dog', '강아지', '🐶'], ['turtle', '거북', '🐢'], ['rabbit', '토끼', '🐰'], ['fox', '여우', '🦊'], ['crab', '꽃게', '🦀'], ['gull', '갈매기', '🕊️'],
-    ['penguin', '펭귄', '🐧'], ['panda', '판다', '🐼'], ['deer', '사슴', '🦌'], ['parrot', '앵무새', '🦜'], ['fennec', '사막여우', '🦊'], ['hedgehog', '고슴도치', '🦔'], ['otter', '수달', '🦦'], ['monkey', '원숭이', '🐵']];
+    ['penguin', '펭귄', '🐧'], ['panda', '판다', '🐼'], ['deer', '사슴', '🦌'], ['parrot', '앵무새', '🦜'], ['fennec', '사막여우', '🦊'], ['hedgehog', '고슴도치', '🦔'], ['otter', '수달', '🦦'], ['monkey', '원숭이', '🐵'],
+    ['hamster', '햄스터', '🐹'], ['bear', '아기 곰', '🐻'], ['mouse', '생쥐', '🐭'], ['capybara', '카피바라', '🦫'], ['lamb', '아기 양', '🐑'], ['hermit', '소라게', '🐚'], ['owl', '부엉이', '🦉'], ['frog', '청개구리', '🐸']];
   const SIZE = 0.75;
 
   // 받침이 있으면 '을', 없으면 '를'
@@ -27,6 +28,8 @@ const Animals = (() => {
   };
 
   const make = kind => {
+    const n = LIST.findIndex(a => a[0] === kind);
+    if (typeof Newlands !== 'undefined' && n >= Newlands.BASE) return Newlands.animal(n - Newlands.BASE);
     const T = THREE, { add, lambert: L } = World, g = new T.Group();
     const ball = (c, x, y, z, sx, sy = sx, sz = sx, p = g) => add(p, new T.IcosahedronGeometry(1, 1), L(c), x, y, z, m => m.scale.set(sx, sy, sz));
     const cone = (c, r, h, x, y, z, rx = 0, rz = 0, n = 6) => add(g, new T.ConeGeometry(r, h, n), L(c), x, y, z, m => m.rotation.set(rx, 0, rz));

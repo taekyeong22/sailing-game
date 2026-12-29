@@ -5,6 +5,7 @@ const Scenery = (() => {
   const LIST = [
     ['갯바위 계단', 6], ['큰 그루터기', 4.5], ['돌담과 장독대', 6], ['소원 돌탑', 5], ['꽃길과 연못', 7], ['용암 바위', 5.5], ['조개 언덕', 5], ['갈매기 절벽', 7],
     ['얼음 기둥', 5.5], ['대나무 숲길', 7], ['낙엽 언덕과 개울', 7], ['해골 바위', 5.5], ['오아시스', 7], ['버섯 고리', 5], ['징검다리 개울', 7], ['석상과 무너진 담', 6],
+    ['막대사탕 숲', 3], ['천문대', 3], ['큰 시계탑', 3], ['계단 온천', 3], ['풍차 언덕', 3], ['산호 숲과 큰 조개', 3], ['도서관과 책 더미', 3], ['연못 정자', 3],
   ];
   const spot = new Map();
   const at = i => spot.get(i) || null;
@@ -87,6 +88,7 @@ const Scenery = (() => {
   };
   // 집, 입구를 피해 평평하고 트인 곳을 고른다
   const place = (G, s, from, trunks, rocks, pines = [], balls = []) => {
+    if (s.shape) { spot.set(s.i, Newlands.spot(s.i)); return; } // 새 섬의 지형물은 Newlands.decorate 가 놓았다
     const R = LIST[s.i][1];
     const hard = G.children.slice(from).filter(o => o.isGroup || o.isMesh).map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r || (o.isGroup ? 5 : 2) }));
     if (s.kind === 'light') hard.push({ x: s.x, z: s.z, r: 8 });

@@ -88,7 +88,8 @@ const Journal = (() => {
     bot: st => {
       const left = World.BOTTLES.length - st.bot.length;
       return [`유리병 ${st.bot.length} / ${World.BOTTLES.length}`, 'one', [
-        ...st.bot.map((i, n) => { const e = el('div', 'card letter'), t = el('div'); t.append(el('b', '', `${n + 1}번째 병`), el('small', '', World.BOTTLES[i].text)); e.append(art(BOTTLE), t); return e; }),
+        // 이어지는 이야기는 처음 주운 자리에 모아 순서대로 보여 준다
+        ...[...st.bot].sort((a, b) => { const at = i => { const s = World.BOTTLES[i].series; return st.bot.findIndex(k => (s ? World.BOTTLES[k].series === s : k === i)); }; return at(a) - at(b) || World.BOTTLES[a].part - World.BOTTLES[b].part; }).map(i => { const n = st.bot.indexOf(i), e = el('div', 'card letter'), t = el('div'); t.append(el('b', '', `${n + 1}번째 병`), el('small', '', World.BOTTLES[i].text)); e.append(art(BOTTLE), t); return e; }),
         ...(left ? [card(unknown(), `아직 못 주운 병 ${left}개`, '물 위로 솟은 빛줄기를 찾아보세요.', true)] : [])]];
     },
     fish: st => [`물고기 ${Fishing.FISH.filter(([n]) => st.fish[n]).length} / ${Fishing.FISH.length}`, 'three', Fishing.FISH.map(([n]) => {

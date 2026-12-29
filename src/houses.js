@@ -9,8 +9,10 @@ const Houses = (() => {
     [9, 'stilt', 0xc9b46a, 'cone', 0x6f9a4a, 'bamboo'], [10, 'box', 0xf1e6cc, 'tile', 0x4a5058, 'jar'],
     [11, 'log', 0xb08050, 'thatch', 0x7a9a3f, 'barrel'], [12, 'box', 0xe2bd82, 'dome', 0xf1dcae, 'awning'],
     [13, 'round', 0xfaf0dc, 'mush', 0xd8413f, 'round'], [14, 'log', 0x9a7a55, 'gable', 0x2a8f94, 'wheel'],
+    [16], [17], [18], [19], [20], [21], [22], [23], // 새 섬의 집 모양은 newlands.js
   ];
   const make = i => {
+    if (typeof Newlands !== 'undefined' && i >= Newlands.BASE) return Newlands.house(i - Newlands.BASE);
     const k = KIND.find(q => q[0] === i); if (!k) return null;
     const [, wall, wc, roof, rc, deco] = k, T = THREE, { add, lambert: L } = World, g = new T.Group();
     const box = (c, w, h, d, x, y, z, ry = 0, rz = 0) => add(g, new T.BoxGeometry(w, h, d), L(c), x, y, z, m => { m.rotation.set(0, ry, rz); });
@@ -53,6 +55,7 @@ const Houses = (() => {
       const a = s.i * 1.3 + i * 2.399, r = s.r * (0.25 + (i % 13) * 0.05), x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, e = inland(s, x, z), y = height(s, x, z);
       if (e < 0.2 || y < 1.2) continue;
       if ([[3, 0], [-3, 0], [0, 3], [0, -3]].some(([dx, dz]) => Math.abs(height(s, x + dx, z + dz) - y) > slope)) continue;
+      if (s.kind === 'lotus' && Math.hypot(x - s.x, z - s.z) > s.r * 0.46) continue; // 가운데 섬에만 짓는다
       if (s.kind === 'falls' && Math.abs(x - s.x) < 12 && z < s.z) continue;
       if (s.kind === 'arch' && Math.abs(z - s.z) < 9 && Math.abs(x - s.x) < 24) continue;
       if (blocked.some(o => Math.hypot(o.x - x, o.z - z) < o.r + gap) || out.some(o => Math.hypot(o.x - x, o.z - z) < 10)) continue;

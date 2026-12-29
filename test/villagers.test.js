@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const Villagers = require('../src/villagers.js');
 
-test('모래톱섬과 옛터섬은 무인도이고, 나머지 14곳에는 1~4명이 산다', () => {
-  assert.strictEqual(Villagers.OUT.length, 14);
+test('모래톱섬과 옛터섬은 무인도이고, 나머지 22곳에는 1~4명이 산다', () => {
+  assert.strictEqual(Villagers.OUT.length, 22);
   assert.strictEqual(Villagers.of(6), undefined);
   assert.strictEqual(Villagers.of(15), undefined);
   for (const o of Villagers.OUT) assert.ok(o[1] >= 1 && o[1] <= 4);

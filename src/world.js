@@ -24,6 +24,8 @@ const World = (() => {
     { name: '폭포섬', x: 730, z: 530, r: 60, h: 46, kind: 'falls', text: '무지개가 하루에 두 번 걸린다.' },
     { name: '옛터섬', x: 370, z: 800, r: 52, h: 11, kind: 'ruins', text: '돌들은 오래된 이름을 기억한다.' },
   ];
+  // 넓은 바다의 새 섬: 둥글지 않은 저마다의 윤곽(shape)이 있다
+  ISLANDS.push(...Newlands.LIST);
   ISLANDS.forEach((s, i) => { s.i = i; s.seed = i * 2.3 + 0.7; });
 
   const BOTTLES = [
@@ -47,15 +49,38 @@ const World = (() => {
     [690, -440, '[버섯 도감] 빛나는 버섯은 먹지 말고 바라만 보세요. 아주 오래.'],
     [930, 220, '[약속] 무지개가 두 번 뜨는 날, 폭포 아래에서 소원을 빌기로 해요.'],
     [610, 720, '[옛 비문] 먼바다까지 온 이여, 이름은 남기지 말고 웃음만 두고 가라.'],
-  ].map(([x, z, text], i) => ({ x, z, text, i }));
+    // 이어지는 이야기: [x, z, 글, 이야기 이름, 순서]. 저장한 번호가 바뀌지 않게 뒤에만 덧붙인다.
+    [-960, 420, '[등대지기와 별지기 1/5] 건너편 섬의 당신께. 밤마다 등불을 세 번 깜빡일게요. 보이면 두 번만 답해 주세요.', 'light', 1],
+    [-840, 130, '[등대지기와 별지기 2/5] 두 번 깜빡이는 빛을 봤어요! 저는 별을 세는 사람이에요. 오늘은 당신 몫까지 셌습니다.', 'light', 2],
+    [-460, 480, '[등대지기와 별지기 3/5] 안개가 사흘째예요. 당신 빛이 안 보여도 저는 등불을 끄지 않았어요.', 'light', 3],
+    [90, 560, '[등대지기와 별지기 4/5] 배를 고치고 있어요. 노는 서툴지만, 불빛을 따라가면 되겠지요?', 'light', 4],
+    [-190, 280, '[등대지기와 별지기 5/5] 보름날 밤, 두 섬 가운데에서 만나요. 저는 따뜻한 차를, 당신은 별 이야기를.', 'light', 5],
+    [-440, -460, '[사라진 선장의 보물 1/4] 지도를 남긴다. 첫 표시는 해골이 웃는 바위. 거기서 북쪽을 보아라.', 'cap', 1],
+    [20, -580, '[사라진 선장의 보물 2/4] 두 번째 표시는 모래가 노래하는 곳. 혼자 파지 말 것.', 'cap', 2],
+    [640, -1010, '[사라진 선장의 보물 3/4] 셋째 밤, 갑판장은 노래를 부르고 요리사는 수프를 태웠다. 다 같이 웃었다.', 'cap', 3],
+    [-960, -620, '[사라진 선장의 보물 4/4] 상자는 비어 있다. 보물은 여기까지 함께 온 친구들이었으니까.', 'cap', 4],
+    [1010, -230, '[씨앗 한 알 1/4] 할머니가 주신 씨앗을 진흙에 심었다. 아무것도 안 나온다. 심심하다.', 'seed', 1],
+    [1010, 560, '[씨앗 한 알 2/4] 둥근 잎이 하나 떴다! 개구리가 먼저 앉아 버렸다.', 'seed', 2],
+    [330, 1140, '[씨앗 한 알 3/4] 나는 어른이 되어 배를 탄다. 연못은 섬만큼 넓어졌다고 한다.', 'seed', 3],
+    [-430, 1130, '[씨앗 한 알 4/4] 돌아와 보니 꽃이 섬을 덮었다. 사람들은 여기를 연꽃섬이라 부른다.', 'seed', 4],
+    [480, -980, '[초대장] 시계탑 종이 열두 번 울리면 빵을 구워 둘게요. 늦어도 괜찮아요.'],
+    [1040, -860, '[풍차지기의 쪽지] 바람 없는 날은 풍차도 쉽니다. 당신도 쉬세요.'],
+    [-1010, -150, '[별 배달] 이 병을 열면 소원 하나가 도착합니다. 천천히 말해 보세요.'],
+  ].map(([x, z, text, series = null, part = 0], i) => ({ x, z, text, series, part, i }));
 
   // 섬 안쪽으로 얼마나 들어왔는지. 0이면 물가, 음수면 바다.
   const inland = (s, x, z) => {
+    if (s.shape) return s.shape((x - s.x) / s.r, (z - s.z) / s.r)[0];
     const dx = x - s.x, dz = z - s.z, a = Math.atan2(dz, dx);
     const wob = 1 + 0.14 * Math.sin(a * 3 + s.seed) + 0.08 * Math.sin(a * 5 + s.seed * 2);
     return 1 - Math.hypot(dx, dz) / (s.r * wob);
   };
   const ground = (s, x, z) => {
+    if (s.shape) {
+      const [e, k] = s.shape((x - s.x) / s.r, (z - s.z) / s.r);
+      // 물가는 완만하게 올라간다
+      return e < 0 ? Math.max(-9, e * 32) : 1.9 * smooth(0, 0.22, e) + s.h * k * smooth(0, 0.3, e);
+    }
     const e = inland(s, x, z);
     if (e < 0) return e * 14;
     const n = Math.sin(x * 0.17 + s.seed) * Math.cos(z * 0.21 - s.seed) * 0.5 + Math.sin(x * 0.41 + z * 0.33) * 0.25;
@@ -65,7 +90,7 @@ const World = (() => {
   };
   const groundAt = (x, z) => {
     let y = -20;
-    for (const s of ISLANDS) if (Math.hypot(x - s.x, z - s.z) < s.r * 1.4) y = Math.max(y, ground(s, x, z));
+    for (const s of ISLANDS) if (Math.hypot(x - s.x, z - s.z) < s.r * (s.shape ? 1.6 : 1.4)) y = Math.max(y, ground(s, x, z));
     return y;
   };
 
@@ -109,11 +134,34 @@ const World = (() => {
   }));
 
   // ---------- 바다 ----------
+  // 둥글지 않은 섬은 해안까지의 거리를 그림 한 장에 담아 파도 거품을 윤곽에 맞춘다.
+  // 칸마다 ±SPAN*r 넓이, 값 0..255 는 거리 -48..48 (바다가 +).
+  const SPAN = 1.95, CELL = 64;
+  const shoreMap = list => {
+    const data = new Uint8Array(CELL * list.length * CELL * 4);
+    list.forEach((s, k) => {
+      const size = s.r * SPAN * 2 / CELL, at = i => (i + 0.5) * size - s.r * SPAN, land = [], edge = [];
+      for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) land.push(inland(s, s.x + at(i), s.z + at(j)) > 0);
+      for (let j = 1; j < CELL - 1; j++) for (let i = 1; i < CELL - 1; i++) { const n = j * CELL + i; if (land[n] && !(land[n - 1] && land[n + 1] && land[n - CELL] && land[n + CELL])) edge.push([at(i), at(j)]); }
+      for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) {
+        let d = Infinity;
+        for (const [x, z] of edge) d = Math.min(d, (x - at(i)) ** 2 + (z - at(j)) ** 2);
+        d = Math.sqrt(d) * (land[j * CELL + i] ? -1 : 1);
+        data.fill(Math.round(clamp((d + 48) / 96, 0, 1) * 255), (j * CELL * list.length + k * CELL + i) * 4, (j * CELL * list.length + k * CELL + i) * 4 + 4);
+      }
+    });
+    const map = new T.DataTexture(data, CELL * list.length, CELL);
+    map.magFilter = map.minFilter = T.LinearFilter; map.needsUpdate = true;
+    return map;
+  };
+  const shaped = ISLANDS.filter(s => s.shape);
   const seaU = {
     ...skyU, uAmp: { value: 1 }, uDeep: { value: C(0) }, uLit: { value: C(0) }, uFog: { value: new T.Vector2(250, 950) },
     uBoat: { value: new T.Vector4() }, uGlow: { value: 0 }, uRough: { value: 0 },
     uW: { value: Sim.WAVES.map(w => new T.Vector4(w.x * w.k, w.z * w.k, w.amp, w.w)) },
-    uIsl: { value: ISLANDS.map(s => new T.Vector4(s.x, s.z, s.r, s.seed)) },
+    // 넷째 값이 음수면 윤곽 그림의 몇 번째 칸인지(-1 부터)
+    uIsl: { value: ISLANDS.map(s => new T.Vector4(s.x, s.z, s.r, s.shape ? -1 - shaped.indexOf(s) : s.seed)) },
+    uShore: { value: shoreMap(shaped) },
   };
   const makeSea = () => {
     const R = 170, S = 200, pos = [], idx = [];
@@ -133,7 +181,7 @@ const World = (() => {
         void main(){ vec4 w=modelMatrix*vec4(position,1.); float y=0.;
           for(int i=0;i<4;i++) y+=uW[i].z*sin(dot(w.xz,uW[i].xy)+uT*uW[i].w);
           w.y+=y*uAmp; p=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `uniform vec4 uW[4],uIsl[${ISLANDS.length}],uBoat; uniform float uT,uAmp,uNight,uGlow;
+      fragmentShader: `uniform sampler2D uShore; uniform vec4 uW[4],uIsl[${ISLANDS.length}],uBoat; uniform float uT,uAmp,uNight,uGlow;
         uniform vec3 uTop,uHor,uSun,uSunCol,uDeep,uLit; uniform float uRough,uCloud; uniform vec2 uFog; varying vec3 p;
         float h(vec2 q){ q=fract(q*vec2(.1031,.1030)); q+=dot(q,q.yx+33.33); return fract((q.x+q.y)*q.x*43.); }
         float n(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f);
@@ -168,8 +216,11 @@ const World = (() => {
             } }
           vec3 N=normalize(vec3(-g.x,1.,-g.y));
           float sh=0.,foam=0.,wob=-1.;
-          for(int i=0;i<${ISLANDS.length};i++){ vec2 q=p.xz-uIsl[i].xy; float far=uIsl[i].z*1.25+46.; if(dot(q,q)>far*far) continue; float a=atan(q.y,q.x), s=uIsl[i].w;
-            float ed=(length(q)/(uIsl[i].z*(1.+.14*sin(a*3.+s)+.08*sin(a*5.+s*2.)))-1.)*uIsl[i].z;
+          for(int i=0;i<${ISLANDS.length};i++){ vec2 q=p.xz-uIsl[i].xy; float s=uIsl[i].w, far=uIsl[i].z*(s<0.?1.4:1.25)+46.; if(dot(q,q)>far*far) continue;
+            float ed;
+            if(s<0.){ vec2 uv=q/(uIsl[i].z*${(SPAN * 2).toFixed(1)})+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) continue;
+              ed=texture2D(uShore,vec2((clamp(uv.x,.008,.992)-s-1.)/${shaped.length}.,uv.y)).r*96.-48.; }
+            else { float a=atan(q.y,q.x); ed=(length(q)/(uIsl[i].z*(1.+.14*sin(a*3.+s)+.08*sin(a*5.+s*2.)))-1.)*uIsl[i].z; }
             if(ed<45.){ sh=max(sh,smoothstep(30.,0.,ed));
               if(wob<0.) wob=fz(p.xz*.35)*5.;
               float b=sin(ed*.8+uT*1.3+wob);
@@ -269,7 +320,7 @@ const World = (() => {
     ruins: ['#ddcfa6', '#96ab63', '#7b935c', '#9c968a'],
   };
   const terrain = s => {
-    const N = 22, M = 56, pos = [], col = [], P = (PAL[s.kind] || PAL.base).map(C);
+    const N = s.shape ? 44 : 22, M = s.shape ? 120 : 56, pos = [], col = [], P = (s.pal || PAL[s.kind] || PAL.base).map(C);
     const pt = (i, j) => { const r = s.r * 1.45 * i / N, a = (j + (i % 2) * 0.5) / M * Math.PI * 2; const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; return [x, ground(s, x, z), z]; };
     const tri = (a, b, c) => {
       const y = (a[1] + b[1] + c[1]) / 3, span = Math.max(a[1], b[1], c[1]) - Math.min(a[1], b[1], c[1]);
@@ -339,9 +390,10 @@ const World = (() => {
       const land = terrain(s); G.add(land);
       const from = G.children.length;
       const many = (n, f) => { for (let i = 0; i < n; i++) f(i); };
-      many(9, () => { const a = rnd() * 6.283, d = s.r * (0.95 + rnd() * 0.15), k = 0.8 + rnd() * 1.8; const x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; rocks.push([x, Math.max(-0.4, ground(s, x, z)), z, k * 1.2, k, k, '#8b8279']); });
+      if (!s.shape) many(9, () => { const a = rnd() * 6.283, d = s.r * (0.95 + rnd() * 0.15), k = 0.8 + rnd() * 1.8; const x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; rocks.push([x, Math.max(-0.4, ground(s, x, z)), z, k * 1.2, k, k, '#8b8279']); });
       const top = ground(s, s.x, s.z);
-      if (s.kind === 'light') {
+      if (s.shape) Newlands.decorate(s, G, trunks, balls);
+      else if (s.kind === 'light') {
         many(16, () => tree(s, 'pine', GREEN, 0.2, 0.7));
         const g = new T.Group(); g.position.set(s.x, top - 0.6, s.z); G.add(g);
         for (let j = 0; j < 5; j++) add(g, new T.CylinderGeometry(2.5 - j * 0.28 - 0.28, 2.5 - j * 0.28, 3.4, 14), lambert(j % 2 ? 0xd8412f : 0xf7f1e3), 0, 1.7 + j * 3.4, 0);

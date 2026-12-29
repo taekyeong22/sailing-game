@@ -19,8 +19,18 @@ const Interact = (() => {
     s([0, 0.9, 0], '버섯 고리 한가운데 앉았어요', 'sit', [0, 0.2, 0]),
     s([0, 0.8, 0], '개울물에 손을 담갔어요', 'sit'),
     s([0, 4.2, 1.4], '석상의 먼지를 털어 줬어요'),
+    s([0, 1.8, -1.2], '막대사탕이 달콤해요'),
+    s([0, 2, -1], '망원경으로 별을 찾았어요'),
+    s([0, 2, -1], '뎅, 뎅! 종소리가 퍼져요'),
+    s([0, 0.9, -1], '발끝부터 따뜻해져요', 'sit'),
+    s([0, 2.6, -1.5], '풍차가 빙글빙글 돌아가요'),
+    s([0, 1.6, -1.5], '큰 조개가 스르륵 열려요'),
+    s([0, 1.8, -1], '책 더미에 걸터앉았어요', 'sit'),
+    s([0, 2.2, -1.5], '정자 그늘에서 쉬었어요', 'sit'),
   ];
   // 비밀 공간마다 하나. at [x, y, z], from [x, z] 는 걸어가 서는 곳
+  const newland = typeof Newlands !== 'undefined' ? Newlands : require('./newlands.js');
+  const newTouch = i => { const t = newland.TOUCH[i], p = newland.track(i)[t.s]; return { at: t.at, from: [p[0], p[2]], say: t.say, pose: 'stand', seat: null, s: t.s }; };
   const o = (at, from, say, pose = 'stand') => ({ at, from, say, pose, seat: null });
   const SECRET = [
     o([0.2, 1.2, -3.6], [0, -2.2], '낡은 해도를 펼쳐 봤어요'),
@@ -39,6 +49,8 @@ const Interact = (() => {
     o([-4, 2.5, -1.6], [-2.9, -1.2], '버섯을 톡 치니 포자가 반짝여요'),
     o([-3.3, 0.5, 2], [-2.2, 1.8], '물보라가 시원해요'),
     o([-3.6, 2.4, -1.4], [-2.5, -1.2], '기둥의 옛 글자를 읽어 봤어요'),
+    // 새 섬: 걷는 길의 s번째 꺾이는 점에서 눌러 본다
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => newTouch(i)),
   ];
   // 지형지물의 앞을 기준으로 한 자리를 세상 좌표로
   const local = (at, dx, dz) => ({ x: at.x + dx * Math.cos(at.turn) + dz * Math.sin(at.turn), z: at.z - dx * Math.sin(at.turn) + dz * Math.cos(at.turn) });

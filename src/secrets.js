@@ -5,6 +5,8 @@ const Secrets = (() => {
     ['무지개 꽃씨', '덩굴 뒤 정원'], ['붉은 수정', '용암 동굴'], ['진주', '썰물 웅덩이'], ['하얀 깃털', '절벽 둥지'],
     ['눈꽃 결정', '얼음 동굴'], ['대나무 피리', '숲속 빈터'], ['단풍 책갈피', '단풍 터널'], ['금화', '해적 동굴'],
     ['모래시계', '모래 속 유적'], ['반딧불 병', '빛나는 버섯 굴'], ['푸른 조약돌', '폭포 뒤 동굴'], ['돌 조각상', '지하 석실'],
+    ['별사탕 병', '마카롱 탑'], ['별 조각', '별 징검다리'], ['금 태엽', '시계 속 발판'], ['온천 달걀', '김 골짜기 다리'],
+    ['바람개비', '생울타리 미로'], ['분홍 산호 가지', '가라앉은 배'], ['마법 책', '펼친 책 속 성'], ['연꽃 등불', '연잎 징검다리'],
   ];
   const p = (d, f) => `<path d="${d}" fill="${f}"/>`, c = (x, y, r, f, o = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" opacity="${o}"/>`;
   const ln = (d, s, w) => `<path d="${d}" stroke="${s}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -25,16 +27,26 @@ const Secrets = (() => {
     p('M22 18H48V24Q58 32 56 52Q54 64 35 64T14 52Q12 32 22 24Z','#bfe4e0') + ln('M24 14H46','#8a5a34',9) + c(27,42,5,'#f4ff7a') + c(43,34,4,'#f4ff7a') + c(40,52,4,'#f4ff7a') + c(27,42,10,'#f4ff7a',.3),
     p('M10 46Q8 22 34 18T62 40Q60 60 36 60T10 46Z','#3f8fc8') + p('M20 34Q28 24 44 26Q30 30 24 40Z','#9fd4f2'),
     p('M24 64L28 34Q18 26 24 16T46 16Q52 26 42 34L46 64Z','#9a948a') + c(30,22,3,'#4a453e') + c(40,22,3,'#4a453e') + ln('M29 29H41M27 46L43 50','#6e6a62',3),
+    ln('M27 10H43','#c87a9a',6) + p('M22 18H48L52 56Q52 62 46 62H24Q18 62 18 56Z','#cfe8ee') + c(28,48,6,'#ff6a8a') + c(41,50,6,'#8ad0f0') + c(36,38,6,'#ffd84a') + c(30,29,5,'#a0e080'),
+    p('M35 5L43 26L65 27L48 41L55 63L35 50L15 63L22 41L5 27L27 26Z','#f2c840') + p('M35 18L40 30L35 46L27 34Z','#fff2a8'),
+    ln('M35 12V21M35 49V58M12 35H21M49 35H58M19 19L25 25M45 45L51 51M51 19L45 25M25 45L19 51','#c9962e',7) + c(35,35,17,'#e2b23c') + c(35,35,7,'#6a4a2a'),
+    p('M35 10C52 14 58 44 50 56Q35 68 20 56C12 44 18 14 35 10Z','#f0e2c4') + c(30,30,5,'#fff8e8') + ln('M22 8q-4 -4 0 -7M40 6q4 -4 0 -5','#9fb8c4',3),
+    ln('M35 35V66','#8a5a34',5) + p('M35 35L35 8L56 20Z','#e8334a') + p('M35 35L62 35L50 56Z','#4a90e0') + p('M35 35L35 62L14 50Z','#ffd84a') + p('M35 35L8 35L20 14Z','#5ab850') + c(35,35,4,'#5e3820'),
+    ln('M35 64V30M35 46L18 28V14M35 38L52 22V8M18 28L8 24M52 26L62 24','#f27a9a',7),
+    p('M14 12H52Q58 12 58 18V60H20Q14 60 14 54Z','#6a3a8a') + ln('M20 52H58','#f4ead4',6) + p('M36 20L40 28L49 29L42 35L44 44L36 39L28 44L30 35L23 29L32 28Z','#ffd96a'),
+    p('M35 14Q46 28 35 48Q24 28 35 14Z','#f48fb1') + p('M14 26Q34 28 35 48Q14 48 14 26Z','#f7b0c8') + p('M56 26Q36 28 35 48Q56 48 56 26Z','#f7b0c8') + p('M8 48H62Q54 64 35 64T8 48Z','#4f9a4a') + c(35,38,5,'#ffe36a'),
   ];
   const icon = (i, dim) => `<svg viewBox="0 0 70 70" aria-hidden="true">${dim ? ICON[i].replace(/(fill|stroke)="#[0-9a-f]+"/g, '$1="#cbbd99"') : ICON[i]}</svg>`;
 
-  // 비밀 공간 16곳. 동굴, 지하실, 바깥 정원처럼 생김새가 다르다.
+  // 비밀 공간 16곳 (넓은 바다의 8곳은 newlands.js 에서 만든다). 동굴, 지하실, 바깥 정원처럼 생김새가 다르다.
   // [바닥, 배경, 하늘빛, 햇빛 세기, 주변빛 세기]
   const LOOK = [
     [0x6e747a, 0x151a22, 0xdfe8ff, 0.9, 1.5], [0x7a5530, 0x1a1008, 0xffe0b0, 0.9, 1.7], [0x4d5a5e, 0x0c1418, 0xc0e0ff, 1.0, 1.5], [0x6a645c, 0x141311, 0xeae4d8, 1.2, 1.7],
     [0x7fbf5a, 0xa8ddf2, 0xffffff, 1.6, 2.0], [0x3a2a28, 0x1c0f0e, 0xffc0a0, 0.9, 1.7], [0xe8d29a, 0x9fd4ec, 0xffffff, 1.5, 1.9], [0x8d8778, 0x8fc4ee, 0xffffff, 1.6, 1.9],
     [0xa9c8dc, 0x12283c, 0xe8f6ff, 0.7, 1.15], [0x8fae5a, 0xbfe0c0, 0xf4ffe8, 1.3, 1.8], [0x9a6a40, 0xf2c9a0, 0xfff0dc, 1.4, 1.8], [0xc9a86a, 0x14140f, 0xffe8c0, 1.4, 1.7],
     [0xe0bd7a, 0x2a1a0c, 0xffe4b0, 1.3, 1.7], [0x2e2a45, 0x0d0a1c, 0xb0b8ff, 0.5, 1.2], [0x52706a, 0x0f2226, 0xd0fff4, 1.0, 1.6], [0x77756c, 0x111110, 0xd8d8c8, 0.8, 1.4],
+    [0, 0xf7cfe0, 0xfff0f8, 1.3, 1.8], [0, 0x0d1030, 0xc0c8ff, 0.8, 1.4], [0, 0x2a1c12, 0xffe2b0, 1.1, 1.7], [0, 0x8fb8c8, 0xf0fcff, 1.2, 1.8],
+    [0, 0xa8ddf2, 0xffffff, 1.6, 2.0], [0, 0x0f4a66, 0xbfeeff, 0.9, 1.6], [0, 0x2a1a30, 0xffe8c8, 1.0, 1.7], [0, 0x14243a, 0xc8d8ff, 0.8, 1.4],
   ];
   const merge = G => {
     const T = THREE, kinds = new Map();
@@ -61,6 +73,7 @@ const Secrets = (() => {
     }
   };
   const space = i => {
+    if (i >= 16) return Newlands.space(i - 16);
     const T = THREE, { add, lambert: L } = World, g = new T.Group(), loot = new T.Group();
     let at = g; // 지금 조각을 붙이는 곳
     const rnd = k => Math.abs(Math.sin(k * 91.7) * 4375.5) % 1;
@@ -205,7 +218,8 @@ const Secrets = (() => {
     [[-0.8, -4.4, 1.7], [-0.8, -3.4, 2.5]],
     [[-3.6, -1.4, 0.7], [-1.6, -3.8, 0.7], [2.2, -3.8, 0.7], [4, -0.8, 0.7], [1.4, -2.2, 1.3]],
   ];
-  const canStand = (i, x, z) => Math.hypot(x, z) <= REACH && Math.hypot(x - LOOT.x, z - LOOT.z) > 0.9 && !BLOCK[i].some(([a, b, r]) => Math.hypot(x - a, z - b) <= r);
+  // 새 섬의 비밀 공간은 정해진 길(계단, 징검다리) 위에만 설 수 있다
+  const canStand = (i, x, z) => i >= 16 ? Newlands.walkway(i - 16).points.some(p => Math.hypot(p.x - x, p.z - z) < 0.6) : Math.hypot(x, z) <= REACH && Math.hypot(x - LOOT.x, z - LOOT.z) > 0.9 && !BLOCK[i].some(([a, b, r]) => Math.hypot(x - a, z - b) <= r);
   // 저장에서 읽은 보물 목록
   const clean = list => [...new Set((Array.isArray(list) ? list : []).filter(i => Number.isInteger(i) && i >= 0 && i < ITEMS.length))];
 
@@ -243,6 +257,15 @@ const Secrets = (() => {
       () => { C(0xf2e8d5, 1.2, 1.5, 2.6, 0, 1.3, -1.2); add(g, new T.SphereGeometry(2.6, 14, 7, 0, 6.283, 0, 1.6), L(0xd8413f, { emissive: 0x501010 }), 0, 2.5, -1.2, m => { m.scale.y = 0.7; }); for (let j = 0; j < 5; j++) S(0xffffff, 0.28, Math.cos(j * 1.26) * 1.7, 3.8, Math.sin(j * 1.26) * 1.7 - 1.2); hole(0, 0.7); },
       () => { cave(0x4a625c, 0x5c756c, 0x9fe0f0); for (let j = 0; j < 8; j++) add(g, new T.BoxGeometry(0.22, 2.6, 0.04), new T.MeshBasicMaterial({ color: j % 2 ? 0x9fe0f0 : 0xe4fbff, transparent: true, opacity: 0.6, depthWrite: false }), -0.9 + j * 0.26, 1.3, 0.55); },
       () => { gate(0xa5a296, 0x8fa06a); for (const [x, z, h] of [[-2.2, 0.3, 1.4], [2.3, -0.2, 2]]) { C(0xc9c2b2, 0.35, 0.4, h, x, h / 2, z, 8); } },
+      // 넓은 바다: 과자 문, 별 고리, 시계 문, 김 서린 붉은 문, 생울타리 아치, 큰 조개, 세워 둔 책, 연꽃 아치
+      () => { hole(); B(0xd9975a, 0.5, 2.4, 0.4, -1.35, 1.2, 0); B(0xd9975a, 0.5, 2.4, 0.4, 1.35, 1.2, 0); B(0xfff6ee, 3.4, 0.6, 0.6, 0, 2.55, 0); for (let j = 0; j < 6; j++) S([0xe8334a, 0x8ad0b0, 0xffd84a][j % 3], 0.24, -1.4 + j * 0.56, 2.95, 0.1); for (const x of [-2.1, 2.1]) { C(0xfff6ee, 0.09, 0.09, 1.8, x, 0.9, 0.2, 7); S(0xf28cab, 0.55, x, 2.1, 0.2); } },
+      () => { hole(0, 0.95); for (let j = 0; j <= 10; j++) { const a = j / 10 * Math.PI; add(g, new T.OctahedronGeometry(j % 2 ? 0.3 : 0.45), L(0xffe36a, { emissive: 0x806a10 }), Math.cos(a) * 1.6, Math.sin(a) * 2.2, 0); } for (const x of [-2.1, 2.1]) R(0x8d8fb8, 0.7, x, 0.3, 0); },
+      () => { B(0x6a4a36, 2.8, 3.2, 0.5, 0, 1.6, -0.35); hole(0, 0.85); add(g, new T.TorusGeometry(0.9, 0.14, 8, 24), L(0xd9a02e), 0, 2.55, 0.05); B(0x3a2a22, 0.1, 0.62, 0.08, 0, 2.82, 0.1); B(0x3a2a22, 0.46, 0.1, 0.08, 0.2, 2.55, 0.1); for (const x of [-1.8, 1.8]) add(g, new T.TorusGeometry(0.45, 0.16, 6, 10), L(0xb8862e), x, 0.6, 0); },
+      () => { hole(); for (const x of [-1.4, 1.4]) C(0xc4432f, 0.2, 0.24, 3, x, 1.5, 0, 10); B(0xc4432f, 4, 0.3, 0.45, 0, 3.05, 0); B(0x2a2a2a, 4.4, 0.18, 0.55, 0, 3.3, 0); for (let j = 0; j < 6; j++) add(g, new T.SphereGeometry(0.2 + j % 3 * 0.08, 8, 6), L(0xffffff, { transparent: true, opacity: 0.55 }), -0.9 + j * 0.36, 0.5 + (j % 3) * 0.6, 0.5); },
+      () => { hole(); for (const x of [-1.7, 1.7]) B(0x4a8a3a, 1.2, 2.6, 1, x, 1.3, -0.1); B(0x4a8a3a, 4.6, 0.9, 1, 0, 2.95, -0.1); for (let j = 0; j < 12; j++) S(0xf0c850, 0.16, -2.2 + j * 0.4, 0.15 + (j % 2) * 0.2, 0.7); },
+      () => { hole(0, 0.95); for (let j = 0; j <= 10; j++) { const a = j / 10 * Math.PI; add(g, new T.SphereGeometry(0.55, 10, 8), L(j % 2 ? 0xf7a0c0 : 0xffd0dc), Math.cos(a) * 1.55, Math.sin(a) * 2.15, -0.15, m => { m.scale.set(0.7, 1.3, 0.6); m.rotation.z = a - Math.PI / 2; }); } S(0xfdfbff, 0.3, -1.9, 0.3, 0.6); },
+      () => { B(0x6a3a8a, 3.4, 3.8, 0.45, 0, 1.9, -0.4); B(0xfaf0d8, 3, 3.5, 0.4, 0, 1.85, -0.2); hole(0, 0.9); B(0x6a3a8a, 0.35, 3.8, 0.6, -1.75, 1.9, -0.25); B(0xd9a02e, 0.6, 0.6, 0.1, 0, 3.05, 0.05, 0.785); B(0x2f6f9a, 1.4, 0.35, 1, 2.2, 0.18, 0.2); B(0xb8323a, 1.2, 0.3, 0.9, 2.15, 0.5, 0.2, 0.08); },
+      () => { hole(); for (const x of [-1.5, 1.5]) { C(0x4f9a4a, 0.1, 0.12, 2.4, x, 1.2, 0, 7); for (let j = 0; j < 6; j++) add(g, new T.ConeGeometry(0.22, 0.75, 6), L(0xf48fb1), x + Math.sin(j * 1.05) * 0.3, 2.65, Math.cos(j * 1.05) * 0.3, m => { m.rotation.set(Math.cos(j * 1.05) * 0.6, 0, -Math.sin(j * 1.05) * 0.6); }); S(0xffe36a, 0.18, x, 2.65, 0); C(0x4f9a4a, 0.7, 0.7, 0.08, x * 1.35, 0.08, 0.6, 12); } },
     ][i]();
     // 눈에 띄게 입구 위에서 반짝인다
     for (const [x, y] of [[-0.6, 3.6], [0.1, 4.1], [0.7, 3.5]]) add(g, new T.OctahedronGeometry(0.17), new T.MeshBasicMaterial({ color: 0xfff6c8 }), x, y, 0.2);

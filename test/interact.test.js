@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const Interact = require('../src/interact.js');
+global.Newlands = require('../src/newlands.js');
 const Secrets = require('../src/secrets.js');
 const Scenery = require('../src/scenery.js');
 const Rooms = require('../src/rooms.js');
@@ -12,7 +13,8 @@ test('열여섯 지형지물과 비밀 공간마다 할 일이 하나씩 있다'
 });
 
 test('비밀 공간의 물건 곁과 나가는 발판까지 걸어갈 수 있다', () => {
-  Interact.SECRET.forEach((a, i) => {
+  // 새 섬은 정해진 길로 걷는다 (secrets.test.js)
+  Interact.SECRET.slice(0, 16).forEach((a, i) => {
     const can = (x, z) => Secrets.canStand(i, x, z);
     for (const to of [{ x: a.from[0], z: a.from[1] }, Secrets.MAT]) {
       assert.ok(can(to.x, to.z), `${i}: ${to.x},${to.z}`);

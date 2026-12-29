@@ -9,7 +9,7 @@ global.World = {
 const Scenery = require('../src/scenery.js');
 
 test('열여섯 섬마다 다른 지형지물이 놓인다', () => {
-  assert.strictEqual(new Set(Scenery.LIST.map(l => l[0])).size, 16);
+  assert.strictEqual(new Set(Scenery.LIST.map(l => l[0])).size, 24);
   for (let i = 0; i < 16; i++) {
     const G = new THREE.Group(), s = { i, x: 0, z: 0, r: 40, kind: '' };
     Scenery.place(G, s, 0, [], [], [], []);
