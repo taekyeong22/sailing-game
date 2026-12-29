@@ -419,8 +419,10 @@
   // 누른 곳에 있는 주민
   const tapped = (x, y, reach) => {
     let best = null, near = 36;
-    for (const f of folk.list) for (const h of [0.9, 1.8]) {
-      head.copy(f.g.position); head.y += h; head.project(cam);
+    // 누워 있는 주민은 몸이 낮고 앞뒤로 길다
+    const lying = f => f.act === 'nap' ? [[0.45, -0.7], [0.45, 0], [0.45, 1.1]] : [[0.9, 0], [1.8, 0]];
+    for (const f of folk.list) for (const [h, along] of lying(f)) {
+      head.copy(f.g.position); head.y += h; head.x += Math.sin(f.g.rotation.y) * along; head.z += Math.cos(f.g.rotation.y) * along; head.project(cam);
       const d = Math.hypot((head.x + 1) / 2 * innerWidth - x, (1 - head.y) / 2 * innerHeight - y);
       if (head.z < 1 && d < near && cam.position.distanceTo(f.g.position) < reach) { near = d; best = f; }
     }
@@ -1158,7 +1160,7 @@
       gear.update(clock, hand, bobber.position, angler.state === 'caught' ? angler.fish : null);
       bobber.visible = angler.state !== 'caught';
     }
-    friends.update(clock, dt, !!angler, angler ? bobber.position : null); meet(); folk.update(clock, dt);
+    friends.update(clock, dt, !!angler, angler ? bobber.position : null); meet(); folk.update(clock, dt, { rain: aim.fall === 'rain', morning: Weather.phase(new Date()).name === '아침' });
     if (shore) Rest.apart([{ p: camp.position, r: 0.55, w: 0 }, ...others()], camp.canStand);
     $('landBtn').hidden = !playing || !!shore || !nearIsland();
     goalStep(); outSparkle();
