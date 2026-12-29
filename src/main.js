@@ -49,15 +49,7 @@
   World.add(bobber, new T.SphereGeometry(0.34, 12, 10), World.lambert(0xd8412f), 0, 0.12, 0);
   World.add(bobber, new T.CylinderGeometry(0.05, 0.05, 0.7, 6), World.lambert(0xf7f1e3), 0, 0.6, 0);
 
-  // 물살
-  const soft = document.createElement('canvas'); soft.width = soft.height = 64;
-  { const g = soft.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(0.5, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
-  const foam = new T.CanvasTexture(soft);
-  const wake = [...Array(56)].map(() => {
-    const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: foam, color: 0xf2fbf8, transparent: true, opacity: 0, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return { m, life: 0 };
-  });
-  let wi = 0, wd = 0;
+  const foamy = Wake.create(scene, World.seaU.uFog);
 
   // 모두 찾으면 떠오르는 풍등
   let lanterns = null;
@@ -337,7 +329,7 @@
   const act = (id, f) => { $(id).onclick = () => { openSheet(false); f(); }; };
   // 켜진 행동을 다시 누르면 멈춘다
   act('restFishBtn', () => { if (angler) stopFishing(); else startFishing(); pressed(); });
-  for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { const on = camp.pose === p; stopFishing(); camp.set(on ? 'stand' : p); pressed(); });
+  for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { const on = camp.pose === p; stopFishing(); camp.set(on ? 'stand' : p); if (p === 'guitar' && !on) Sound.newSong(); pressed(); });
   act('fireBtn', () => { camp.toggleFire(others().map(o => o.p)); pressed(); });
 
   // ---------- 배가 화면 밖일 때의 화살표 ----------
@@ -346,8 +338,8 @@
   const atShore = () => Math.hypot(camp.position.x - shore.x, camp.position.z - shore.z) < 2;
   boatBtn.onclick = () => {
     if (!shore) return;
-    boatBtn.blur(); turning = true; recenter(); cam.clearViewOffset();
-    if (atShore()) { const p = pitch; pitch = 0.44; camA0 = moor(); pitch = p; } // 기본 각도에서 보이게 배를 다시 댄다
+    boatBtn.blur(); turning = atShore();
+    if (turning) { recenter(); cam.clearViewOffset(); const p = pitch; pitch = 0.44; camA0 = moor(); pitch = p; } // 기본 각도에서 보이게 배를 다시 댄다
     else { camp.goTo(shore.x, shore.z, true); pressed(); }
   };
   // 시점은 툭 바뀌지 않고 천천히 돌아온다. 화면을 끌면 멈춘다.
@@ -356,7 +348,6 @@
     if (!shore || drag || fingers.size > 1) { turning = false; return; }
     const k = 1 - Math.exp(-dt * 4);
     yaw -= yaw * k;
-    if (!atShore()) return;
     pitch += (0.44 - pitch) * k; zoom += (1 - zoom) * k; camA = wrap(camA + wrap(camA0 - camA) * k);
     if (Math.abs(yaw) + Math.abs(pitch - 0.44) + Math.abs(zoom - 1) + Math.abs(wrap(camA0 - camA)) < 0.02) turning = false;
   };
@@ -568,15 +559,12 @@
     ship.root.quaternion.copy(quat).multiply(tmp.quaternion.setFromAxisAngle(new T.Vector3(0, 0, 1), heel)); tmp.quaternion.identity();
     ship.root.position.set(boat.x, (hb + hs + H(0, 0) * 2) / 4 - 0.1, boat.z);
 
-    // 물살
-    wd += boat.speed * dt;
-    while (wd > 0.9) { wd -= 0.9; for (const k of [1, -1]) { const w = wake[wi++ % wake.length], x = k * 1.05, z = -3.9; w.m.position.set(boat.x + x * cs + z * sn, 0, boat.z - x * sn + z * cs); w.life = 1; w.v = k; w.cs = cs; w.sn = sn; w.a = clamp(boat.speed / 12, 0, 1); } }
-    for (const w of wake) { w.life -= dt * 0.42; w.m.visible = w.life > 0; if (w.life <= 0) continue; const a = 1 - w.life; w.m.position.x += w.v * w.cs * dt * 0.9; w.m.position.z -= w.v * w.sn * dt * 0.9; w.m.position.y = Sim.waveHeight(w.m.position.x, w.m.position.z, clock, amp) + 0.14; w.m.scale.setScalar(0.6 + a * 1.9); w.m.material.opacity = w.life * w.life * 0.6 * w.a; }
-
     // 빛
     const L = World.daylight(st.day);
     World.skyU.uCloud.value = sight.cloud; World.seaU.uRough.value = sight.rough;
     World.skyU.uT.value = clock; World.seaU.uAmp.value = amp; World.seaU.uBoat.value.set(boat.x, boat.z, boat.heading, 0); World.seaU.uGlow.value = L.night * 0.8;
+    foamy.update(clock, dt, boat, amp, L.night, playing);
+    if (!shore || camp.pose !== 'guitar') Sound.stopSong();
     scene.fog.color.copy(L.col.hor); hemi.color.copy(L.col.amb); hemi.groundColor.copy(L.col.lit); hemi.intensity = lerp(2.2, 1.7, L.night);
     sunL.color.copy(L.col.sun); sunL.intensity = lerp(2.8, 0.7, L.night); sunL.position.copy(L.sun); if (L.e < 0.05) sunL.position.y = Math.max(0.12, Math.abs(L.sun.y)); sunL.position.normalize().multiplyScalar(45).add(ship.root.position); sunL.target.position.copy(ship.root.position).y += 3;
     // 날씨: 흐리면 하늘과 바다가 잿빛, 안개면 시야가 좁아진다
@@ -604,12 +592,7 @@
     // 섬에서는 바다 쪽 비스듬히에서 사람을 따라간다
     easeView(dt);
     if (shore) {
-      const s = camp.island, m = camp.position;
-      // 걷는 동안에만 시점이 따라 돈다. 내린 자리 근처에서는 배가 보이는 각도로.
-      if (camp.moving && !(keys.u || keys.d || keys.l || keys.r) && Math.hypot(m.x - s.x, m.z - s.z) > 10) {
-        const to = Math.hypot(m.x - shore.x, m.z - shore.z) < 12 ? camA0 : Math.atan2(m.x - s.x, m.z - s.z);
-        camA = wrap(camA + wrap(to - camA) * (1 - Math.exp(-dt * 1.5)));
-      }
+      const m = camp.position;
       const b = camA + 0.55 + yaw, d = (tall ? 11 : 9.5) * zoom;
       const x = m.x + Math.sin(b) * Math.cos(pitch) * d, z = m.z + Math.cos(b) * Math.cos(pitch) * d;
       cam.position.set(x, Math.max(m.y + 1 + Math.sin(pitch) * d, World.groundAt(x, z) + 1.5, 2), z); cam.lookAt(m.x, m.y + 0.8, m.z);
