@@ -5,7 +5,7 @@
 
   // ---------- 저장 ----------
   const boat = { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 };
-  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], vol: { ...Sound.BASE }, sound: true, done: false };
+  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), back: {}, vol: { ...Sound.BASE }, sound: true, done: false };
   let hasSave = false;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -17,6 +17,7 @@
       Object.assign(st, Animals.clean(s.pals, s.pal));
       st.visit = Villagers.visited(s.visit, st.isl);
       st.gem = Secrets.clean(s.gem);
+      Object.assign(st, Bag.load(s, { fish: st.fish, gem: st.gem, names: Fishing.FISH.map(f => f[0]), now: Date.now() }));
       for (const k in st.vol) if (s.vol && Number.isFinite(s.vol[k])) st.vol[k] = clamp(s.vol[k], 0, 100);
       st.done = st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length;
       hasSave = true;
@@ -68,7 +69,7 @@
   const keys = {}, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!playing || pals.open) return;
+    if (!playing || pals.open || $('bag').open) return;
     if (e.code === 'Escape') { openSheet(false); openWx(false); openMap(false); }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (angler && !book.open && e.code === 'Space' && (e.target.tagName !== 'BUTTON' || e.target.id === 'restFishBtn' || e.target.id === 'actBtn')) { e.preventDefault(); if (!e.repeat) pull(); return; }
@@ -280,7 +281,7 @@
   };
   const settle = () => {
     const s = angler.state;
-    if (s === 'caught') { const f = angler.fish; st.fish = Fishing.record(st.fish, f); say(`${f.name} ${f.size}cm`, '항해일지에 적었어요.'); Sound.pickup(); save(); }
+    if (s === 'caught') { const f = angler.fish; st.fish = Fishing.record(st.fish, f); st.bag = Bag.addFish(st.bag, f.name); say(`${f.name} ${f.size}cm`, '항해일지에 적었어요.'); Sound.pickup(); save(); }
     else say('놓쳤어요', s === 'early' ? '조금 일렀어요. 찌가 가라앉을 때 당기세요.' : '다음 입질을 기다려 봐요.');
     $('pullBtn').textContent = '다시 던지기';
   };
@@ -381,7 +382,7 @@
     const t = Math.min(dx > 0 ? (right - cx) / dx : dx < 0 ? (left - cx) / dx : 1e9, dy > 0 ? (cy - top) / dy : dy < 0 ? (cy - bottom) / dy : 1e9);
     const x = cx + dx * t; let y = cy - dy * t;
     // 안내 창과 함께하기 창은 가리지 않는다
-    for (const id of ['note', 'meet']) {
+    for (const id of ['note', 'meet', 'bagBtn']) {
       const e = $(id);
       if (id === 'note' ? !e.classList.contains('show') || document.body.classList.contains('meeting') : e.hidden) continue;
       const r = e.getBoundingClientRect();
@@ -408,7 +409,10 @@
     tappedD = near;
     return best;
   };
-  const chat = f => { speaker = f; speakT = 4; $('say').innerHTML = folk.talk(f); };
+  const chat = f => {
+    speaker = f; speakT = 4; $('say').innerHTML = folk.talk(f);
+    offer(text => { if (!folk.list.includes(f)) return; f.hold = 4; f.goal = null; speaker = f; speakT = 4; $('say').textContent = text; $('say').hidden = false; }, () => { speakT = f.hold = 8; });
+  };
   const pointSay = dt => {
     if (!speaker) return;
     speakT -= dt;
@@ -489,7 +493,7 @@
     let host = null, loot = null, parts = {};
     if (secret) {
       const space = Secrets.space(i), [, bg, amb, sun, hemi] = Secrets.LOOK[i];
-      made.push(space); loot = space.userData.loot; loot.visible = !st.gem.includes(i);
+      made.push(space); loot = space.userData.loot; loot.visible = Bag.ready(st.back, i, Date.now());
       light(bg, amb, 0x504030, sun, hemi); lamp.color.setHex({ 5: 0xff5a20, 8: 0x80d0ff, 11: 0xffc050, 13: 0x8a70ff, 15: 0xff9040 }[i] || 0xfff0c0); lamp.intensity = { 4: 6, 6: 6, 7: 6, 9: 6, 10: 6, 8: 14 }[i] || 24; lamp.position.set(1.4, 2.8, -1.4);
     } else {
       const [x, z, y = 0] = Rooms.PLAN[i].host, house = Rooms.make(i, World.daylight(st.day).night > 0.5);
@@ -520,9 +524,10 @@
   };
   const pickUp = () => {
     const i = inside.i, name = Secrets.ITEMS[i][0];
-    if (st.gem.includes(i)) return;
-    st.gem.push(i); inside.loot.visible = false;
-    note(`${name}${Animals.eul(name)} 주웠어요`, '항해일지의 보물에 담았어요.'); Sound.pickup(); save();
+    const got = Bag.pick(st.bag, st.back, i, Date.now());
+    if (!got) return;
+    Object.assign(st, got); if (!st.gem.includes(i)) st.gem.push(i); inside.loot.visible = false;
+    note(`${name}${Animals.eul(name)} 주웠어요`, '주머니에 담았어요. 한참 뒤에 다시 생겨요.'); Sound.pickup(); save();
   };
   // 손님은 주인을 뚫고 지나가지 못한다
   const roomStand = (x, z) => inside.secret ? Secrets.canStand(inside.i, x, z) : Rooms.canStand(inside.i, x, z) && Math.hypot(x - inside.host.position.x, z - inside.host.position.z) > 0.9;
@@ -530,7 +535,7 @@
   const roomSpots = () => inside.secret ? [Interact.SECRET[inside.i]] : Rooms.PLAN[inside.i].spots;
   // 걸어가서 then 을 한다
   const walkTo = (p, then) => { inside.way = Rooms.path(inside.me.position, p, roomStand); inside.then = then; inside.goal = p; };
-  const roomSay = (text, at, h) => { inside.speak = 4; inside.speakAt = at; inside.speakH = h; $('say').textContent = text; $('say').hidden = false; };
+  const roomSay = (text, at, h) => { inside.speak = 4; inside.speakAt = at; inside.speakH = h; $('say').innerHTML = text; $('say').hidden = false; };
   const getUp = () => {
     const u = inside.used; if (!u) return;
     inside.used = null; Interact.pose(inside.me, 'stand'); inside.me.position.set(u.back.x, 0, u.back.z);
@@ -548,9 +553,9 @@
   const roomTargets = () => {
     const list = [], add = (p, h, reach, run, spot) => { const q = screenAt(p, h, roomCam); list.push({ x: q.x, y: q.y, reach, run, spot }); };
     const unit = Math.max(30, Math.min(innerWidth, innerHeight) * 0.09), mat = inside.secret ? Secrets.MAT : Rooms.MAT;
-    if (inside.host) for (const h of [0.9, 1.8]) add(inside.host.position, h, unit, () => roomSay(Villagers.line(inside.i, inside.said++), inside.host.position, 2.7));
+    if (inside.host) for (const h of [0.9, 1.8]) add(inside.host.position, h, unit, () => { roomSay(Villagers.line(inside.i, inside.said++), inside.host.position, 2.7); offer(text => roomSay(text, inside.host.position, 2.7), () => { inside.speak = 8; }); });
     add({ x: mat.x, y: 0, z: mat.z }, 0.1, unit * 1.2, () => walkTo(mat, goOut));
-    if (inside.secret && !st.gem.includes(inside.i)) add({ x: Secrets.LOOT.x, y: 0, z: Secrets.LOOT.z }, inside.i === 6 ? 1 : 1.75, unit * 1.3, () => walkTo({ x: Secrets.LOOT.x, z: Secrets.LOOT.z + 1.1 }, pickUp));
+    if (inside.secret && Bag.ready(st.back, inside.i, Date.now())) add({ x: Secrets.LOOT.x, y: 0, z: Secrets.LOOT.z }, inside.i === 6 ? 1 : 1.75, unit * 1.3, () => walkTo({ x: Secrets.LOOT.x, z: Secrets.LOOT.z + 1.1 }, pickUp));
     for (const spot of roomSpots()) add({ x: spot.at[0], y: spot.at[1], z: spot.at[2] }, 0, unit * 1.4, () => goSpot(spot), spot);
     return list;
   };
@@ -582,6 +587,7 @@
   };
   // 뱃사공의 다리: upright 묶음의 셋째, 넷째
   const roomStep = dt => {
+    if (inside.loot) inside.loot.visible = Bag.ready(st.back, inside.i, Date.now()); // 안에 있는 동안 다시 생길 수 있다
     const { me, host, pal } = inside, p = me.position;
     const f = (keys.u || 0) - (keys.d || 0), r = (keys.r || 0) - (keys.l || 0);
     let moving = false, step = 3.5 * dt;
@@ -628,6 +634,53 @@
       }
     }
   };
+
+  // ---------- 주머니와 선물 ----------
+  const pouch = $('bag');
+  let bagTab = 'fish', chosen = null, taker = null; // taker: 선물을 받을 주민이 할 말
+  const bagItems = () => bagTab === 'fish'
+    ? Fishing.FISH.filter(([n]) => st.bag.fish[n]).map(([n]) => ({ key: n, name: n, svg: Journal.fishSvg(n), n: st.bag.fish[n] }))
+    : st.bag.gem.map((n, i) => ({ key: i, name: Secrets.ITEMS[i][0], svg: Secrets.icon(i), n })).filter(o => o.n);
+  const drawBag = () => {
+    const items = bagItems(), pick = items.find(o => o.key === chosen);
+    $('bagT').textContent = taker ? '무엇을 선물할까요?' : '주머니';
+    for (const b of $('bagTabs').children) { const k = b.dataset.t; b.textContent = `${k === 'fish' ? '물고기' : '보물'} ${Bag.total(st.bag, k)}`; b.setAttribute('aria-pressed', k === bagTab); }
+    $('bagGrid').replaceChildren(...items.map(o => {
+      const b = document.createElement('button'), label = document.createElement('span'), num = document.createElement('b');
+      b.innerHTML = o.svg; label.textContent = o.name; num.textContent = o.n; b.append(label, num);
+      b.disabled = !taker; b.setAttribute('aria-pressed', o.key === chosen);
+      b.onclick = () => { chosen = o.key; drawBag(); };
+      return b;
+    }));
+    $('bagP').textContent = !items.length ? (bagTab === 'fish' ? '아직 물고기가 없어요. 낚시해 보세요.' : '아직 보물이 없어요. 비밀 공간을 찾아보세요.')
+      : taker ? '' : bagTab === 'fish' ? '낚시로 잡을 때마다 늘어납니다.' : '주운 보물은 시간이 지나면 그 섬에 다시 생겨요.';
+    $('bagGive').hidden = !taker || !pick; if (pick) $('bagGive').textContent = `${pick.name} 1개 선물하기`;
+    $('bagX').textContent = taker ? '그만두기' : '닫기';
+  };
+  const openBag = to => {
+    letGo(); openSheet(false); openWx(false); openMap(false); openMixer(false);
+    taker = to || null; chosen = null;
+    if (!Bag.total(st.bag, bagTab)) bagTab = bagTab === 'fish' ? 'gem' : 'fish';
+    if (!Bag.total(st.bag, bagTab)) bagTab = 'fish';
+    drawBag(); pouch.showModal();
+  };
+  // 말풍선에 선물하기를 붙인다. 가진 것이 있을 때만.
+  const offer = (reply, wait) => {
+    if (!Bag.total(st.bag, 'fish') && !Bag.total(st.bag, 'gem')) return;
+    const b = document.createElement('button'); b.className = 'gift'; b.textContent = '🎁 선물하기';
+    b.onclick = () => openBag(reply);
+    $('say').append(b); wait();
+  };
+  $('bagBtn').onclick = () => { $('bagBtn').blur(); openBag(); };
+  for (const b of $('bagTabs').children) b.onclick = () => { bagTab = b.dataset.t; chosen = null; drawBag(); };
+  $('bagGive').onclick = () => {
+    const next = Bag.give(st.bag, bagTab, chosen), reply = taker;
+    if (!next || !reply) return;
+    st.bag = next; save(); pouch.close(); reply(Bag.thanks(bagTab, chosen)); Sound.pickup();
+  };
+  $('bagX').onclick = () => pouch.close();
+  // 창 바깥을 누를 때만 닫는다
+  pouch.addEventListener('click', e => { const r = pouch.getBoundingClientRect(); if (e.target === pouch && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) pouch.close(); });
 
   // ---------- 섬에서 눌러서 하는 일 ----------
   const glints = Interact.sparkles(room), outGlints = Interact.sparkles(scene);
@@ -698,7 +751,7 @@
   // 키보드: E 는 가까이 있는 것을 누른 것과 같다
   const useNear = () => {
     if (inside) { const u = inside.used; getUp(); if (u) return; const p = inside.me.position, d = sp => Math.hypot(sp.from[0] - p.x, sp.from[1] - p.z), best = [...roomSpots()].sort((a, b) => d(a) - d(b))[0];
-      if (inside.secret && !st.gem.includes(inside.i) && Math.hypot(Secrets.LOOT.x - p.x, Secrets.LOOT.z - p.z) < 2) pickUp(); else if (d(best) < 1.6) goSpot(best); return; }
+      if (inside.secret && Bag.ready(st.back, inside.i, Date.now()) && Math.hypot(Secrets.LOOT.x - p.x, Secrets.LOOT.z - p.z) < 2) pickUp(); else if (d(best) < 1.6) goSpot(best); return; }
     if (!shore || angler) return;
     if (camp.perched) { camp.unperch(); pressed(); return; }
     const i = camp.island.i, p = camp.position, k = Rooms.doorAt(Houses.doors(i), p), sc = spotOf();
@@ -732,7 +785,7 @@
   let sure = 0;
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
-    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
+    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.bag = Bag.empty(); st.back = {}; choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
     bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } count(); save(); book.close();
   };
 
@@ -892,7 +945,7 @@
     const dt = clamp(raw, 0, 0.05);
     // 느린 기기에서는 해상도를 낮춘다
     slow = raw > 0.03 && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1); if (slow > 70 && quality > 0.5) { quality -= 0.25; slow = 0; resize(); }
-    if (!book.open && !pals.open) step(dt);
+    if (!book.open && !pals.open && !$('bag').open) step(dt);
     if (inside) gl.render(room, roomCam); else gl.render(scene, cam);
   };
   requestAnimationFrame(frame);

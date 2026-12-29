@@ -32,7 +32,7 @@
   </section>
   <section id="log">
     <button id="countBtn" title="모은 것 보기"><span id="nI"></span><span id="nB"></span></button>
-    <button id="bookBtn">항해일지</button><button id="soundBtn" aria-expanded="false">소리 설정</button>
+    <button id="bookBtn">항해일지</button><button id="soundBtn" aria-expanded="false">소리 설정</button><button id="bagBtn" aria-label="주머니 열기"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 15L11 6q6 3 8 0q5 4 10 0q2 3 8 0l-6 9z" fill="#e9b45a"/><path d="M16 16h16q11 9 11 18q0 10-19 10T5 34q0-9 11-18z" fill="#c9793a"/><path d="M11 30q2-6 8-10" stroke="#f0c58a" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="14" y="13.5" width="20" height="5" rx="2.5" fill="#f7e6c0"/><path d="M29 18q4 4 3 10M29 18q7 2 9 7" stroke="#f7e6c0" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
   </section>
   <button id="wx" aria-expanded="false" aria-controls="wxPanel">날씨 확인 중</button>
   <section id="wxPanel" hidden aria-label="날씨 설정">
@@ -74,6 +74,14 @@
   <p id="keys">←→ 키 · ↑↓ 돛 · 드래그 둘러보기 · 휠 확대 · 돛 끌어 돌리기 · M 일지 · N 소리 · H 화면만 보기</p>
 </div>
 
+<dialog id="bag" aria-labelledby="bagT">
+  <h2 id="bagT">주머니</h2>
+  <div id="bagTabs"><button data-t="fish">물고기</button><button data-t="gem">보물</button></div>
+  <div id="bagGrid"></div>
+  <p id="bagP"></p>
+  <div id="bagEnd"><button id="bagGive" hidden></button><button id="bagX">닫기</button></div>
+</dialog>
+
 <dialog id="pals" aria-labelledby="palsT">
   <header><h2 id="palsT">친구들</h2><button id="palsX">닫기</button></header>
   <div id="palGrid"></div>
@@ -103,6 +111,7 @@
 <script src="src/secrets.js"></script>
 <script src="src/scenery.js"></script>
 <script src="src/interact.js"></script>
+<script src="src/bag.js"></script>
 <script src="src/journal.js"></script>
 <script src="src/wake.js"></script>
 <script src="src/weather.js"></script>

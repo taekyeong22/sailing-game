@@ -226,3 +226,29 @@ body:not(.rest) #sheet>div button{min-width:120px}
 }
 /* 비밀 공간과 보물 */
 #pages svg[viewBox="0 0 70 70"]{display:block;width:64px;height:64px;margin:0 auto}
+
+/* 주머니: 소리 설정 바로 아래 */
+#hud #log button#bagBtn{position:absolute;right:0;top:calc(100% + 8px);width:52px;min-width:52px;height:52px;min-height:52px;padding:0;display:grid;place-items:center}
+#bagBtn svg{width:36px;height:36px}
+.mixing #hud #log button#bagBtn{visibility:hidden}
+#bag{width:min(460px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:16px;border:0;border-radius:10px;background:var(--paper);color:var(--ink);overflow:auto;text-align:center}
+#bag h2{margin:0 0 8px;font-size:22px}
+#bagTabs{display:flex;gap:8px;justify-content:center}
+#bagTabs button{min-height:40px;padding:0 18px;background:#d9c9a0;color:var(--ink)}
+#bagTabs button[aria-pressed=true]{background:#0f4152;color:#fff8e8}
+#bagGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+#bagGrid button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:86px;padding:6px 2px;background:#fff8e6;color:var(--ink);font-size:11px;box-shadow:none;border:2px solid transparent}
+#bagGrid button:disabled{opacity:1;cursor:default}
+#bagGrid button[aria-pressed=true]{border-color:#b9540f;background:#ffe9c8}
+#bagGrid svg{width:56px;max-width:100%;height:44px}
+#bag button{touch-action:pan-y}
+#bagGrid b{position:absolute;right:3px;top:3px;min-width:20px;padding:1px 4px;border-radius:10px;background:#b9540f;color:#fff;font-size:11px}
+#bagP{margin:4px 0 8px;font-size:13px}
+#bagEnd{display:flex;gap:8px;justify-content:center;position:sticky;bottom:-16px;margin:0 -16px -16px;padding:8px 16px 16px;background:var(--paper)}
+#bagEnd button{min-height:44px;padding:0 22px}
+#bagGive{background:#b9540f;color:#fff8e8}
+#bagGive[hidden]{display:none}
+#say .gift{display:block;margin:6px auto 0;min-height:36px;padding:0 14px;font-size:13px;background:#b9540f;color:#fff8e8;border-radius:10px;pointer-events:auto}
+@media(orientation:landscape) and (max-height:500px){#bag{padding:10px 16px;width:min(600px,calc(100vw - 24px))}#bagGrid{grid-template-columns:repeat(8,1fr)}#bagGrid button{min-height:70px}#bagEnd{bottom:-10px;margin-bottom:-10px;padding-bottom:10px}}
+/* 태블릿 폭: 안내창이 주머니를 가리지 않게 */
+@media(min-width:701px) and (max-width:1100px) and (min-height:501px){#note{top:132px}}
