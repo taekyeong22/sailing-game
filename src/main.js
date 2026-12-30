@@ -548,6 +548,9 @@
     if (friends.palPosition) {
       pal = Animals.make(Animals.LIST[st.pal][0]); pal.scale.copy(actor(friends.palPosition).scale); pal.position.set(start.x - 1.2, 0, start.z + 0.5); if (walk) pal.position.copy(walk.points[0]); pal.rotation.y = 2.4; made.push(pal); g.add(pal);
       Ships.dressPet(pal, st.pal, st.wear);
+      // 바깥에서와 같은 몸짓을 하도록 종류와 다리를 알려 준다
+      pal.rotation.order = 'YXZ'; pal.userData.kind = Animals.LIST[st.pal][0];
+      pal.userData.legs = pal.children.filter(m => m.userData.leg || (m.position.y < 0.3 && m.position.y > 0 && m.geometry && m.geometry.type !== 'ConeGeometry')).map(m => ({ m }));
     }
     room.add(g);
     inside = { i, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0, said: door.k || 0 };
@@ -724,19 +727,26 @@
     glints.begin();
     for (const sp of roomSpots()) if (!inside.used || inside.used.spot !== sp) glints.at(sp.at[0], sp.at[1] + (inside.secret ? 0.5 : 0.2), sp.at[2], inside.t);
     glints.end();
+    // 친구의 몸짓: 따라올 때는 걷고, 뱃사공이 눕거나 앉으면 따라 한다. base 는 발 디딘 높이.
+    const petMove = (walking, base) => {
+      const rest = inside.used && inside.used.spot.pose;
+      const o = Animals.move(pal, walking ? 'walk' : rest === 'lie' ? 'sleep' : rest === 'sit' ? 'sit' : 'idle', clock, clock * 11, dt);
+      pal.rotation.x = o.rx; pal.rotation.z = o.rz; pal.position.y = base + o.y;
+    };
     if (pal && inside.walk) { // 길 위에서는 뒤를 따라온다
       const q = pal.position, b = inside.walk.points[Math.max(0, inside.at - 6)];
       if (Math.hypot(b.x - q.x, b.z - q.z) > 0.01) pal.rotation.y = Math.atan2(b.x - q.x, b.z - q.z);
-      q.set(b.x, b.y + (moving ? Math.abs(Math.sin(clock * 11)) * 0.08 : 0), b.z);
+      const walking = moving || Math.hypot(b.x - q.x, b.z - q.z) > 0.05;
+      q.set(b.x, b.y, b.z); petMove(walking, b.y);
     } else if (pal) {
       const q = pal.position, d = inside.climb || (inside.used && inside.used.pts) ? 0 : Math.hypot(p.x - q.x, p.z - q.z); // 위에 있으면 아래에서 기다린다
-      let hop = 0;
+      let hop = 0, walking = false;
       if (d > 1.5) {
         const n = Rest.walk(q, p, dt, roomStand, 3);
-        if (n.moving) { pal.rotation.y = Math.atan2(n.x - q.x, n.z - q.z); q.x = n.x; q.z = n.z; hop = Math.abs(Math.sin(clock * 11)) * 0.08; }
+        if (n.moving) { pal.rotation.y = Math.atan2(n.x - q.x, n.z - q.z); q.x = n.x; q.z = n.z; walking = true; }
       }
       if (inside.petT > 0) { inside.petT -= dt; hop = Math.abs(Math.sin(clock * 11)) * 0.25; }
-      q.y = hop;
+      petMove(walking, hop); // hop: 쓰다듬으면 뛴다
     }
     if (host && host.position.y === 0) host.rotation.y = Animals.turn(host.rotation.y, Math.hypot(p.x - host.position.x, p.z - host.position.z) < 3.5 || inside.speak > 0 ? Math.atan2(p.x - host.position.x, p.z - host.position.z) : -0.45, 1 - Math.exp(-dt * 5));
     if (inside.speak > 0) {
