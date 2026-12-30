@@ -71,6 +71,7 @@
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!playing || pals.open || $('bag').open) return;
+    if (zone) { if (e.code === 'Escape') endZone(); return; }
     if (e.code === 'Escape') { openSheet(false); openMap(false); }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (angler && !book.open && e.code === 'Space' && (e.target.tagName !== 'BUTTON' || e.target.id === 'restFishBtn' || e.target.id === 'actBtn')) { e.preventDefault(); if (!e.repeat) pull(); return; }
@@ -122,6 +123,7 @@
   };
   const release2 = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; else { pinch = spread(); mid = middle(); } if (trimming && trimming.id === e.pointerId) trimming = null; };
   cv.addEventListener('pointerdown', e => {
+    if (zone) return; // 멍때릴 때는 화면을 눌러도 그대로
     cv.setPointerCapture(e.pointerId);
     if (e.isPrimary) fingers.clear(); // 놓친 손가락 기록은 버린다
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -365,7 +367,78 @@
   // 켜진 행동을 다시 누르면 멈춘다
   act('restFishBtn', () => { if (angler) stopFishing(); else startFishing(); pressed(); });
   for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { const on = camp.pose === p; stopFishing(); camp.set(on ? 'stand' : p); if (p === 'guitar' && !on) Sound.newSong(); pressed(); });
+  act('cookBtn', () => openBag('cook'));
   act('fireBtn', () => { camp.toggleFire([...others().map(o => o.p), ...(local ? [local.g.position] : [])]); pressed(); });
+
+  // ---------- 구워 먹기 ----------
+  let cook = null;
+  // 모닥불 곁으로 가서 굽고 먹는다. 다 먹을 때 주머니에서 하나 뺀다.
+  const startCook = (kind, key) => {
+    if (!shore || inside) return;
+    stopFishing(); friends.stop(); endAct(); camp.set('stand');
+    if (!camp.fire) camp.toggleFire([...others().map(o => o.p), ...(local ? [local.g.position] : [])]);
+    const f = camp.firePosition;
+    // 멀리 피워 둔 불은 곁에 다시 피운다
+    if (Math.hypot(f.x - camp.position.x, f.z - camp.position.z) > 10) { const near = [...others().map(o => o.p), ...(local ? [local.g.position] : [])]; camp.toggleFire(near); camp.toggleFire(near); pressed(); }
+    go(Interact.approach(f, camp.position, camp.canStand, 1.6), () => {
+      if (!camp.fire) return;
+      const m = camp.position;
+      camp.perch(m.x, m.y, m.z, Math.atan2(f.x - m.x, f.z - m.z), 'sit');
+      outAct = Gestures.start(actor(m), 'grill'); outT = 0; pressed();
+      cook = { kind, key, act: outAct, t: 0, eating: false, name: kind === 'fish' ? key : Specialty.NAMES[key] };
+    });
+  };
+  const cookStep = dt => {
+    if (!cook) return;
+    if (outAct !== cook.act) { cook = null; return; } // 일어나면 그만둔다
+    cook.t += dt;
+    if (!cook.eating && cook.t > 4) {
+      const next = Bag.give(st.bag, cook.kind, cook.key);
+      if (!next) { cook = null; endAct(); return; }
+      st.bag = next; save(); endAct(); outAct = Gestures.start(actor(camp.position), 'eat'); outT = 0; cook.act = outAct; cook.eating = true;
+    } else if (cook.eating && cook.t > 8) {
+      const name = cook.name; cook = null; endAct(); Sound.pickup();
+      note('잘 먹었어요', `${name}${Animals.eul(name)} 노릇노릇 구워 먹었어요.`);
+    }
+  };
+
+  // ---------- 멍때리기: 누우면 하늘, 앉으면 바다를 1인칭으로 ----------
+  let zone = null;
+  const flock = World.makeFlock(scene);
+  const endZone = () => { if (!zone) return; zone = null; camp.hide(false); document.body.classList.remove('zoned'); $('zoneBtn').textContent = '멍때리기'; };
+  // 바다가 트여 보이는 방향. 섬 바깥쪽부터 살핀다.
+  const seaDir = () => {
+    const s = camp.island, m = camp.position, eye = m.y + 1.6, out = Math.atan2(m.x - s.x, m.z - s.z);
+    for (let k = 0; k < 48; k++) {
+      const a = out + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.13;
+      let open = true;
+      for (let d = 2; d < 70 && open; d += 1) {
+        const x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d;
+        if (World.ground(s, x, z) > eye - 0.6 || (d < 20 && !camp.clearOf(x, z, 0.6))) open = false;
+      }
+      if (open) return a;
+    }
+    return out;
+  };
+  $('zoneBtn').onclick = () => {
+    if (zone) { endZone(); return; }
+    if (!shore || inside) return;
+    openSheet(false); openMap(false); openMixer(false); closePet(); letGo(); goal = null;
+    zone = { pose: camp.pose, a: camp.pose === 'lie' ? camp.heading : seaDir() };
+    camp.hide(true); document.body.classList.add('zoned'); $('zoneBtn').textContent = '그만하기';
+  };
+  const zoneStep = () => {
+    if (zone && (!shore || inside || camp.pose !== zone.pose)) endZone();
+    // 동물이 잠깐 앉히거나 눕히는 특기 중에는 내놓지 않는다
+    $('zoneBtn').hidden = !zone && !(shore && !inside && !angler && !cook && !camp.moving && !['lap', 'onsen', 'pillow'].includes(friends.doing) && (camp.pose === 'sit' || camp.pose === 'lie'));
+    document.body.classList.toggle('zbtn', !zone && !$('zoneBtn').hidden);
+  };
+  const zoneView = () => {
+    const m = camp.position, x = Math.sin(zone.a), z = Math.cos(zone.a);
+    if (zone.pose === 'lie') { cam.position.set(m.x, m.y + 0.8, m.z); cam.lookAt(m.x + x * 6, m.y + 6, m.z + z * 6); return; }
+    const eye = m.y + 1.6;
+    cam.position.set(m.x + x * 0.4, eye, m.z + z * 0.4); cam.lookAt(m.x + x * 30, eye - Math.max(3, eye * 0.5), m.z + z * 30);
+  };
 
   // ---------- 배가 화면 밖일 때의 화살표 ----------
   const boatBtn = $('boatBtn'), toBoat = new T.Vector3(), seen = new T.Vector3();
@@ -769,28 +842,32 @@
   const pouch = $('bag');
   // mode: pouch(주머니) | gift(주민에게 선물) | shop(배와 거래)
   let mode = 'pouch', bagTab = 'sell', chosen = null, taker = null, port = 0;
-  const TABS = { pouch: [['sell', '팔 것'], ['local', '특산물'], ['own', '산 것']], gift: [['fish', '물고기'], ['gem', '보물'], ['local', '특산물']], shop: [['sell', '팔기'], ['buy', '사기']], feed: [['fish', '물고기']] };
+  const TABS = { cook: [['fish', '물고기'], ['local', '특산물']], pouch: [['sell', '팔 것'], ['local', '특산물'], ['own', '산 것']], gift: [['fish', '물고기'], ['gem', '보물'], ['local', '특산물']], shop: [['sell', '팔기'], ['buy', '사기']], feed: [['fish', '물고기']] };
   const fishCells = () => Fishing.FISH.filter(([n]) => st.bag.fish[n]).map(([n]) => ({ kind: 'fish', key: n, name: n, svg: Journal.fishSvg(n), n: st.bag.fish[n] }));
   const gemCells = () => st.bag.gem.map((n, i) => ({ kind: 'gem', key: i, name: Secrets.ITEMS[i][0], svg: Secrets.icon(i), n })).filter(o => o.n);
   const localCells = () => st.bag.local.map((n, i) => ({ kind: 'local', key: i, n })).filter(o => o.n).map(o => ({ ...o, name: Specialty.NAMES[o.key], svg: `<img src="${Specialty.icons()[o.key] || ''}" alt="">` }));
   const itemCell = (o, sub) => ({ kind: 'item', key: o.id, name: o.name, svg: `<i>${o.icon}</i>`, sub });
-  const bagItems = () => mode === 'feed' ? fishCells().filter(o => o.key !== '낡은 장화') : bagTab === 'fish' ? fishCells() : bagTab === 'gem' ? gemCells() : bagTab === 'local' ? localCells()
+  const RAW = [1, 6, 8, 15, 22]; // 구울 수 없는 특산물: 솔방울, 소라껍데기, 눈꽃빙수, 옛 동전, 양피지
+  const cookCells = tab => tab === 'fish' ? fishCells().filter(o => o.key !== '낡은 장화') : localCells().filter(o => !RAW.includes(o.key));
+  const bagItems = () => mode === 'cook' ? cookCells(bagTab) : mode === 'feed' ? fishCells().filter(o => o.key !== '낡은 장화') : bagTab === 'fish' ? fishCells() : bagTab === 'gem' ? gemCells() : bagTab === 'local' ? localCells()
     : bagTab === 'own' ? Bag.ITEMS.filter(o => st.own.includes(o.id)).map(o => ({ ...itemCell(o, st.wear.includes(o.id) ? '착용 중' : o.who), on: st.wear.includes(o.id) }))
     : bagTab === 'buy' ? Bag.ITEMS.filter(o => o.ship === port).map(o => ({ ...itemCell(o, st.own.includes(o.id) ? '샀어요' : `🐚 ${o.price}`), off: st.own.includes(o.id) }))
     : [...fishCells(), ...gemCells(), ...localCells()].map(o => (mode === 'shop' ? { ...o, sub: `🐚 ${Bag.price(o.kind, o.key, port)}` } : o));
   const goods = () => Bag.total(st.bag, 'fish') + Bag.total(st.bag, 'gem') + Bag.total(st.bag, 'local');
   const count2 = t => t === 'own' ? st.own.length : t === 'buy' ? '' : t === 'sell' ? goods() : Bag.total(st.bag, t);
+  let drawn = null; // 그릴 때의 주머니와 동전
   const drawBag = () => {
+    drawn = [st.bag, st.coin];
     const items = bagItems(), pick = items.find(o => `${o.kind}:${o.key}` === chosen && !o.off);
     const coin = `<small>🐚 ${st.coin}</small>`;
-    $('bagT').innerHTML = mode === 'feed' ? '어떤 물고기를 줄까요?' : mode === 'gift' ? '무엇을 선물할까요?' : mode === 'shop' ? `${Ships.KINDS[port].name} ${coin}` : `주머니 ${coin}`;
-    [...$('bagTabs').children].forEach((b, i) => { b.hidden = !TABS[mode][i]; if (b.hidden) return; const [t, label] = TABS[mode][i]; b.dataset.t = t; b.textContent = `${label} ${mode === 'shop' ? '' : count2(t)}`.trim(); b.setAttribute('aria-pressed', t === bagTab); });
+    $('bagT').innerHTML = mode === 'cook' ? '무엇을 구워 먹을까요?' : mode === 'feed' ? '어떤 물고기를 줄까요?' : mode === 'gift' ? '무엇을 선물할까요?' : mode === 'shop' ? `${Ships.KINDS[port].name} ${coin}` : `주머니 ${coin}`;
+    [...$('bagTabs').children].forEach((b, i) => { b.hidden = !TABS[mode][i]; if (b.hidden) return; const [t, label] = TABS[mode][i]; b.dataset.t = t; b.textContent = `${label} ${mode === 'shop' ? '' : mode === 'cook' ? cookCells(t).reduce((a, o) => a + o.n, 0) : count2(t)}`.trim(); b.setAttribute('aria-pressed', t === bagTab); });
     $('bagGrid').replaceChildren(...items.map(o => {
       const b = document.createElement('button'), label = document.createElement('span');
       b.innerHTML = o.svg; label.textContent = o.name; b.append(label);
       if (o.sub) { const t = document.createElement('span'); t.textContent = o.sub; b.append(t); }
       if (o.n) { const num = document.createElement('b'); num.textContent = o.n; b.append(num); }
-      const act = mode === 'gift' || mode === 'feed' || mode === 'shop' || o.kind === 'item';
+      const act = mode === 'cook' || mode === 'gift' || mode === 'feed' || mode === 'shop' || o.kind === 'item';
       b.disabled = !act || !!o.off; b.setAttribute('aria-pressed', !!(o.on || chosen === `${o.kind}:${o.key}`));
       b.onclick = () => {
         if (mode === 'pouch') { st.wear = Bag.toggle(st.own, st.wear, o.key); redress(); save(); }
@@ -800,7 +877,8 @@
       return b;
     }));
     let tip = '', label = '', can = true;
-    if (mode === 'feed') { tip = items.length ? '' : '줄 물고기가 없어요. 낚시해 보세요.'; if (pick) label = `${pick.name} 1마리 주기`; }
+    if (mode === 'cook') { tip = items.length ? '' : '구워 먹을 것이 없어요. 낚시하거나 특산물을 주워 보세요.'; if (pick) label = `${pick.name} 구워 먹기`; }
+    else if (mode === 'feed') { tip = items.length ? '' : '줄 물고기가 없어요. 낚시해 보세요.'; if (pick) label = `${pick.name} 1마리 주기`; }
     else if (!items.length) tip = bagTab === 'own' ? '아직 산 것이 없어요. 바다에서 배를 만나 보세요.' : bagTab === 'gem' ? '아직 보물이 없어요. 비밀 공간을 찾아보세요.' : bagTab === 'local' ? '아직 특산물이 없어요. 섬에서 반짝이는 것을 찾아보세요.' : bagTab === 'fish' ? '아직 물고기가 없어요. 낚시해 보세요.' : '아직 팔 것이 없어요. 낚시하거나 보물을 찾아보세요.';
     else if (mode === 'pouch') tip = bagTab === 'own' ? '누르면 착용하고, 다시 누르면 벗어요.' : '물고기, 보물, 특산물은 바다의 배에 팔거나 주민에게 선물해요.';
     else if (mode === 'shop') {
@@ -809,12 +887,13 @@
       else if (pick) label = `${pick.name} 1개 팔기 (+${Bag.price(pick.kind, pick.key, port)})`;
     } else if (pick) label = `${pick.name} 1개 선물하기`;
     $('bagP').textContent = tip; $('bagGive').hidden = !label; $('bagGive').textContent = label; $('bagGive').disabled = !can;
-    $('bagX').textContent = mode === 'gift' || mode === 'feed' ? '그만두기' : '닫기';
+    $('bagX').textContent = mode === 'cook' || mode === 'gift' || mode === 'feed' ? '그만두기' : '닫기';
   };
   const openBag = (m, extra) => {
     letGo(); openSheet(false); openMap(false); openMixer(false);
     mode = m; chosen = null; taker = m === 'gift' ? extra : null; if (m === 'shop') port = extra;
     bagTab = TABS[m][0][0];
+    if (m === 'cook' && !cookCells('fish').length && cookCells('local').length) bagTab = 'local';
     if (m === 'gift') bagTab = (TABS[m].find(([t]) => Bag.total(st.bag, t)) || TABS[m][0])[0];
     drawBag(); pouch.showModal();
   };
@@ -835,6 +914,7 @@
       if (!next || !reply) return;
       st.bag = next; save(); pouch.close(); reply(Bag.thanks(kind, key, Specialty.NAMES[key])); Sound.pickup(); return;
     }
+    if (mode === 'cook') { pouch.close(); startCook(kind, key); return; }
     if (mode === 'feed') {
       const next = Bag.give(st.bag, 'fish', key);
       if (!next) return;
@@ -1184,7 +1264,7 @@
   // 들어갈 수 있거나 누를 수 있는 곳은 반짝인다
   const outSparkle = () => {
     outGlints.begin();
-    if (shore && !angler) {
+    if (shore && !angler && !zone) {
       const i = camp.island.i, p = camp.position, close = (x, z, r) => Math.hypot(x - p.x, z - p.z) < r;
       const ground = (x, z) => World.ground(camp.island, x, z);
       // 큰 것 하나와 둘레를 도는 작은 것 둘
@@ -1297,7 +1377,8 @@
     }
     if (playing && !shore) {
       const busy = !!angler; if (busy) boat.sail = 0;
-      Sim.step(boat, { steer: busy ? 0 : (keys.r || 0) - (keys.l || 0), sail: busy ? 0 : (keys.u || 0) - (keys.d || 0) }, wind, dt);
+      if (pouch.open && mode === 'shop') boat.speed = 0; // 거래하는 동안에는 배가 선다. 돛은 그대로라 닫으면 다시 간다.
+      else Sim.step(boat, { steer: busy ? 0 : (keys.r || 0) - (keys.l || 0), sail: busy ? 0 : (keys.u || 0) - (keys.d || 0) }, wind, dt);
     }
     // 섬에서는 방향키로 걷는다 (카메라가 보는 쪽이 위)
     if (shore && !angler) {
@@ -1312,6 +1393,8 @@
     camp.update(clock, dt);
     // 일어나거나 걸으면 동작을 그만둔다. camp 이 팔을 되돌린 뒤에 움직인다.
     if (outAct) { if (camp.perched) outAct.update(outT += dt); else endAct(); }
+    cookStep(dt); zoneStep();
+    if (pouch.open && drawn && (drawn[0] !== st.bag || drawn[1] !== st.coin)) drawBag();
     if (angler) {
       if (!shore) { ship.root.updateMatrixWorld(true); hand = ship.root.localToWorld(new T.Vector3(0.3, 2.1, -2.7)); }
       gear.update(clock, hand, bobber.position, angler.state === 'caught' ? angler.fish : null);
@@ -1400,11 +1483,16 @@
       cam.position.set(x, Math.max(m.y + 1 + Math.sin(pitch) * d, World.groundAt(x, z) + 1.5, 2), z); cam.lookAt(m.x, m.y + 0.8, m.z);
     }
 
+    if (zone) zoneView();
+    // 누워서 하늘을 볼 때는 구름이 눈에 띄게 흐르고, 낮에는 새가 가끔 지나간다
+    const skyGaze = !!zone && zone.pose === 'lie';
+    World.skyU.uDrift.value += dt * (skyGaze ? 0.05 : 0.012);
+    flock.update(dt, skyGaze && L.night < 0.6 && !aim.fall, camp.position, skyGaze ? zone.a : 0, cam);
     limitPan();
-    if (pan.x || pan.y) cam.setViewOffset(innerWidth, innerHeight, -pan.x, -pan.y, innerWidth, innerHeight);
+    if (!zone && (pan.x || pan.y)) cam.setViewOffset(innerWidth, innerHeight, -pan.x, -pan.y, innerWidth, innerHeight);
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     // 계기
-    if (playing) showNote(dt);
+    if (playing && !zone) showNote(dt); // 멍때리는 동안 온 안내는 남겨 둔다
     pointBoat(); pointSay(dt); petStep(dt);
     hud -= dt; if (hud < 0) {
       hud = 0.1; drawCompass(wind); $('windN').textContent = Sim.windName(rel); $('spd').textContent = `${(boat.speed * 0.8).toFixed(1)}노트`;
@@ -1422,7 +1510,7 @@
     const dt = clamp(raw, 0, 0.05);
     // 느린 기기에서는 해상도를 낮춘다
     slow = raw > 0.03 && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1); if (slow > 70 && quality > 0.5) { quality -= 0.25; slow = 0; resize(); }
-    if (!book.open && !pals.open && !$('bag').open) step(dt);
+    if (!book.open && !pals.open) step(dt); // 주머니를 열어도 항해는 계속된다
     if (inside) gl.render(room, roomCam); else gl.render(scene, cam);
   };
   requestAnimationFrame(frame);

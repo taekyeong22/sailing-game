@@ -13,7 +13,7 @@ const Gestures = (() => {
   // 비밀 공간 (Interact.SECRET 순서)
   const SECRET = ['read', 'touch', 'turn', 'touch', 'peek', 'peek', 'touch', 'touch', 'touch', 'peek', 'rest', 'cheer',
     'peek', 'touch', 'dip', 'read', 'eat', 'wish', 'turn', 'touch', 'cheer', 'touch', 'read', 'touch'];
-  const NAMES = ['rest', 'lie', 'drink', 'eat', 'warm', 'wish', 'peek', 'read', 'touch', 'turn', 'sniff', 'listen', 'water', 'dip', 'cheer'];
+  const NAMES = ['rest', 'lie', 'drink', 'eat', 'warm', 'wish', 'peek', 'read', 'touch', 'turn', 'sniff', 'listen', 'water', 'dip', 'cheer', 'grill'];
 
   // man: 뱃사공(또는 집 안의 복사본). update(t)를 매 장면 부르고, 끝나면 stop().
   const start = (man, name) => {
@@ -38,6 +38,13 @@ const Gestures = (() => {
     } else if (name === 'eat') {
       const h = hand(L, -1); put(h, S(0.14), 0x8a3a4a, 0.04, 0.06, 0).scale.set(1.8, 0.9, 0.9); put(h, S(0.11), 0xffc845, 0.26, 0.08, 0);
       step = t => { const k = swing(t, 4); set(L, -1.3 - k * 0.55, 0.5); set(R, -1.1, -0.5); torso.rotation.x = 0.08 * k; };
+    } else if (name === 'grill') {
+      // 두 손으로 꼬치를 불 위에 내밀고 천천히 돌린다
+      const g = group(torso, 0, 0.95, 0.55); g.rotation.x = 0.12;
+      put(g, C(0.025, 0.025, 1.3), 0x8a5a34, 0, 0, 0.45, Math.PI / 2);
+      const food = group(g, 0, 0, 1.05); put(food, S(0.13), 0xd98a3d).scale.set(0.9, 0.9, 1.8); put(food, C(0.135, 0.135, 0.05), 0x8a4a22, 0, 0, -0.06, Math.PI / 2); put(food, C(0.12, 0.12, 0.05), 0x8a4a22, 0, 0, 0.1, Math.PI / 2);
+      const steam = drops(g, 3, 0xffffff, 0.045);
+      step = t => { set(L, -0.95, 0.42); set(R, -0.95, -0.42); torso.rotation.x = 0.12; food.rotation.z = t * 1.8; steam.forEach((s, i) => { const u = (t * 0.6 + i / 3) % 1; s.position.set(Math.sin(u * 6 + i) * 0.08, 0.15 + u * 0.6, 1.05); s.scale.setScalar(Math.sin(u * Math.PI) + 0.2); }); };
     } else if (name === 'warm') {
       step = t => { const w = Math.sin(t * 7) * 0.12; set(L, -1.3, 0.12 + w); set(R, -1.3, -0.12 - w); torso.rotation.x = 0.18; };
     } else if (name === 'wish') {

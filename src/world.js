@@ -97,16 +97,22 @@ const World = (() => {
   // ---------- 하늘 ----------
   const skyU = { uCloud: { value: 0 },
     uTop: { value: C(0) }, uHor: { value: C(0) }, uSun: { value: new T.Vector3(0, 1, 0) },
-    uSunCol: { value: C(0) }, uNight: { value: 0 }, uT: { value: 0 },
+    uSunCol: { value: C(0) }, uNight: { value: 0 }, uT: { value: 0 }, uDrift: { value: 0 },
   };
   const makeSky = () => new T.Mesh(new T.SphereGeometry(1500, 48, 32), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, depthTest: false, uniforms: skyU,
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 uTop,uHor,uSun,uSunCol; uniform float uNight,uT,uCloud;
+    fragmentShader: `varying vec3 d; uniform vec3 uTop,uHor,uSun,uSunCol; uniform float uNight,uT,uCloud,uDrift;
       float h(vec3 p){ return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5); }
       float h2(vec2 q){ q=fract(q*vec2(.1031,.1030)); q+=dot(q,q.yx+33.33); return fract((q.x+q.y)*q.x*43.); }
       float n2(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
       float fbm(vec2 q){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*n2(q); q=mat2(1.6,1.2,-1.2,1.6)*q; a*=.5; } return s; }
+      // 뭉게구름: 방향을 3차원 무늬에 그대로 대어, 지평선 가까이에서도 둥근 모양이 남게 한다
+      float h3(vec3 p){ p=fract(p*.3183+vec3(.1,.2,.3)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+      float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
+        return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+                   mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      float puff(vec3 p,int o){ float s=0.,a=.5; for(int i=0;i<5;i++){ if(i>=o) break; float v=n3(p); s+=a*v; p=p*2.13+vec3(1.7,9.2,3.1); a*=.5; } return s; }
       void main(){ vec3 n=normalize(d); float y=max(n.y,0.);
         vec3 c=mix(uHor,uTop,1.-pow(1.-y,3.2));
         float s=max(dot(n,uSun),0.);
@@ -119,13 +125,26 @@ const World = (() => {
         float st=step(.988,r)*smoothstep(.32,.0,length(f))*(.6+.4*sin(uT*2.+r*900.));
         c+=st*uNight*smoothstep(.02,.25,n.y)*(1.-disc)*1.5;
         c=mix(c,mix(vec3(.62,.67,.72),vec3(.07,.09,.13),uNight),uCloud*.8);
-        if(n.y>0.){ vec2 q=n.xz/(n.y+.22)*2.1+vec2(uT*.006,0.);
-          float wp=fbm(q*2.1)*.55, base=fbm(q+wp), d=smoothstep(.66-uCloud*.5,.86-uCloud*.5,base)*smoothstep(.01,.09,n.y);
-          float lit=clamp((base-fbm(q+uSun.xz*.16+wp))*4.+.65,0.,1.);
-          vec3 cc=mix(mix(uHor,uTop,.25)*.95, vec3(1.)*mix(vec3(1.),uSunCol,.45)*1.08, lit);
-          cc=mix(cc,uHor*.55+uTop*.3,uNight); cc=mix(cc,vec3(.45,.5,.56)*(1.-uNight*.75)*(.75+.4*lit),uCloud*.85);
-          c=mix(c,cc,d*.93);
-          float ci=smoothstep(.45,.9,fbm(vec2(q.x*.5,q.y*2.6)+7.))*smoothstep(.2,.5,n.y);
+        if(n.y>0.){
+          vec3 p=vec3(n.x,n.y*1.9,n.z)*4.6+vec3(uDrift,0.,uDrift*.35);
+          // 지평선 위에는 구름이 떼로 쌓이고, 높은 곳에는 드문드문 뜬다
+          float bank=smoothstep(.01,.04,n.y)*(1.-smoothstep(.09,.22,n.y));
+          float cover=.58-bank*.07-uCloud*.25;
+          float big=n3(p*.55+4.);
+          float base=puff(p,5)+(big-.5)*.42;
+          float d=smoothstep(cover-.02,cover+.14,base)*smoothstep(.004,.03,n.y);
+          if(d>0.){
+            // 위쪽과 해 쪽이 비어 있을수록 밝다: 윗면은 희고 밑면은 푸른 잿빛
+            float up=puff(p+vec3(uSun.x*.12,.3,uSun.z*.12),3)+(big-.5)*.42;
+            float lit=clamp((base-up)*3.+.62,0.,1.);
+            vec3 white=mix(uHor,mix(vec3(1.),uSunCol,.35),.82), shade=mix(uHor,uTop,.22);
+            vec3 cc=mix(shade,white,lit);
+            cc=mix(cc,uHor*.55+uTop*.3,uNight); cc=mix(cc,vec3(.45,.5,.56)*(1.-uNight*.75)*(.75+.4*lit),uCloud*.85);
+            c=mix(c,cc,d*.8);
+          }
+          // 높은 곳의 엷은 새털구름
+          vec2 q=n.xz/(n.y+.22)*2.1+vec2(uDrift*.6,0.);
+          float ci=smoothstep(.48,.9,fbm(vec2(q.x*.5,q.y*2.6)+7.))*smoothstep(.2,.5,n.y);
           c=mix(c,mix(vec3(1.),uTop*1.6,uNight),ci*.09*(1.-d)); }
         c=mix(c,uHor,min(uCloud*1.5,1.)*(1.-smoothstep(0.,.3,y)));
         gl_FragColor=vec4(c,1.);
@@ -221,10 +240,10 @@ const World = (() => {
             if(s<0.){ vec2 uv=q/(uIsl[i].z*${(SPAN * 2).toFixed(1)})+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) continue;
               ed=texture2D(uShore,vec2((clamp(uv.x,.008,.992)-s-1.)/${shaped.length}.,uv.y)).r*96.-48.; }
             else { float a=atan(q.y,q.x); ed=(length(q)/(uIsl[i].z*(1.+.14*sin(a*3.+s)+.08*sin(a*5.+s*2.)))-1.)*uIsl[i].z; }
-            if(ed<45.){ sh=max(sh,smoothstep(30.,0.,ed));
+            if(ed<14.){ sh=max(sh,smoothstep(13.,0.,ed));
               if(wob<0.) wob=fz(p.xz*.35)*5.;
               float b=sin(ed*.8+uT*1.3+wob);
-              float surf=smoothstep(.45,.95,b)*smoothstep(17.,1.,ed), wash=smoothstep(4.5,.4,ed+wob*.6-2.+sin(uT*.8+wob)*1.2);
+              float surf=smoothstep(.45,.95,b)*smoothstep(7.,1.,ed), wash=smoothstep(2.6,.2,ed+wob*.35-1.+sin(uT*.8+wob)*.6);
               foam=max(foam,max(surf*(.35+.75*lace(p.xz*1.5)),wash*(.55+.6*lace(p.xz*2.4)))); } }
           float hgt=p.y/(1.6*uAmp), day=1.-uNight;
           vec3 c=mix(uDeep,uLit,clamp(.22+hgt*.22+hi*1.1+sh*.6,0.,1.));
@@ -568,6 +587,47 @@ const World = (() => {
     } };
   };
 
+  // ---------- 누워서 하늘을 볼 때 가끔 지나가는 새 ----------
+  const makeFlock = scene => {
+    const g = new T.Group(); g.visible = false; scene.add(g);
+    const mat = new T.MeshBasicMaterial({ color: 0x3a4654, side: T.DoubleSide, fog: false });
+    // 뒤로 젖힌 긴 날개: 앞선과 뒷선을 따라 조각을 잇는다
+    const wing = side => {
+      const front = [[0, 0.2], [0.75, 0.32], [1.7, -0.3]], back = [[0, -0.12], [0.7, 0.04], [1.7, -0.3]], pos = [];
+      const v = ([x, z]) => pos.push(side * x, 0, z);
+      for (let i = 0; i < 2; i++) { v(front[i]); v(front[i + 1]); v(back[i]); v(back[i]); v(front[i + 1]); v(back[i + 1]); }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return new T.Mesh(geo, mat);
+    };
+    const body = new T.SphereGeometry(0.16, 8, 6);
+    const birds = [0, 1, 2, 3, 4].map(() => { const b = new T.Group(), l = wing(-1), r = wing(1), m = new T.Mesh(body, mat); m.scale.set(1, 0.8, 3); b.add(l, r, m); g.add(b); return { b, l, r }; });
+    let wait = 3, t = 0, run = null;
+    return { get active() { return !!run; }, update(dt, on, from, a, cam) {
+      if (!on) { g.visible = false; run = null; wait = 3; return; }
+      t += dt;
+      if (!run) {
+        g.visible = false; wait -= dt;
+        if (wait > 0) return;
+        const far = 18 + Math.random() * 18;
+        const n = 1 + Math.floor(Math.random() * 5), up = far * (0.7 + Math.random() * 0.4);
+        // 화면 너비를 재어, 가로 화면에서도 밖에서 들어와 밖으로 나가게 한다
+        const half = (far * 0.756 + up * 0.655) * Math.tan(cam.fov * Math.PI / 360) * cam.aspect + 4;
+        run = { k: 0, dir: Math.random() < 0.5 ? -1 : 1, n, far, up, half, speed: Math.max(3, half / 8) };
+      }
+      run.k += dt;
+      const along = run.k * run.speed - run.half;
+      if (along > run.half + 1.7 * (run.n - 1)) { run = null; wait = 8 + Math.random() * 14; g.visible = false; return; }
+      const fx = Math.sin(a), fz = Math.cos(a), rx = Math.cos(a) * run.dir, rz = -Math.sin(a) * run.dir;
+      g.visible = true;
+      birds.forEach((o, i) => {
+        o.b.visible = i < run.n;
+        const s = along - i * 1.7, far = run.far + (i % 2 ? 1 : -1) * i;
+        o.b.position.set(from.x + fx * far + rx * s, from.y + run.up - (i % 3) * 0.7 + Math.sin(t * 1.3 + i) * 0.3, from.z + fz * far + rz * s);
+        o.b.rotation.y = Math.atan2(rx, rz);
+        const flap = Math.sin(t * 8 + i * 1.7) * 0.5; o.l.rotation.z = -flap; o.r.rotation.z = flap;
+      });
+    } };
+  };
+
   // ---------- 하루의 빛 ----------
   // 해 높이에 따른 색: 밤, 노을, 낮
   const LIGHT = {
@@ -588,5 +648,5 @@ const World = (() => {
     return { e, night, sun, col };
   };
 
-  return { ISLANDS, BOTTLES, inland, ground, groundAt, skyU, seaU, makeSky, makeSea, makeIslands, makeBottles, makeGulls, makeDolphins, daylight, add, lambert };
+  return { ISLANDS, BOTTLES, inland, ground, groundAt, skyU, seaU, makeSky, makeSea, makeIslands, makeBottles, makeGulls, makeDolphins, makeFlock, daylight, add, lambert };
 })();

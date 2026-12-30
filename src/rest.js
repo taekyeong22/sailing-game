@@ -116,6 +116,8 @@ const Rest = (() => {
       beach,
       get solids() { return solids; },
       // 동물을 안으면 두 팔을 앞으로, 등에 타면 높이 앉는다
+      // 1인칭으로 볼 때는 뱃사공을 숨긴다
+      hide(v) { man.visible = !v; },
       carry(v) { carry = !!v; if (camp.visible) show(!!target); },
       mount(h) { if (h === seat) return; seat = h; if (camp.visible) { if (!perched) stand(); show(!!target); } },
       get pose() { return pose; }, get fire() { return lit; }, get firePosition() { return fire.position; }, get island() { return island; }, position: man.position,

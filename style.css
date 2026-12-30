@@ -256,3 +256,11 @@ body:not(.rest) #sheet>div button{min-width:120px}
 @keyframes float{0%{opacity:0;margin-top:0}15%{opacity:1}75%{opacity:1}100%{opacity:0;margin-top:-52px}}
 @media(min-width:701px){#hud #mixer{right:78px}}
 @media(max-height:480px){#hud #mixer{right:70px}}
+
+/* 멍때리기: 풍경만 보이게 */
+#zoneBtn{min-height:44px;padding:0 22px;border-radius:22px;background:#0f4152e0;color:#fdf3dc}
+.zoned #hud>:not(#rest),.zoned #actBtn,.zoned #sheet{display:none!important}
+.zbtn #meet{translate:0 -54px}
+@media(max-width:700px){.zbtn.rest #note{translate:0 -108px}}
+@media(orientation:landscape) and (max-height:500px){#sheet>div{grid-template-columns:repeat(7,1fr)}}
+.zoned #zoneBtn{margin-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
