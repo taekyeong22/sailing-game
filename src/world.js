@@ -114,6 +114,9 @@ const World = (() => {
     }
     return smoothGround(s, x, z);
   };
+  // 화산섬 분화구의 용암: 원판(반지름 13, 바닥에서 5 위)보다 발이 낮으면 빠진 것이다
+  const LAVA = { r: 13, up: 5 };
+  const lavaAt = (s, x, z) => s.kind === 'volcano' && Math.hypot(x - s.x, z - s.z) < LAVA.r && ground(s, x, z) < ground(s, s.x, s.z) + LAVA.up;
   const groundAt = (x, z) => {
     let y = -20;
     for (const s of ISLANDS) if (Math.hypot(x - s.x, z - s.z) < s.r * (s.shape ? 1.6 : 1.4)) y = Math.max(y, ground(s, x, z));
@@ -593,7 +596,7 @@ const World = (() => {
       } else if (s.kind === 'volcano') {
         many(60, () => tree(s, 'pine', GREEN, 0.12, 0.42));
         const ps = [...Array(9)].map((_, j) => add(G, new T.IcosahedronGeometry(1, 1), lambert(0xe8e2dc, { transparent: true, opacity: 0.6 }), s.x, 0, s.z, q => { q.userData.o = j / 9; q.userData.live = true; }));
-        add(G, new T.CircleGeometry(13, 20), new T.MeshBasicMaterial({ color: 0xff5a24 }), s.x, top + 5, s.z, q => { q.rotation.x = -Math.PI / 2; });
+        add(G, new T.CircleGeometry(LAVA.r, 20), new T.MeshBasicMaterial({ color: 0xff5a24 }), s.x, top + LAVA.up, s.z, q => { q.rotation.x = -Math.PI / 2; });
         anim.push(t => ps.forEach(q => { const k = (q.userData.o + t * 0.025) % 1; q.position.set(s.x + k * 26 + Math.sin(k * 9) * 3, s.h * 0.85 + k * 60, s.z + k * 12); q.scale.setScalar(4 + k * 13); q.material.opacity = 0.6 * (1 - k) * smooth(0, 0.12, k); }));
       } else if (s.kind === 'sand') {
         many(7, () => palm(s, clear));
@@ -812,5 +815,5 @@ const World = (() => {
     return { e, night, sun, col };
   };
 
-  return { ISLANDS, BOTTLES, inland, ground, smoothGround, groundAt, skyU, seaU, seaHeight, makeSky, makeSea, makeIslands, makeBottles, makeGulls, makeDolphins, makeFlock, daylight, add, lambert };
+  return { ISLANDS, BOTTLES, inland, ground, smoothGround, lavaAt, groundAt, skyU, seaU, seaHeight, makeSky, makeSea, makeIslands, makeBottles, makeGulls, makeDolphins, makeFlock, daylight, add, lambert };
 })();

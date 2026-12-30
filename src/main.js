@@ -1463,6 +1463,40 @@
   const camP = new T.Vector3(), camL = new T.Vector3(), tmp = new T.Object3D(), up = new T.Vector3(), fwd = new T.Vector3(), rgt = new T.Vector3(), mtx = new T.Matrix4(), quat = new T.Quaternion();
   let snap = true;
 
+  // 용암에 빠지면 연기가 피어오르고, 배를 댄 물가에서 다시 나타난다
+  let burn = null;
+  const puffs = [], puffGeo = new THREE.IcosahedronGeometry(1, 1);
+  const smoke = (x, y, z, fire) => {
+    for (let k = 0; k < 16; k++) {
+      const spark = fire && k < 5, a = k * 2.4, r = (k % 4) * 0.35;
+      const m = new THREE.Mesh(puffGeo, spark ? new THREE.MeshBasicMaterial({ color: k % 2 ? 0xffb020 : 0xff6a20, transparent: true }) : new THREE.MeshLambertMaterial({ color: fire ? [0x6a6260, 0x8a8380, 0xb5afaa][k % 3] : 0xf2eee8, transparent: true }));
+      m.position.set(x + Math.cos(a) * r, y + 0.4 + (k % 5) * 0.25, z + Math.sin(a) * r);
+      puffs.push({ m, t: 0, life: 1.1 + (k % 4) * 0.25, size: spark ? 0.16 : 0.4 + (k % 3) * 0.2, vx: Math.cos(a) * (spark ? 1.8 : 0.5), vy: spark ? 3.5 : 1.3 + (k % 3) * 0.4, vz: Math.sin(a) * (spark ? 1.8 : 0.5) });
+      scene.add(m);
+    }
+  };
+  const burnStep = dt => {
+    for (let k = puffs.length - 1; k >= 0; k--) {
+      const q = puffs[k]; q.t += dt;
+      if (q.t >= q.life) { scene.remove(q.m); q.m.material.dispose(); puffs.splice(k, 1); continue; }
+      const u = q.t / q.life; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt;
+      q.m.scale.setScalar(q.size * (0.6 + u * 1.6)); q.m.material.opacity = 0.9 * (1 - u);
+    }
+    if (!shore) { if (burn) { burn = null; camp.hide(false); } return; }
+    const p = camp.position;
+    if (!burn) {
+      if (!World.lavaAt(camp.island, p.x, p.z)) return;
+      burn = { t: 0, back: false }; goal = null; camp.stop(); endAct(); closePet(); camp.hide(true);
+      smoke(p.x, World.ground(camp.island, camp.island.x, camp.island.z) + 5, p.z, true); note('앗, 뜨거워!', ''); return;
+    }
+    burn.t += dt; goal = null; camp.stop();
+    if (!burn.back && burn.t > 1.1) {
+      burn.back = true; endZone(); camp.unperch(); p.set(shore.x, World.ground(camp.island, shore.x, shore.z), shore.z); camp.hide(false);
+      friends.leave(); friends.land(camp.island.i); // leave 없이 land 만 부르면 섬 동물이 하나 더 남는다
+      smoke(p.x, p.y, p.z, false); note('배 곁으로 돌아왔어요', '용암은 조심하세요.');
+    }
+    if (burn.t > 1.6) burn = null;
+  };
   const step = dt => {
     clock += dt; st.wind += dt;
     // 시간대가 바뀔 때는 하늘이 뚝 끊기지 않게 가까운 쪽으로 천천히 넘어간다
@@ -1491,6 +1525,7 @@
       if (before !== now) { if (now === 'bite') { say('입질이 왔어요!', '지금 당기세요.'); Sound.bite(); } else settle(); }
     }
     if (angler) { const bite = angler.state === 'bite'; bobber.position.y = World.seaHeight(bobber.position.x, bobber.position.z, clock, amp) - (bite ? 0.35 + Math.abs(Math.sin(clock * 14)) * 0.2 : 0); }
+    burnStep(dt);
     camp.update(clock, dt);
     // 일어나거나 걸으면 동작을 그만둔다. camp 이 팔을 되돌린 뒤에 움직인다.
     if (outAct) { if (camp.perched) outAct.update(outT += dt); else endAct(); }

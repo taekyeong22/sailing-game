@@ -37,3 +37,11 @@ test('새 섬마다 땅이 있고 윤곽이 둥글지 않다', () => {
     assert.ok(Math.max(...reach) <= s.r * 1.45, s.name);
   }
 });
+
+test('용암은 화산섬 분화구 바닥에만 있다', () => {
+  const v = World.ISLANDS.find(s => s.kind === 'volcano');
+  assert.strictEqual(World.lavaAt(v, v.x, v.z), true);
+  assert.strictEqual(World.lavaAt(v, v.x + 13.5, v.z), false); // 원판 밖
+  assert.strictEqual(World.lavaAt(v, v.x + v.r * 0.6, v.z), false); // 산 중턱
+  for (const s of World.ISLANDS) if (s !== v) assert.strictEqual(World.lavaAt(s, s.x, s.z), false, s.name);
+});
