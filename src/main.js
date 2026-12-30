@@ -1181,16 +1181,26 @@
     if (sc) add('scenery', sc.x, sc.y, sc.z, unit * 1.2, () => { if (camp.perched) { camp.unperch(); pressed(); } else go(near(sc, 0.8), () => useScenery(sc)); });
     return list;
   };
-  // 가까이 가면 반짝인다
+  // 들어갈 수 있거나 누를 수 있는 곳은 반짝인다
   const outSparkle = () => {
     outGlints.begin();
     if (shore && !angler) {
       const i = camp.island.i, p = camp.position, close = (x, z, r) => Math.hypot(x - p.x, z - p.z) < r;
-      doorsOf(i).forEach(d => { if (close(d.x, d.z, 9)) { const h = houseAt(d); outGlints.at(lerp(h.x, d.x, 0.55), World.ground(camp.island, h.x, h.z) + 2.6, lerp(h.z, d.z, 0.55), clock); } });
-      const w = friends.wildPosition; if (w && !st.pals.includes(i) && close(w.x, w.z, 12)) outGlints.at(w.x, w.y + 1.7, w.z, clock);
-      const sc = spotOf(); if (sc && close(sc.x, sc.z, 13) && !camp.perched) outGlints.at(sc.x, sc.y + 0.4, sc.z, clock, 1.4);
-      // 특산물은 작아서 조금 멀리서도 반짝인다
-      if (local && close(local.g.position.x, local.g.position.z, 24)) { const q = local.g.position; outGlints.at(q.x, q.y + 1.2, q.z, clock); }
+      const ground = (x, z) => World.ground(camp.island, x, z);
+      // 큰 것 하나와 둘레를 도는 작은 것 둘
+      const shine = (x, y, z, size) => { outGlints.at(x, y, z, clock, size); for (const k of [0, 3.14]) outGlints.at(x + Math.cos(clock * 2 + k) * 0.7, y - 0.25, z + Math.sin(clock * 2 + k) * 0.7, clock + k, size * 0.45); };
+      doorsOf(i).forEach(d => {
+        if (!close(d.x, d.z, 45)) return;
+        const h = houseAt(d);
+        shine(h.x, ground(h.x, h.z) + 5.6, h.z, 2.8); // 지붕 위: 뒤에서도 보인다
+        outGlints.at(lerp(h.x, d.x, 0.75), ground(h.x, h.z) + 1.3, lerp(h.z, d.z, 0.75), clock + 1, 1.6); // 문 앞
+      });
+      const m = Secrets.door(i); if (m && close(m.x, m.z, 45)) shine(m.hx, ground(m.hx, m.hz) + 4.6, m.hz, 2.8);
+      const sc = spotOf(); if (sc && close(sc.x, sc.z, 45) && !camp.perched) shine(sc.x, sc.y + 0.6, sc.z, 2);
+      const w = friends.wildPosition; if (w && !st.pals.includes(i) && close(w.x, w.z, 30)) outGlints.at(w.x, w.y + 1.7, w.z, clock, 1.2);
+      if (local && close(local.g.position.x, local.g.position.z, 45)) { const q = local.g.position; shine(q.x, q.y + 1.3, q.z, 1); }
+      // 타고 나갈 배
+      shine(boat.x, 3.6, boat.z, 1.6);
     }
     outGlints.end();
   };
