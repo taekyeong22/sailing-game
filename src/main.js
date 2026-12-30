@@ -68,7 +68,7 @@
   };
 
   const resize = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(Math.min(devicePixelRatio, 1.75) * quality); gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 68 : 55; cam.updateProjectionMatrix(); };
-  let quality = 1; addEventListener('resize', resize); resize();
+  let quality = 1, fast = 0, drops = 0; addEventListener('resize', resize); resize();
 
   // ---------- 조작 ----------
   const keys = {}, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
@@ -1302,6 +1302,33 @@
     m.scale.set(r, r * 0.55, r * 0.85); m.rotation.y = k * 2.1; m.position.set(Math.sin(k * 3) * 0.03, tower.top + r * 0.45, Math.cos(k * 3) * 0.03);
     tower.top += r * 0.82; tower.g.add(m);
   };
+  // 갈매기 절벽: 바위의 갈매기가 날아와 팔에 앉고, 머리 둘레를 한 바퀴 돌고, 다시 앉는다
+  let gull = null;
+  const gullBird = () => { if (!gull) scene.traverse(o => { if (o.userData.playGull) gull = o; }); return gull; };
+  const gullStep = dt => {
+    const playing7 = !!outAct && outAct.name === 'gull', b = playing7 || (gull && gull.userData.away) ? gullBird() : null;
+    if (!b) return;
+    const home = b.userData.playGull, to = new THREE.Vector3();
+    let flap = true;
+    if (playing7) {
+      const p = camp.position, a = actor(p).rotation.y, u = outT % 8, hand = new THREE.Vector3(p.x + Math.sin(a) * 0.95, p.y + 1.85, p.z + Math.cos(a) * 0.95);
+      if (u < 1.6) { b.parent.localToWorld(to.copy(home)).lerp(hand, u / 1.6); to.y += Math.sin(u / 1.6 * Math.PI) * 1.2; }
+      else if (u < 4) { to.copy(hand); to.y += Math.max(0, Math.sin((u - 1.6) * 8)) * 0.22; flap = false; }
+      else if (u < 7) { const k = (u - 4) / 3, r = a + k * Math.PI * 2, d = 0.95 + Math.sin(k * Math.PI) * 0.8; to.set(p.x + Math.sin(r) * d, p.y + 1.85 + Math.sin(k * Math.PI) * 1.5, p.z + Math.cos(r) * d); }
+      else { to.copy(hand); flap = false; }
+      if (u < 1.6 && outT > 8) to.copy(hand); // 두 번째부터는 바위로 돌아가지 않고 곁에서 논다
+      b.parent.worldToLocal(to); b.userData.away = true;
+    } else to.copy(home);
+    const step = to.sub(b.position), far = step.length();
+    if (!playing7 && far < 0.05) { b.position.copy(home); b.rotation.y = 0; b.userData.away = false; flap = false; }
+    else {
+      if (far > 0.02) b.rotation.y = Math.atan2(step.x, step.z);
+      if (!playing7) step.multiplyScalar(Math.min(1, dt * 7 / far));
+      b.position.add(step);
+    }
+    if (playing7 && !flap) { const p = b.parent.worldToLocal(camp.position.clone()); b.rotation.y = Math.atan2(p.x - b.position.x, p.z - b.position.z); }
+    b.userData.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (flap ? Math.sin(clock * 18) * 0.7 : -0.15); });
+  };
   const useScenery = sc => {
     endAct(); friends.stop(); // 등에 탄 채로 지형물에 앉지 않게
     const { act, at } = sc;
@@ -1563,7 +1590,7 @@
     camp.update(clock, dt);
     // 일어나거나 걸으면 동작을 그만둔다. camp 이 팔을 되돌린 뒤에 움직인다.
     if (outAct) { if (camp.perched) outAct.update(outT += dt); else endAct(); }
-    cookStep(dt); zoneStep(); stackStep();
+    cookStep(dt); zoneStep(); stackStep(); gullStep(dt);
     if (pouch.open && drawn && (drawn[0] !== st.bag || drawn[1] !== st.coin)) drawBag();
     if (angler) {
       if (!shore) hand = ship.hold(bobber.position);
@@ -1679,8 +1706,9 @@
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000; last = now;
     const dt = clamp(raw, 0, 0.05);
-    // 느린 기기에서는 해상도를 낮춘다
-    slow = raw > 0.03 && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1); if (slow > 70 && quality > 0.5) { quality -= 0.25; slow = 0; resize(); }
+    // 많이 느릴 때만 해상도를 조금 낮추고, 한동안 부드러우면 되돌린다. 되돌린 뒤 또 느려지면 그대로 둔다
+    slow = raw > 0.04 && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && quality > 0.75) { quality -= 0.125; slow = 0; fast = 0; drops++; resize(); }
+    fast = raw < 0.022 ? fast + 1 : 0; if (fast > 600 && quality < 1 && drops < 3) { quality += 0.125; fast = 0; resize(); }
     if (!book.open && !pals.open) step(dt); // 주머니를 열어도 항해는 계속된다
     if (inside) gl.render(room, roomCam); else gl.render(scene, cam);
   };
