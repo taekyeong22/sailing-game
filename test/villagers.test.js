@@ -16,9 +16,6 @@ test('방문 기록이 없는 예전 저장은 발견한 섬을 방문한 것으
   assert.deepStrictEqual(Villagers.visited([], [0, 3]), []);
   assert.deepStrictEqual(Villagers.visited([2, 2, 'x', -1], []), [2]);
 });
-test('주민이 사는 섬에는 모두 할 말이 있다', () => {
-  for (const o of Villagers.OUT) assert.ok(Villagers.line(o[0], 0) && Villagers.line(o[0], 1) !== Villagers.line(o[0], 0));
-});
 test('주민이 사는 섬에는 모두 집 모양이 있다', () => {
   const Houses = require('../src/houses.js');
   assert.deepStrictEqual(Houses.KIND.map(k => k[0]), Villagers.OUT.map(o => o[0]));

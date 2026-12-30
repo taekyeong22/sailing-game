@@ -47,6 +47,9 @@
   const camp = Rest.create(scene, isl.group), gear = Rest.tackle(scene);
   const friends = Animals.create(scene, ship, camp); friends.setPal(st.pal);
   const folk = Villagers.create(scene, camp);
+  const talk = Talk.create();
+  let met = false; // 내리기 전에 와 본 섬인가
+  const greeted = new Set(); // 이번에 내려서 인사한 주민
   let inside = null; // 들어가 있는 집
   let shore = null, angler = null, hand = null, camA = 0, camA0 = 0;
   const bobber = new T.Group(); bobber.visible = false; scene.add(bobber);
@@ -353,7 +356,7 @@
     $('restT').textContent = `${s.name}에서 쉬는 중`; $('restFishBtn').textContent = '낚시'; $('landBtn').hidden = true; document.body.classList.add('rest'); pressed();
     friends.land(s.i);
     const again = st.visit.includes(s.i), greet = again && !!Villagers.of(s.i);
-    folk.land(s.i, greet);
+    met = again; greeted.clear(); folk.land(s.i, greet);
     if (!again) { st.visit.push(s.i); save(); }
     note(greet ? `${s.name} 사람들이 반겨줘요` : `${s.name}에 내렸어요`, st.pals.includes(s.i) ? '땅을 누르면 걸어가요. 배를 누르면 다시 탑니다.' : `이 섬에는 ${Animals.LIST[s.i][1]} 친구가 살아요. 배를 누르면 다시 탑니다.`);
   };
@@ -512,8 +515,18 @@
     tappedD = near;
     return best;
   };
+  // 지금 상황에 맞는 주민의 말
+  const chatter = (i, k, more) => {
+    const hats = Bag.ITEMS.filter(o => st.wear.includes(o.id) && o.who === '뱃사공');
+    const key = `${i}:${k}`, hello = !greeted.has(key); greeted.add(key);
+    return talk.say(key, {
+      i, first: hello && !met, again: hello && met, time: Weather.phase(new Date()).name, weather: aim.label, pet: st.pal,
+      wear: hats.length ? hats[Math.floor(Math.random() * hats.length)].name : null,
+      bag: ['fish', 'gem', 'local'].filter(t => Bag.total(st.bag, t)), ...more,
+    });
+  };
   const chat = f => {
-    speaker = f; speakT = 4; $('say').innerHTML = folk.talk(f);
+    folk.talk(f); speaker = f; speakT = 4; $('say').textContent = chatter(camp.island.i, f.k, { act: f.act });
     offer(text => { if (!folk.list.includes(f)) return; f.hold = 4; f.goal = null; speaker = f; speakT = 4; $('say').textContent = text; $('say').hidden = false; }, () => { speakT = f.hold = 8; });
   };
   const pointSay = dt => {
@@ -644,7 +657,7 @@
       pal.userData.legs = pal.children.filter(m => m.userData.leg || (m.position.y < 0.3 && m.position.y > 0 && m.geometry && m.geometry.type !== 'ConeGeometry')).map(m => ({ m }));
     }
     room.add(g);
-    inside = { i, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0, said: door.k || 0 };
+    inside = { i, k: door.k || 0, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0 };
     for (const k in parts) inside.base[k] = parts[k].rotation.clone();
     inside.to = inside.at;
     $('roomT').textContent = `${camp.island.name} · ${secret ? Secrets.ITEMS[i][1] : hut ? hut.name : '주민의 집'}`; $('roomT').hidden = false;
@@ -719,7 +732,7 @@
   const roomTargets = () => {
     const list = [], add = (p, h, reach, run, spot) => { const q = screenAt(p, h, roomCam); list.push({ x: q.x, y: q.y, reach, run, spot }); };
     const unit = Math.max(30, Math.min(innerWidth, innerHeight) * 0.09), mat = inside.secret ? Secrets.MAT : Rooms.MAT;
-    if (inside.host) for (const h of [0.9, 1.8]) add(inside.host.position, h, unit, () => { roomSay(Villagers.line(inside.i, inside.said++), inside.host.position, 2.7); offer(text => roomSay(text, inside.host.position, 2.7), () => { inside.speak = 8; }); });
+    if (inside.host) for (const h of [0.9, 1.8]) add(inside.host.position, h, unit, () => { roomSay(chatter(inside.i, inside.k, { room: inside.k ? inside.hut.name : inside.i }), inside.host.position, 2.7); offer(text => roomSay(text, inside.host.position, 2.7), () => { inside.speak = 8; }); });
     const way = inside.walk, door = way ? way.points[0] : { x: mat.x, y: 0, z: mat.z };
     add(door, 0.1, unit * 1.2, () => (way ? walkAlong(0, goOut) : walkTo(mat, goOut)));
     if (inside.secret && Bag.ready(st.back, inside.i, Date.now())) {

@@ -15,32 +15,6 @@ const Villagers = (() => {
     [22, 2, 0x6a3a4a, 0x3a2a30, 0xd9a02e, 'hood', 0x8a4a5a], [23, 2, 0xf4f0e4, 0x6a9a8a, 0xf48fb1, 'cone', 0xc9b46a],
   ];
   const of = i => OUT.find(o => o[0] === i);
-  // 섬마다 하는 말
-  const SAY = {
-    0: ['밤마다 불을 켜 두니<br>길 잃지 말아요.', '등대 꼭대기에선<br>먼 섬도 보여요.'],
-    1: ['솔바람 소리<br>좋지요?', '솔방울 주우러<br>가던 참이에요.'],
-    2: ['밥 짓는 냄새 나지요?<br>한술 뜨고 가요.', '지붕에 새 짚을<br>얹을 때가 됐어요.'],
-    3: ['바위 문으로 지는 해가<br>일품이라오.', '서두르지 말고<br>쉬었다 가오.'],
-    4: ['꽃잎이 바다까지<br>배웅해 줄 거예요.', '화관 하나<br>만들어 드릴까요?'],
-    5: ['산이 낮게 숨 쉬는 소리,<br>들려요?', '따끈한 돌에 고구마를<br>묻어 뒀어요.'],
-    7: ['갈매기한테<br>간식을 뺏기지 마세요.', '오늘 바람은<br>갈매기가 더 잘 알아요.'],
-    8: ['손 시리죠?<br>불 좀 쬐고 가요.', '눈 위 발자국은<br>펭귄 거예요.'],
-    9: ['댓잎 소리를<br>비로 착각했지 뭐예요.', '죽순이 밤새<br>한 뼘 자랐어요.'],
-    10: ['단풍 한 장<br>책갈피로 가져가요.', '가을 바다는<br>유난히 반짝여요.'],
-    11: ['보물?<br>나도 아직 찾는 중이야!', '지도는<br>아무한테나 안 보여 줘.'],
-    12: ['물 한 잔 하세요.<br>귀한 거예요.', '밤 사막엔<br>별이 쏟아져요.'],
-    13: ['밤에 오면 버섯이<br>반짝반짝해요.', '그 빨간 버섯은<br>우리 집 지붕이랑 닮았죠.'],
-    14: ['무지개<br>두 번 다 보고 가요.', '폭포 물은<br>한겨울처럼 시원해요.'],
-    16: ['단 것 좋아해요? 오늘은 별사탕을 구웠어요.', '비가 오면 지붕이 녹을까 봐 조마조마해요.'],
-    17: ['밤이 긴 날엔 별이 말을 걸어요.', '저 고리별, 어제보다 조금 가까워졌어요.'],
-    18: ['지금 몇 시냐고요? 차 마실 시간이에요.', '종이 울리면 생쥐들이 먼저 일어나요.'],
-    19: ['어서 와요, 물이 딱 좋아요.', '달걀은 온천에 삶아야 제맛이에요.'],
-    20: ['바람 좋은 날이에요, 빵이 잘 부풀겠어요.', '밀밭 미로에서 길 잃으면 소리쳐요.'],
-    21: ['조개가 입을 벌리면 진주 구경해요.', '여긴 바다가 섬 안에도 있답니다.'],
-    22: ['쉿, 책들이 낮잠을 자요.', '읽던 이야기의 끝이 궁금해서 잠을 못 잤어요.'],
-    23: ['연꽃은 아침에 가장 예뻐요.', '개구리가 울면 비가 온대요.'],
-  };
-  const line = (i, n) => SAY[i][n % SAY[i].length];
   // 방문한 섬. 이 기록이 없는 예전 저장은 발견한 섬을 방문한 것으로 본다.
   const visited = (saved, found) => Array.isArray(saved) ? [...new Set(saved.filter(i => Number.isInteger(i) && i >= 0))] : [...found];
 
@@ -190,7 +164,7 @@ const Villagers = (() => {
   };
 
   const create = (scene, camp) => {
-    let folk = [], at = null, talk = 0, fresh = false;
+    let folk = [], at = null, fresh = false;
     const ground = (x, z) => World.ground(camp.island, x, z);
     const drop = o => { o.removeFromParent(); o.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); };
     // 하던 일을 치우고 선 자세로
@@ -252,7 +226,7 @@ const Villagers = (() => {
     return {
       get list() { return folk; },
       // 말을 건 주민이 할 말
-      talk(f) { f.hold = 4; f.goal = null; return line(at, talk++); },
+      talk(f) { f.hold = 4; f.goal = null; },
       // greet: 전에 왔던 섬이면 다가와 반긴다
       land(i, greet) {
         clear(); at = i;
@@ -353,6 +327,6 @@ const Villagers = (() => {
     };
   };
 
-  return { OUT, SAY, ACTS, acts, choose, line, of, visited, make, create };
+  return { OUT, ACTS, acts, choose, of, visited, make, create };
 })();
 if (typeof module !== 'undefined') module.exports = Villagers;
