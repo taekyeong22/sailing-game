@@ -123,7 +123,7 @@
   };
   const release2 = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; else { pinch = spread(); mid = middle(); } if (trimming && trimming.id === e.pointerId) trimming = null; };
   cv.addEventListener('pointerdown', e => {
-    if (zone) return; // 멍때릴 때는 화면을 눌러도 그대로
+    if (zone) { cv.setPointerCapture(e.pointerId); zone.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; } // 멍때릴 때는 끌어서 시선만 옮긴다
     cv.setPointerCapture(e.pointerId);
     if (e.isPrimary) fingers.clear(); // 놓친 손가락 기록은 버린다
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -420,11 +420,19 @@
     }
     return out;
   };
+  // 멍때리며 끌면 좌우, 위아래로 조금 둘러본다
+  cv.addEventListener('pointermove', e => {
+    const d = zone && zone.drag; if (!d || d.id !== e.pointerId) return;
+    zone.yaw = clamp(zone.yaw + (e.clientX - d.x) * 0.0035, -0.9, 0.9);
+    zone.up = clamp(zone.up + (e.clientY - d.y) * 0.0025, -0.35, 0.35);
+    d.x = e.clientX; d.y = e.clientY;
+  });
+  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (zone && zone.drag && zone.drag.id === e.pointerId) zone.drag = null; });
   $('zoneBtn').onclick = () => {
     if (zone) { endZone(); return; }
     if (!shore || inside) return;
     openSheet(false); openMap(false); openMixer(false); closePet(); letGo(); goal = null;
-    zone = { pose: camp.pose, a: camp.pose === 'lie' ? camp.heading : seaDir() };
+    zone = { pose: camp.pose, a: camp.pose === 'lie' ? camp.heading : seaDir(), yaw: 0, up: 0, drag: null };
     camp.hide(true); document.body.classList.add('zoned'); $('zoneBtn').textContent = '그만하기';
   };
   const zoneStep = () => {
@@ -434,10 +442,10 @@
     document.body.classList.toggle('zbtn', !zone && !$('zoneBtn').hidden);
   };
   const zoneView = () => {
-    const m = camp.position, x = Math.sin(zone.a), z = Math.cos(zone.a);
-    if (zone.pose === 'lie') { cam.position.set(m.x, m.y + 0.8, m.z); cam.lookAt(m.x + x * 6, m.y + 6, m.z + z * 6); return; }
+    const m = camp.position, x = Math.sin(zone.a + zone.yaw), z = Math.cos(zone.a + zone.yaw);
+    if (zone.pose === 'lie') { cam.position.set(m.x, m.y + 0.8, m.z); cam.lookAt(m.x + x * 6, m.y + 6 + zone.up * 9, m.z + z * 6); return; }
     const eye = m.y + 1.6;
-    cam.position.set(m.x + x * 0.4, eye, m.z + z * 0.4); cam.lookAt(m.x + x * 30, eye - Math.max(3, eye * 0.5), m.z + z * 30);
+    cam.position.set(m.x + x * 0.4, eye, m.z + z * 0.4); cam.lookAt(m.x + x * 30, eye - Math.max(3, eye * 0.5) + zone.up * 30, m.z + z * 30);
   };
 
   // ---------- 배가 화면 밖일 때의 화살표 ----------
@@ -603,7 +611,8 @@
     if (inside || !shore) return;
     const i = camp.island.i, secret = !!door.secret, start = secret ? Secrets.START : Rooms.START;
     letGo(); openSheet(false); openMap(false); openMixer(false); hush(); closePet(); friends.stop(); goal = null; endAct(); camp.set('stand'); pressed();
-    const hut = door.hut === undefined ? null : Huts.LIST[door.hut]; // 빈 초가집에는 주인이 없다
+    // 빈 초가집에는 주인이 없다. 둘째 집부터는 Homes 의 방.
+    const hut = door.hut !== undefined ? Huts.LIST[door.hut] : door.k ? Homes.at(i, door.k) : null;
     const g = new T.Group(), made = [];
     const walk = secret && i >= Newlands.BASE ? Newlands.walkway(i - Newlands.BASE) : null; // 정해진 길
     let host = null, loot = null, parts = {};
@@ -611,6 +620,9 @@
       const space = Secrets.space(i), [, bg, amb, sun, hemi] = Secrets.LOOK[i];
       made.push(space); loot = space.userData.loot; loot.visible = Bag.ready(st.back, i, Date.now());
       light(bg, amb, 0x504030, sun, hemi); lamp.color.setHex({ 5: 0xff5a20, 8: 0x80d0ff, 11: 0xffc050, 13: 0x8a70ff, 15: 0xff9040 }[i] || 0xfff0c0); lamp.intensity = { 4: 6, 6: 6, 7: 6, 9: 6, 10: 6, 8: 14 }[i] || 24; lamp.position.set(1.4, 2.8, -1.4);
+    } else if (door.k) {
+      host = Villagers.make(Villagers.of(i), door.k); host.position.set(hut.host[0], 0, hut.host[1]); host.rotation.y = -0.45;
+      made.push(Homes.make(i, door.k), host); light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
     } else if (hut) {
       made.push(Huts.make(door.hut)); light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
     } else {
@@ -655,7 +667,7 @@
     note(`${name}${Animals.eul(name)} 주웠어요`, '주머니에 담았어요. 한참 뒤에 다시 생겨요.'); Sound.pickup(); save();
   };
   // 손님은 주인을 뚫고 지나가지 못한다
-  const roomStand = (x, z) => inside.secret ? Secrets.canStand(inside.i, x, z) : Rooms.canStand(inside.hut || inside.i, x, z) && !(inside.host && Math.hypot(x - inside.host.position.x, z - inside.host.position.z) <= 0.9);
+  const roomStand = (x, z) => inside.secret ? Secrets.canStand(inside.i, x, z) : Rooms.canStand(inside.hut || inside.i, x, z) && !(inside.hut && inside.hut.path && !Homes.within(inside.hut.path, x, z)) && !(inside.host && Math.hypot(x - inside.host.position.x, z - inside.host.position.z) <= 0.9);
   const screenAt = (p, h, cm) => { const v = new T.Vector3(p.x, p.y + h, p.z).project(cm); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
   const roomSpots = () => inside.secret ? [Interact.SECRET[inside.i]] : (inside.hut || Rooms.PLAN[inside.i]).spots;
   // 걸어가서 then 을 한다
