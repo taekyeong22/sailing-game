@@ -35,3 +35,15 @@ test('새 섬의 비밀 공간은 끊기지 않은 길로 아이템 곁까지 �
     assert.ok(points.every(p => Secrets.canStand(16 + k, p.x, p.z)));
   }
 });
+
+test('입구 언덕은 문 앞을 막지 않고, 겹치거나 물에 걸치지 않는 자리를 고른다', () => {
+  const front = { x: 0, z: 3.2 };
+  for (let i = 0; i < 24; i++) for (const [x, z, r] of Secrets.mounds(i)) assert.ok(Math.hypot(x - front.x, z - front.z) > r + 2, `${i}`);
+  assert.strictEqual(Secrets.mounds(2).length, 0); // 우물
+  const parts = Secrets.mounds(0), dry = () => 3;
+  assert.strictEqual(Secrets.fit(0, 0, 0, parts, [], dry), 0);
+  assert.ok(Secrets.fit(0, 0, 0, parts, [{ x: 0, z: -3, r: 2 }], dry) > 0); // 언덕이 겹침
+  assert.ok(Secrets.fit(0, 0, 0, parts, [{ x: 0, z: 5.5, r: 0.5 }], dry) > 0); // 문 앞 나무
+  assert.ok(Secrets.fit(0, 0, 0, parts, [], (x, z) => z < -1 ? 0 : 3) > 0); // 물
+  assert.ok(Secrets.fit(0, 0, 0, parts, [], (x, z) => x < -3.5 ? 1 : 4) > 0); // 낭떠러지
+});

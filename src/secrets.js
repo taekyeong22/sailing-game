@@ -223,6 +223,57 @@ const Secrets = (() => {
   // 저장에서 읽은 보물 목록
   const clean = list => [...new Set((Array.isArray(list) ? list : []).filter(i => Number.isInteger(i) && i >= 0 && i < ITEMS.length))];
 
+  const EARTH = { base: [0x8fb35a, 0x8a8378], flower: [0xa5c265, 0x9a9184], volcano: [0x5a5049, 0x463c3a], sand: [0xf0dba2, 0xc9ab78], gull: [0x9aa67a, 0xa39d92], arch: [0x93a860, 0x8a7d70],
+    snow: [0xf2f7fb, 0x93a7b8], maple: [0xc9a552, 0x8a8378], bamboo: [0x8cb45c, 0x8a8378], pirate: [0x9cbf62, 0xa08f74], desert: [0xe8c577, 0xb98f58], mushroom: [0x4f7565, 0x5d5570], falls: [0x74aa55, 0x6c7772], ruins: [0x96ab63, 0x9c968a],
+    candy: [0xf7b7cd, 0xe9d3b0], star: [0x6f76a8, 0x8d8fb8], clock: [0xa8a070, 0x8a7a66], onsen: [0x9ab47a, 0x9a8a82], mill: [0xd9c25a, 0xa89a7a], coral: [0xf2c9a8, 0xe8907c], books: [0x8faa68, 0x8a6a5a], lotus: [0x7fb56a, 0x8a9078] };
+  // 언덕이 차지하는 둥근 자리 [x, z, 반지름]. 걷기를 막고, 자리를 고를 때도 쓴다.
+  const MOUND = [[0, -3.1, 3.1], [-2.7, -1.7, 1.7], [2.7, -1.8, 1.7]];
+  const mounds = i => FLAT.includes(i) ? [] : MOUND;
+  // 입구 후보의 점수. 낮을수록 언덕이 남의 것과 겹치지 않고, 물에 걸치지 않고, 앞이 트였다.
+  const fit = (x, z, turn, parts, blocked, height) => {
+    const c = Math.cos(turn), n = Math.sin(turn), at = (u, v) => ({ x: x + u * c + v * n, z: z - u * n + v * c });
+    const hits = (q, r) => blocked.filter(o => Math.hypot(o.x - q.x, o.z - q.z) < o.r + r).length;
+    let bad = 0;
+    for (const [u, v, r] of parts) { const q = at(u, v); bad += hits(q, r * 0.85) * 10 + (height(q.x, q.z) < 0.8 ? 6 : 0);
+      // 언덕 가장자리가 낭떠러지 밖으로 나가지 않게
+      for (let k = 0; k < 8; k++) if (height(q.x + Math.cos(k * 0.785) * r * 1.15, q.z + Math.sin(k * 0.785) * r * 1.15) < height(x, z) - 1.2) bad += 2; }
+    for (const v of [3.2, 5.5, 8, 10.5, 13]) { const q = at(0, v); bad += hits(q, v < 4 ? 1 : 0.8) * (v < 4 ? 25 : v < 9 ? 6 : 2); }
+    // 비스듬히 보아도 가리지 않게, 문 앞 부채꼴 안의 것도 센다
+    for (const o of blocked) { const v = (o.x - x) * n + (o.z - z) * c, u = (o.x - x) * c - (o.z - z) * n; if (v > 1 && v < 14 && Math.abs(u) < 1.5 + v * 0.45) bad += 3; }
+    if (height(at(0, 3.2).x, at(0, 3.2).z) < 0.8) bad += 100;
+    return bad;
+  };
+  // 굴처럼 생긴 입구는 언덕에 파묻고, 우물·연못처럼 땅에 놓이는 것은 둘레만 다듬는다
+  const FLAT = [2, 6, 13, 19];
+  const blend = (g, i) => {
+    const T = THREE, { add, lambert: L } = World, s = World.ISLANDS[i], [grass, stone] = EARTH[s.kind] || EARTH.base;
+    let seed = i * 97 + 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const lump = (cx, cy, cz, rx, ry, rz) => {
+      const geo = new T.IcosahedronGeometry(1, 2), p = geo.attributes.position, moved = new Map(), top = [], side = [];
+      for (let k = 0; k < p.count; k++) {
+        const v = new T.Vector3().fromBufferAttribute(p, k), key = v.toArray().map(n => n.toFixed(3)).join();
+        if (!moved.has(key)) moved.set(key, 0.86 + rnd() * 0.3);
+        v.multiplyScalar(moved.get(key)); p.setXYZ(k, v.x * rx, Math.max(v.y, -0.6) * ry, v.z * rz);
+      }
+      for (let k = 0; k < p.count; k += 3) { const y = (p.getY(k) + p.getY(k + 1) + p.getY(k + 2)) / 3 / ry, to = y > 0.42 ? top : side; for (let j = 0; j < 3; j++) to.push(p.getX(k + j), p.getY(k + j), p.getZ(k + j)); }
+      for (const [list, c] of [[top, grass], [side, stone]]) {
+        const part = new T.BufferGeometry(); part.setAttribute('position', new T.Float32BufferAttribute(list, 3)); part.computeVertexNormals();
+        add(g, part, L(c), cx, cy, cz);
+      }
+    };
+    const rock = (x, z, r, c = stone) => add(g, new T.DodecahedronGeometry(r), L(c), x, r * 0.35, z, m => { m.rotation.set(rnd() * 3, rnd() * 3, 0); m.userData.lay = true; });
+    const tuft = (x, z) => { for (let k = 0; k < 4; k++) add(g, new T.ConeGeometry(0.09, 0.45 + rnd() * 0.3, 5), L(s.kind === 'snow' ? 0xdfeaf2 : grass), x + (rnd() - 0.5) * 0.5, 0.22, z + (rnd() - 0.5) * 0.4, m => { m.rotation.z = (rnd() - 0.5) * 0.7; m.userData.lay = true; }); };
+    if (!FLAT.includes(i)) {
+      lump(0, 0, -2.9, 3.6, 4.0, 2.5);
+      lump(-2.7, 0, -1.6, 1.8, 2.3, 1.8); lump(2.7, 0, -1.7, 1.9, 1.9, 1.8);
+    }
+    for (const [x, z, r] of [[-2.4, 0.5, 0.65], [2.5, 0.4, 0.5], [-3.2, -0.2, 0.45], [3.1, -0.4, 0.75], [-1.7, 1.1, 0.25], [1.9, 1.2, 0.3]]) rock(x, z, r);
+    for (const [x, z] of [[-2, 1], [2.1, 0.9], [-3, 0.8], [3, 0.6], [-1.4, 0.35], [1.45, 0.3]]) tuft(x, z);
+    // 입구로 이어지는 디딤돌
+    for (let k = 0; k < 4; k++) add(g, new T.CylinderGeometry(0.42 - k * 0.03, 0.46 - k * 0.03, 0.1, 7), L(stone), Math.sin(k * 2.1) * 0.28, 0.06, 0.9 + k * 0.72, m => { m.rotation.y = k; m.userData.lay = true; });
+    add(g, new T.OctahedronGeometry(0.14), new T.MeshBasicMaterial({ color: 0xfff6c8 }), 0.9, 0.55, 0.6);
+  };
+
   // 섬에 보이는 입구. 앞이 +z.
   const mouth = i => {
     const T = THREE, { add, lambert: L } = World, g = new T.Group();
@@ -267,8 +318,7 @@ const Secrets = (() => {
       () => { B(0x6a3a8a, 3.4, 3.8, 0.45, 0, 1.9, -0.4); B(0xfaf0d8, 3, 3.5, 0.4, 0, 1.85, -0.2); hole(0, 0.9); B(0x6a3a8a, 0.35, 3.8, 0.6, -1.75, 1.9, -0.25); B(0xd9a02e, 0.6, 0.6, 0.1, 0, 3.05, 0.05, 0.785); B(0x2f6f9a, 1.4, 0.35, 1, 2.2, 0.18, 0.2); B(0xb8323a, 1.2, 0.3, 0.9, 2.15, 0.5, 0.2, 0.08); },
       () => { hole(); for (const x of [-1.5, 1.5]) { C(0x4f9a4a, 0.1, 0.12, 2.4, x, 1.2, 0, 7); for (let j = 0; j < 6; j++) add(g, new T.ConeGeometry(0.22, 0.75, 6), L(0xf48fb1), x + Math.sin(j * 1.05) * 0.3, 2.65, Math.cos(j * 1.05) * 0.3, m => { m.rotation.set(Math.cos(j * 1.05) * 0.6, 0, -Math.sin(j * 1.05) * 0.6); }); S(0xffe36a, 0.18, x, 2.65, 0); C(0x4f9a4a, 0.7, 0.7, 0.08, x * 1.35, 0.08, 0.6, 12); } },
     ][i]();
-    // 눈에 띄게 입구 위에서 반짝인다
-    for (const [x, y] of [[-0.6, 3.6], [0.1, 4.1], [0.7, 3.5]]) add(g, new T.OctahedronGeometry(0.17), new T.MeshBasicMaterial({ color: 0xfff6c8 }), x, y, 0.2);
+    blend(g, i);
     return g;
   };
   // 섬마다 입구 앞 자리
@@ -283,18 +333,25 @@ const Secrets = (() => {
     ];
     // 섬 가운데 건물(등대, 피라미드)과 겹치지 않게
     if (s.kind === 'light') blocked.push({ x: s.x, z: s.z, r: 8 });
-    const spots = Houses.spots(s, 14, World.ground, World.inland, blocked).map(p => {
+    const spots = Houses.spots(s, 60, World.ground, World.inland, blocked).map(p => {
       const turn = Math.atan2(p.x - s.x, p.z - s.z);
       return { p, turn, front: { x: p.x + Math.sin(turn) * 3.2, z: p.z + Math.cos(turn) * 3.2 } };
     });
-    // 입구 앞이 트인 곳을 고른다
-    const open = q => World.ground(s, q.front.x, q.front.z) >= 0.8 && !blocked.some(o => Math.hypot(o.x - q.front.x, o.z - q.front.z) < o.r + 1);
-    const best = spots.find(open) || spots[0];
+    // 언덕이 겹치지 않고 입구 앞이 트인 곳을 고른다
+    const parts = mounds(s.i), height = (x, z) => World.ground(s, x, z);
+    let best = null, least = Infinity;
+    for (const q of spots) { const v = fit(q.p.x, q.p.z, q.turn, parts, blocked, height); if (v < least) { least = v; best = q; } if (!v) break; }
     if (!best) return;
     const g = mouth(s.i);
     g.position.set(best.p.x, best.p.y - 0.1, best.p.z); g.rotation.y = best.turn; g.userData.r = 2.1; G.add(g);
+    const c = Math.cos(best.turn), n = Math.sin(best.turn), at = m => ({ x: best.p.x + m.x * c + m.z * n, z: best.p.z - m.x * n + m.z * c });
+    for (const m of g.children) if (m.userData.lay) { const q = at(m.position); m.position.y += height(q.x, q.z) - best.p.y; }
+    // 밀밭의 밀 포기는 입구 안에 남기지 않는다
+    if (s.kind === 'mill') for (const o of G.children.slice(from)) if (!o.isGroup && !o.isMesh && Math.hypot(o.position.x - best.p.x, o.position.z - best.p.z) < 4.5) G.remove(o);
+    // 언덕은 뚫고 지나가지 못한다 (빈 묶음의 r 로 걷기를 막는다)
+    for (const [u, v, r] of parts) { const block = new THREE.Group(); block.position.set(best.p.x + u * c + v * n, best.p.y, best.p.z - u * n + v * c); block.userData.r = r; G.add(block); }
     fronts.set(s.i, { ...best.front, hx: best.p.x, hz: best.p.z });
   };
-  return { ITEMS, LOOK, START, MAT, LOOT, icon, space, canStand, clean, mouth, place, door, near };
+  return { ITEMS, LOOK, START, MAT, LOOT, icon, space, canStand, clean, mouth, mounds, fit, place, door, near };
 })();
 if (typeof module !== 'undefined') module.exports = Secrets;
