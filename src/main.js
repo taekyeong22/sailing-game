@@ -1241,7 +1241,9 @@
     const { act, at } = sc;
     if (act.seat) {
       const [dx, h, dz] = act.seat, p = Interact.local(at, dx, dz);
-      camp.perch(p.x, World.ground(camp.island, p.x, p.z) + h, p.z, at.turn + (dx || dz ? Math.atan2(dx, dz) : 0), act.pose);
+      // 바깥을 보고 앉되, 발을 담글 때는 물 쪽을 본다
+      const back = Gestures.SCENERY[camp.island.i] === 'dip' ? Math.PI : 0;
+      camp.perch(p.x, World.ground(camp.island, p.x, p.z) + h, p.z, at.turn + (dx || dz ? Math.atan2(dx, dz) : 0) + back, act.pose);
     } else camp.perch(camp.position.x, camp.position.y, camp.position.z, Gestures.face(Math.atan2(sc.x - camp.position.x, sc.z - camp.position.z), Math.atan2(cam.position.x - camp.position.x, cam.position.z - camp.position.z)), act.pose);
     outAct = Gestures.start(actor(camp.position), Gestures.SCENERY[camp.island.i]); outT = 0; Sound.pickup(); pressed();
   };
