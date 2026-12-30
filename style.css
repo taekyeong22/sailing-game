@@ -35,8 +35,7 @@ button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
 #nav b{font:400 26px/1.2 "Song Myung",serif;font-variant-numeric:tabular-nums}
 #near{color:#ffd76a}
 #log{right:16px;top:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-#log #countBtn{display:flex;gap:14px;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--glass);transition:background .4s,color .4s}
-#log.pop #countBtn{background:#ffd76a;color:var(--ink)}
+#log.pop #bookBtn{background:#ffd76a;color:var(--ink)}
 #note{left:50%;top:76px;transform:translate(-50%,-12px);width:min(440px,calc(100vw - 32px));padding:16px 24px 18px;text-align:center;background:var(--paper);color:var(--ink);border-radius:4px;box-shadow:0 8px 0 rgba(8,42,56,.25);opacity:0;transition:.5s;pointer-events:none}
 #note.show{opacity:1;transform:translate(-50%,0)}
 #note h2{font-size:26px;line-height:1.3}
@@ -78,7 +77,6 @@ button.on,button.on:hover{background:#b9540f}
   #nav div{padding:7px 10px;font-size:14px}
   #nav b{font-size:21px}
   #log{right:10px;top:10px;width:112px}
-  #log #countBtn{display:grid;gap:0;padding:7px 12px;font-size:14px;width:100%}
   #log button{width:100%;padding:0 8px;font-size:15px}
   #note{top:244px}
   #mixer{right:10px;top:244px}
@@ -171,8 +169,7 @@ body:not(.rest) #sheet>div button{min-width:120px}
 @media(orientation:landscape) and (max-height:500px) and (pointer:coarse){
   #hud #nav{left:10px;top:8px;gap:6px}#hud #compass{width:74px;height:74px}#hud #nav div{padding:4px 10px;font-size:12px;line-height:1.3}#hud #nav b{font-size:17px}
   #hud #log{right:10px;top:8px;width:auto;max-width:none;flex-wrap:nowrap;gap:6px}
-  #hud #log #countBtn{display:flex;gap:8px;width:auto;min-height:36px;padding:0 10px;font-size:12px}
-  #hud #log button:not(#countBtn){width:auto;min-height:36px;padding:0 10px;font-size:12px}
+  #hud #log button:not(#_){width:auto;min-height:36px;padding:0 10px;font-size:12px}
   #hud #helm{left:10px;bottom:8px;gap:8px}#hud #helm button{width:58px;height:58px}#helm svg{width:28px}
   #hud #sail{right:10px;bottom:8px;gap:6px}#sail>div:last-child{gap:6px}#hud #sail button{min-height:36px;font-size:12px}
   #actBtn{width:60px;min-height:36px;margin-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
@@ -203,6 +200,8 @@ body:not(.rest) #sheet>div button{min-width:120px}
 /* 집 */
 #roomT[hidden]{display:none}
 #exitTag{position:fixed;z-index:3;transform:translate(-50%,-50%);padding:8px 16px;border-radius:20px;background:var(--paper);color:var(--ink);font-weight:700;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none}
+#enterTags div{position:fixed;transform:translate(-50%,-100%);padding:4px 9px;border-radius:14px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.45);pointer-events:none}
+#enterTags div[hidden],.bare #enterTags,.sheet #enterTags,.mixing #enterTags{display:none}
 #exitTag[hidden],.bare #exitTag,.sheet #exitTag,.mixing #exitTag{display:none}
 #roomT{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);margin:0;padding:9px 18px;border-radius:12px;background:var(--paper);color:var(--ink);white-space:nowrap}
 .indoor #hud>:not(#note,#say,#roomT,#exitTag,#petMenu,.float){display:none!important}

@@ -171,7 +171,7 @@
     goal = null;
     // 주민과 다른 것이 겹치면 손가락에 더 가까운 쪽
     // 언덕 뒤에 가려진 것은 고르지 않는다
-    const thing = Interact.pick(outTargets().filter(o => !land || o.far < land.d + 4), e.clientX, e.clientY);
+    const thing = Interact.pick(outTargets().filter(o => o.tag || !land || o.far < land.d + 4) /* 이름표는 언덕 너머여도 보이므로 눌린다 */, e.clientX, e.clientY);
     if (thing && (!who || Math.hypot(thing.x - e.clientX, thing.y - e.clientY) < tappedD)) { thing.run(); return; }
     if (who) { chat(who); return; }
     // 배를 누르면 탄다. 땅이 배를 가리면 땅이 먼저다.
@@ -1304,6 +1304,33 @@
   };
   // 집은 섬 가운데에서 문 쪽을 보는 방향으로 문보다 3.6 안쪽에 있다. 초가집은 자리를 따로 안다.
   const houseAt = d => { if (d.hx !== undefined) return { x: d.hx, z: d.hz }; const s = camp.island, k = 3.6 / (Math.hypot(d.x - s.x, d.z - s.z) || 1); return { x: d.x - (d.x - s.x) * k, z: d.z - (d.z - s.z) * k }; };
+  // 들어가는 곳의 이름표 자리: 집은 문 앞, 비밀 공간은 입구
+  const entries = () => {
+    const i = camp.island.i, ground = (x, z) => World.ground(camp.island, x, z);
+    const list = doorsOf(i).map(d => {
+      const h = houseAt(d), x = lerp(h.x, d.x, 0.8), z = lerp(h.z, d.z, 0.8);
+      return { kind: 'house', x, y: ground(x, z) + 2.9, z, door: d, to: d.door };
+    });
+    const m = Secrets.door(i);
+    if (m) list.push({ kind: 'mouth', x: m.x, y: ground(m.x, m.z) + 2.6, z: m.z, door: m, to: { secret: true } });
+    return list.filter(e => Math.hypot(e.x - camp.position.x, e.z - camp.position.z) < 30);
+  };
+  const tagSpot = new T.Vector3();
+  const placeTags = () => {
+    const box = $('enterTags'), list = shore && !inside && !angler && !zone ? entries() : [];
+    while (box.children.length < list.length) box.appendChild(document.createElement('div')).textContent = '🚪 들어가기';
+    [...box.children].forEach((tag, n) => {
+      const e = list[n];
+      if (e) tagSpot.set(e.x, e.y, e.z).project(cam);
+      tag.hidden = !e || tagSpot.z > 1 || Math.abs(tagSpot.x) > 1 || Math.abs(tagSpot.y) > 1;
+      if (tag.hidden) return;
+      const x = (tagSpot.x + 1) / 2 * innerWidth, y = (1 - tagSpot.y) / 2 * innerHeight;
+      tag.style.left = `${x}px`; tag.style.top = `${y}px`;
+      // 나침반이나 오른쪽 위 버튼과 겹치면 감춘다 (이름표는 x 를 가운데, y 를 아랫변으로 놓는다)
+      const w = tag.offsetWidth / 2, h = tag.offsetHeight;
+      tag.hidden = [...document.querySelectorAll('#nav > *, #log > button')].some(el => { const r = el.getBoundingClientRect(); return x + w > r.left && x - w < r.right && y > r.top && y - h < r.bottom; });
+    });
+  };
   // 섬에서 누를 수 있는 것들: 집 문, 비밀 공간 입구, 동물, 지형지물
   const outTargets = () => {
     if (!shore || angler) return [];
@@ -1321,6 +1348,8 @@
     });
     const m = Secrets.door(i);
     if (m) for (const h of [1, 2.4]) add('mouth', m.hx, ground(m.hx, m.hz) + h, m.hz, unit, () => go(near(m, 0), () => goIn({ secret: true })));
+    // 이름표를 눌러도 들어간다
+    for (const e of entries()) { const n = list.length; add(e.kind, e.x, e.y + 0.25, e.z, unit, () => go(near(e.door, 0), () => goIn(e.to))); if (list.length > n) list[n].tag = true; }
     const w = friends.wildPosition;
     if (w && !st.pals.includes(i)) add('pal', w.x, w.y + 0.6, w.z, unit, () => go(near(w, 1.4), () => { if (friends.distance() < 4.5) adopt(); }));
     const mine = friends.palPosition;
@@ -1342,10 +1371,9 @@
       doorsOf(i).forEach(d => {
         if (!close(d.x, d.z, 45)) return;
         const h = houseAt(d);
-        shine(h.x, ground(h.x, h.z) + 5.6, h.z, 2.8); // 지붕 위: 뒤에서도 보인다
         outGlints.at(lerp(h.x, d.x, 0.75), ground(h.x, h.z) + 1.3, lerp(h.z, d.z, 0.75), clock + 1, 1.6); // 문 앞
       });
-      const m = Secrets.door(i); if (m && close(m.x, m.z, 45)) shine(m.hx, ground(m.hx, m.hz) + 4.6, m.hz, 2.8);
+      const m = Secrets.door(i); if (m && close(m.x, m.z, 45)) outGlints.at(m.x, ground(m.x, m.z) + 0.6, m.z, clock, 1.2);
       const sc = spotOf(); if (sc && close(sc.x, sc.z, 45) && !camp.perched) shine(sc.x, sc.y + 0.6, sc.z, 2);
       const w = friends.wildPosition; if (w && !st.pals.includes(i) && close(w.x, w.z, 30)) outGlints.at(w.x, w.y + 1.7, w.z, clock, 1.2);
       if (local && close(local.g.position.x, local.g.position.z, 45)) { const q = local.g.position; shine(q.x, q.y + 1.3, q.z, 1); }
@@ -1353,6 +1381,7 @@
       shine(boat.x, 3.6, boat.z, 1.6);
     }
     outGlints.end();
+    placeTags();
   };
   // 키보드: E 는 가까이 있는 것을 누른 것과 같다
   const useNear = () => {
@@ -1368,10 +1397,7 @@
   };
 
   // ---------- 모은 것 ----------
-  $('countBtn').onclick = e => openBook(e.target.id === 'nB' ? 'bot' : 'isl');
   Journal.setup({ gl, scene, hide: [sky, sea, ship.root], lights: [hemi, sunL] });
-  const count = () => { $('nI').textContent = `섬 ${st.isl.length}/${World.ISLANDS.length}`; $('nB').textContent = `유리병 ${st.bot.length}/${World.BOTTLES.length}`; };
-  count();
   // 해도: 위쪽이 +z(북), 오른쪽이 -x(동)
   const X = x => (-x).toFixed(1), Y = z => (-z).toFixed(1);
   // 내 위치 표시: 섬에 내렸으면 뱃사공, 아니면 배
@@ -1395,7 +1421,7 @@
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
     goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.bag = Bag.empty(); st.back = {}; st.grow = {}; st.coin = 0; st.own = []; st.wear = []; st.bond = {}; st.giftAt = {}; redress(); sea2.reset(); unship(); choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
-    bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } count(); save(); book.close();
+    bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } save(); book.close();
   };
 
   // 나침반: 뱃머리가 항상 위. 화살은 바람이 불어 가는 방향.
@@ -1492,12 +1518,12 @@
         }
         boat.speed *= Math.exp(-dt * 1.6);
       }
-      if (playing && d < s.r + 42 && !st.isl.includes(s.i)) { st.isl.push(s.i); if (!$('map').hidden) $('mapSvg').innerHTML = chart(); note(`${s.name} 발견`, s.text); Sound.arrive(); count(); pop = 1; save(); }
+      if (playing && d < s.r + 42 && !st.isl.includes(s.i)) { st.isl.push(s.i); if (!$('map').hidden) $('mapSvg').innerHTML = chart(); note(`${s.name} 발견`, s.text); Sound.arrive(); pop = 1; save(); }
     }
     for (const b of bottles) {
       if (!b.mesh.visible) continue;
       const y = World.seaHeight(b.x, b.z, clock, amp); b.mesh.position.y = y - 0.1; b.mesh.rotation.set(Math.sin(clock + b.i) * 0.2, clock * 0.3 + b.i, Math.cos(clock * 0.8 + b.i) * 0.2); b.beam.material.opacity = 0.16 + Math.sin(clock * 2 + b.i) * 0.06;
-      if (playing && Math.hypot(b.x - boat.x, b.z - boat.z) < 7.5) { b.mesh.visible = false; st.bot.push(b.i); note('병 속의 편지', b.text); Sound.pickup(); count(); pop = 1; save(); }
+      if (playing && Math.hypot(b.x - boat.x, b.z - boat.z) < 7.5) { b.mesh.visible = false; st.bot.push(b.i); note('병 속의 편지', b.text); Sound.pickup(); pop = 1; save(); }
     }
     if (playing && !st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length) { st.done = true; note('바다를 모두 만났습니다', '바다 위로 풍등이 떠오릅니다. 이제 마음껏 떠다니세요.'); Sound.arrive(); release(); save(); }
     if (lanterns) { const u = lanterns.userData, a = clock - u.t0; u.p.forEach(([x, z, y, v, o], i) => { tmp.position.set(x + Math.sin(a * 0.3 + o) * 4 + a * 0.6, y + a * v, z + Math.cos(a * 0.25 + o) * 4); tmp.updateMatrix(); lanterns.setMatrixAt(i, tmp.matrix); }); lanterns.instanceMatrix.needsUpdate = true; if (a > 170) { scene.remove(lanterns); lanterns = null; } }
