@@ -18,7 +18,8 @@ const Gestures = (() => {
     'dance', 'bow', 'clap', 'stretch', 'bubbles', 'kite', 'steer', 'knead', 'pound', 'chop', 'plant', 'write', 'lantern', 'blow', 'snow', 'hang', 'carry', 'pour'];
 
   // man: 뱃사공(또는 집 안의 복사본). update(t)를 매 장면 부르고, 끝나면 stop().
-  const start = (man, name, lift = 0) => { // lift: 물에 잠겨 앉을 때 물보라를 수면까지 올린다
+  // lift: 물에 잠겨 앉을 때 물보라를 수면까지 올린다. thing: 화면에 있는 물건과 할 때 — 새 물건을 만들지 않고 choose 가 고른 것을 움직인다.
+  const start = (man, name, lift = 0, thing = null) => {
     const T = THREE, [upright, lie] = man.children, torso = upright.children[0];
     const armsIdle = torso.children.find(c => c.isGroup && c.children.length === 2 && c.children.every(g => g.isGroup));
     const [L, R] = armsIdle.children, props = [], mats = new Map();
@@ -30,7 +31,8 @@ const Gestures = (() => {
     const held = [];
     const hand = (arm, k) => { const g = group(arm, k * 0.16, -0.68, 0.14); held.push([g, arm]); return g; };
     const set = (arm, x, z = 0) => arm.rotation.set(x, 0, z);
-    const drops = (parent, n, c, r = 0.05) => [...Array(n)].map(() => put(parent, S(r), c));
+    const fx = m => { m.userData.fx = true; return m; }; // 김, 물방울, 음표, 별: 물건이 아니라 효과
+    const drops = (parent, n, c, r = 0.05) => [...Array(n)].map(() => fx(put(parent, S(r), c)));
     const swing = (t, speed) => (1 - Math.cos(t * speed)) / 2; // 0 에서 1 사이를 오간다
     let step; const base = torso.position.y;
     if (name === 'drink') {
@@ -50,7 +52,7 @@ const Gestures = (() => {
     } else if (name === 'warm') {
       step = t => { const w = Math.sin(t * 7) * 0.12; set(L, -1.3, 0.12 + w); set(R, -1.3, -0.12 - w); torso.rotation.x = 0.18; };
     } else if (name === 'wish') {
-      const g = group(torso), stars = [[-0.5, 2.4, 0.4], [0.55, 2.6, 0.3], [0.1, 2.85, 0.4]].map(q => put(g, new T.OctahedronGeometry(0.11), 0xfff2a0, ...q));
+      const g = group(torso), stars = [[-0.5, 2.4, 0.4], [0.55, 2.6, 0.3], [0.1, 2.85, 0.4]].map(q => fx(put(g, new T.OctahedronGeometry(0.11), 0xfff2a0, ...q)));
       step = t => { set(L, -1.45, 0.72); set(R, -1.45, -0.72); torso.rotation.x = 0.2 + swing(t, 1.6) * 0.3; stars.forEach((s, i) => { s.rotation.y = t * 3; s.scale.setScalar(0.5 + swing(t + i * 0.7, 3)); }); };
     } else if (name === 'peek') {
       step = t => { set(R, -2.55, -0.5); set(L, -0.9, 0.3); torso.rotation.x = 0.22 + swing(t, 1.5) * 0.2; torso.rotation.y = Math.sin(t * 0.9) * 0.25; };
@@ -193,16 +195,35 @@ const Gestures = (() => {
       const g = group(torso, -0.05, 0.75, 0.75); put(g, C(0.13, 0.1, 0.16), 0xf4f1e8); const tea = drops(g, 5, 0xc9a040, 0.035);
       step = t => { const k = swing(t, 1.8); set(R, -1.3, -0.25); set(L, -0.85, 0.45); pot.rotation.z = k * 0.9; torso.rotation.x = 0.18; tea.forEach((d, i) => { const u = (t * 2 + i / 5) % 1; d.visible = k > 0.5; d.position.set(0.04, 0.6 - u * 0.5, 0); }); };
     } else if (name === 'lie') {
-      const zs = [0, 1, 2].map(() => { const z = group(lie); put(z, B(0.3, 0.06, 0.05), 0xffffff, 0, 0.14, 0); put(z, B(0.36, 0.06, 0.05), 0xffffff, 0, 0, 0, 0, 0, 0.82); put(z, B(0.3, 0.06, 0.05), 0xffffff, 0, -0.14, 0); return z; });
+      const zs = [0, 1, 2].map(() => { const z = group(lie); fx(put(z, B(0.3, 0.06, 0.05), 0xffffff, 0, 0.14, 0)); fx(put(z, B(0.36, 0.06, 0.05), 0xffffff, 0, 0, 0, 0, 0, 0.82)); fx(put(z, B(0.3, 0.06, 0.05), 0xffffff, 0, -0.14, 0)); return z; });
       step = t => zs.forEach((z, i) => { const u = (t * 0.35 + i / 3) % 1; z.position.set(Math.sin(u * 5 + i) * 0.25, 1 + u * 1.5, -0.8); z.scale.setScalar(Math.sin(u * Math.PI) * (0.6 + u * 0.6)); });
     } else { // rest: 편히 기대어 몸을 천천히 흔든다
       step = t => { set(L, -0.55, 0.2); set(R, -0.55, -0.2); torso.rotation.z = Math.sin(t * 1.4) * 0.06; torso.rotation.x = -0.05; };
     }
     const q = new T.Quaternion();
-    const update = t => { armsIdle.visible = true; step(t); for (const [g, arm] of held) g.quaternion.copy(q.copy(arm.quaternion).invert()); };
+    // 새 물건은 감춘다. 동작이 다시 보이게 할 수 있어 매번 감춘다
+    const unshow = () => { if (thing) for (const g of props) g.traverse(m => { if (m.isMesh && !m.userData.fx) m.visible = false; }); };
+    const items = thing ? thing.items : [], was = items.map(m => [m.position.clone(), m.quaternion.clone()]);
+    const arm = name === 'drink' || name === 'eat' ? L : R, up = new T.Vector3(0, 1, 0), v = new T.Vector3(), turn = new T.Quaternion();
+    const move = t => {
+      if (!items.length) return;
+      if (thing.mode === 'hold') { // 손에 들고 온다. 여러 조각은 서로의 자리를 지킨다
+        man.updateMatrixWorld(true); items[0].parent.updateWorldMatrix(true, false);
+        items[0].parent.worldToLocal(arm.localToWorld(v.set(0, -0.72, 0.14)));
+        // 망치처럼 자루와 머리가 있는 것은 머리가 앞을 보게 돌려 든다
+        const a = thing.aim && items.length > 1 ? man.rotation.y - Math.atan2(was[1][0].x - was[0][0].x, was[1][0].z - was[0][0].z) : 0;
+        turn.setFromAxisAngle(up, a);
+        items.forEach((m, i) => { m.position.copy(was[i][0]).sub(was[0][0]).applyAxisAngle(up, a).add(v); m.quaternion.copy(turn).multiply(was[i][1]); });
+      } else if (thing.mode === 'spin') {
+        const a = t * 2.4; turn.setFromAxisAngle(up, a);
+        items.forEach((m, i) => { m.position.copy(was[i][0]).sub(thing.center).applyAxisAngle(up, a).add(thing.center); m.quaternion.copy(turn).multiply(was[i][1]); });
+      } else items.forEach((m, i) => { m.position.y = was[i][0].y + Math.abs(Math.sin(t * 6)) * 0.07; });
+    };
+    const update = t => { armsIdle.visible = true; step(t); for (const [g, a] of held) g.quaternion.copy(q.copy(a.quaternion).invert()); unshow(); move(t); };
     const rise = torso.position.y;
     const stop = () => {
       if (name === 'dance') torso.position.y = rise;
+      items.forEach((m, i) => { m.position.copy(was[i][0]); m.quaternion.copy(was[i][1]); });
       for (const g of props) { g.removeFromParent(); g.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
       mats.forEach(m => m.dispose());
       set(L, 0); set(R, 0); torso.rotation.set(0, 0, 0);
@@ -216,6 +237,38 @@ const Gestures = (() => {
     const d = Math.atan2(Math.sin(toThing - toCamera), Math.cos(toThing - toCamera));
     return toCamera + (d < 0 ? -1 : 1) * Math.max(0.6, Math.min(1.25, Math.abs(d)));
   };
-  return { HOUSE, SCENERY, SECRET, NAMES, start, face };
+  // 동작마다 물건을 어떻게 다루는지. 없는 동작은 물건을 움직이지 않는다.
+  const MODE = {};
+  for (const [mode, names] of Object.entries({
+    hold: 'drink eat pick shake pour blow read', spin: 'turn grind wind stir steer',
+    beat: 'touch knock hammer pound drum chop pet wipe knit ring pull lid paint sweep hang knead',
+  })) for (const n of names.split(' ')) MODE[n] = mode;
+  // parts: [{x, y, z, r, ref}] 방의 조각, at: 누르는 곳 [x, y, z]. 그 곳에서 움직일 조각을 고른다.
+  // spot.hold / spot.spin 은 조각의 자리를 직접 적은 것이다.
+  const choose = (name, parts, at, spot = {}) => {
+    const named = spot.hold || spot.spin;
+    if (named) {
+      const list = named.map(([x, y, z]) => parts.find(p => Math.hypot(p.x - x, p.y - y, p.z - z) < 0.08)).filter(Boolean);
+      return { mode: spot.hold ? 'hold' : 'spin', list };
+    }
+    const mode = MODE[name];
+    if (!mode) return { mode: null, list: [] };
+    const off = p => Math.hypot(p.x - at[0], p.z - at[2]);
+    const near = parts.filter(p => off(p) < 0.9 && p.r < (mode === 'hold' ? 0.38 : 0.8) && p.y > 0.2 && p.y < at[1] + 0.3);
+    if (!near.length) return { mode, list: [] };
+    // 가장 위에 놓인 것과, 그것에 붙어 있는 조각
+    const top = near.reduce((a, b) => (b.y - off(b) * 0.5 > a.y - off(a) * 0.5 ? b : a));
+    const reach = mode === 'hold' ? 0.22 : 0.45;
+    return { mode, list: [top, ...near.filter(p => p !== top && Math.hypot(p.x - top.x, p.y - top.y, p.z - top.z) < reach)].slice(0, 6) };
+  };
+  // 방을 만들 때 색깔끼리 합치지 않고 남길 조각: 누르는 곳 가까이의 작은 것
+  const keep = spots => m => {
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    const r = m.geometry.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z), p = m.position;
+    return r < 0.8 && p.y > 0.2 && spots.some(({ at }) => Math.hypot(p.x - at[0], p.z - at[2]) < 0.9 && p.y < at[1] + 0.3);
+  };
+  // 조각을 잘못 떼어 낼 곳은 손동작만 한다 (Huts.LIST 번호:누르는 곳, 섬.집:누르는 곳, 섬:누르는 곳)
+  const BARE = ['hut7:0', 'hut7:1', 'hut9:0', 'hut10:1', 'house12:1', '5.1:1', '10.1:0', '11.1:1', '12.1:1', '14.1:0', '14.1:1', '18.1:1'];
+  return { HOUSE, SCENERY, SECRET, NAMES, start, face, choose, keep, BARE };
 })();
 if (typeof module !== 'undefined') module.exports = Gestures;

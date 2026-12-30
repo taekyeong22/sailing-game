@@ -202,8 +202,10 @@ body:not(.rest) #sheet>div button{min-width:120px}
 }
 /* 집 */
 #roomT[hidden]{display:none}
+#exitTag{position:fixed;z-index:3;transform:translate(-50%,-50%);padding:8px 16px;border-radius:20px;background:var(--paper);color:var(--ink);font-weight:700;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none}
+#exitTag[hidden],.bare #exitTag,.sheet #exitTag,.mixing #exitTag{display:none}
 #roomT{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);margin:0;padding:9px 18px;border-radius:12px;background:var(--paper);color:var(--ink);white-space:nowrap}
-.indoor #hud>:not(#note,#say,#roomT,#petMenu,.float){display:none!important}
+.indoor #hud>:not(#note,#say,#roomT,#exitTag,#petMenu,.float){display:none!important}
 .indoor #note{top:64px;bottom:auto}
 /* 세로 화면에서는 안내창이 아래에 뜨므로 그 위로 올린다 */
 /* 가로 화면에서는 방을 가리지 않게 가장자리로 */

@@ -178,11 +178,11 @@ const Newlands = (() => {
   };
 
   // 같은 색 조각을 하나로 합쳐 그리는 횟수를 줄인다
-  const merge = G => {
+  const merge = (G, keep) => { // keep: 따로 남길 조각
     const T = THREE, kinds = new Map();
     G.updateMatrixWorld(true);
     const inv = new T.Matrix4().copy(G.matrixWorld).invert(), list = [];
-    const walk = o => { for (const c of [...o.children]) { if (c.userData.keep) continue; if (c.isMesh) list.push(c); else walk(c); } };
+    const walk = o => { for (const c of [...o.children]) { if (c.userData.keep) continue; if (c.isMesh) { if (!(keep && keep(c))) list.push(c); } else walk(c); } };
     walk(G);
     for (const m of list) {
       const a = m.material, key = [a.type, a.color.getHex(), a.opacity, a.transparent, a.depthWrite].join();
@@ -207,7 +207,7 @@ const Newlands = (() => {
   };
 
   // ---------- 집 안 ----------
-  const room = i => {
+  const room = (i, keep) => {
     const g = new THREE.Group(), k = kit(g);
     const floor = c => k.B(c, 8.6, 0.3, 7, 0, -0.15, 0);
     const walls = (c, h = 3.4) => { k.B(c, 8.6, h, 0.2, 0, h / 2, -3.5); k.B(c, 0.2, h, 7, -4.3, h / 2, 0); };
@@ -237,7 +237,7 @@ const Newlands = (() => {
     if (i === 7) { floor(0x9a5f35); for (const [x, z] of [[-4.1, -3.3], [0, -3.3], [4.1, -3.3], [-4.1, 0], [-4.1, 3.3]]) k.C(0xc4432f, 0.2, 0.2, 3.4, x, 1.7, z, 10); k.B(0x2a6a5a, 8.8, 0.35, 0.5, 0, 3.5, -3.3); k.B(0x2a6a5a, 0.5, 0.35, 7.2, -4.1, 3.5, 0); for (let j = 0; j < 20; j++) { k.B(0xc4432f, 0.08, 0.7, 0.08, -3.9 + j * 0.41, 0.35, -3.3); k.B(0xc4432f, 0.08, 0.7, 0.08, -4.1, 0.35, -3.1 + j * 0.33); } k.B(0xc4432f, 8.4, 0.1, 0.14, 0, 0.74, -3.3); k.B(0xc4432f, 0.14, 0.1, 6.8, -4.1, 0.74, 0);
       k.C(0x5ab0b8, 3.6, 3.6, 0.04, -1, -0.28, -6.4, 24); for (let j = 0; j < 7; j++) lotus(k, -3 + j * 1.1, -0.2, -4.6 - rnd(j), 0.8);
       table(0.2, -0.6, 0x8a3f30, 0.9); k.C(0xf4f0e4, 0.2, 0.16, 0.3, 0, 0.97, -0.6); for (let j = 0; j < 2; j++) k.C(0xf4f0e4, 0.11, 0.09, 0.14, 0.45 + j * 0.25, 0.89, -0.4); for (const x of [-1.2, 1.6]) k.C(0xf48fb1, 0.5, 0.5, 0.18, x, 0.09, -0.4, 18); bed(2.9, -1.6, 0xc4432f, 0x6a9a8a); for (const x of [-3, 3]) { k.C(0x2a2018, 0.01, 0.01, 0.5, x, 3.1, -3.2, 4); k.S(0xd8362e, 0.3, x, 2.65, -3.2, 1, 1.2, 1); } k.B(0x6b4a2a, 2, 0.14, 0.5, -2.6, 0.4, 0.9, 1.3); }
-    g.userData.parts = {}; return merge(g);
+    g.userData.parts = {}; return merge(g, keep);
   };
 
   // ---------- 비밀 공간의 걷는 길 ----------
@@ -294,7 +294,7 @@ const Newlands = (() => {
   ];
 
   // ---------- 비밀 공간 ----------
-  const space = i => {
+  const space = (i, keep) => {
     const g = new THREE.Group(), k = kit(g), held = new THREE.Group(), item = kit(held);
     held.userData.keep = true; g.add(held); g.userData.loot = held;
     const loot = (x, y, z) => item.G(0xfff6c0, 0.85, x, y, z, 0.25);
@@ -351,7 +351,7 @@ const Newlands = (() => {
       k.G(0xfff6d0, 1.1, -3.6, 5, -5); k.G(0xfff6d0, 1.5, -3.6, 5, -5.1, 0.25); for (let j = 0; j < 24; j++) k.G(0xe8ff90, 0.08, -5 + rnd(j) * 10, 0.6 + rnd(j + 1) * 3, -4 + rnd(j + 2) * 7); }
     const [x, y0, z] = track(i)[0];
     k.C(0xf0a030, 0.62, 0.62, 0.08, x, y0 + 0.05, z, 20); k.O(0xfff0c0, 0.62, 0.06, x, y0 + 0.1, z, PI / 2);
-    merge(g.userData.loot); return merge(g);
+    merge(g.userData.loot); return merge(g, keep);
   };
   return { BASE, LIST, animal, house, decorate, spot, room, space, track, walkway, LOOTS, TOUCH, VIEWS };
 })();

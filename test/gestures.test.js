@@ -43,3 +43,14 @@ test('물가에 앉으면 볼 물이 있다', () => {
   for (const i of [4, 10, 12, 14, 19, 23]) assert.ok(Scenery.water(i, frame, 10, 20), `섬 ${i}`);
   assert.strictEqual(Scenery.water(0, frame, 10, 20), null);
 });
+
+test('화면에 있는 물건을 골라 움직인다', () => {
+  const part = (x, y, z, r) => ({ x, y, z, r });
+  const floor = part(0, 0, 0, 5), bowl = part(1, 1, 1, 0.3), soup = part(1, 1.1, 1, 0.2), far = part(3, 1, 3, 0.2);
+  const got = Gestures.choose('eat', [floor, bowl, soup, far], [1, 1.5, 1]);
+  assert.strictEqual(got.mode, 'hold');
+  assert.deepStrictEqual(new Set(got.list), new Set([bowl, soup]));
+  assert.deepStrictEqual(Gestures.choose('dance', [bowl], [1, 1.5, 1]).list, []);
+  assert.deepStrictEqual(Gestures.choose('eat', [floor, far], [1, 1.5, 1]).list, []);
+  assert.deepStrictEqual(Gestures.choose('hammer', [bowl, far], [0, 0, 0], { hold: [[3, 1, 3]] }).list, [far]);
+});

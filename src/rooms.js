@@ -136,8 +136,8 @@ const Rooms = (() => {
     return best;
   };
 
-  const make = (i, night) => {
-    if (i >= Newlands.BASE) return Newlands.room(i - Newlands.BASE);
+  const make = (i, night, keep) => {
+    if (i >= Newlands.BASE) return Newlands.room(i - Newlands.BASE, keep);
     const T = THREE, { add, lambert } = World, g = new T.Group(), mats = new Map();
     const parts = {};
     // 움직이는 부분: (x, y, z) 를 축으로 하는 묶음에 f 가 만드는 조각을 옮겨 담는다

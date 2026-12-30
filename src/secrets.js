@@ -48,9 +48,9 @@ const Secrets = (() => {
     [0, 0xf7cfe0, 0xfff0f8, 1.3, 1.8], [0, 0x0d1030, 0xc0c8ff, 0.8, 1.4], [0, 0x2a1c12, 0xffe2b0, 1.1, 1.7], [0, 0x8fb8c8, 0xf0fcff, 1.2, 1.8],
     [0, 0xa8ddf2, 0xffffff, 1.6, 2.0], [0, 0x0f4a66, 0xbfeeff, 0.9, 1.6], [0, 0x2a1a30, 0xffe8c8, 1.0, 1.7], [0, 0x14243a, 0xc8d8ff, 0.8, 1.4],
   ];
-  const merge = G => {
+  const merge = (G, keep) => { // keep: 따로 남길 조각
     const T = THREE, kinds = new Map();
-    for (const m of G.children.filter(o => o.isMesh)) {
+    for (const m of G.children.filter(o => o.isMesh && !(keep && keep(o)))) {
       const a = m.material, key = [a.type, a.color.getHex(), a.emissive && a.emissive.getHex(), a.emissiveIntensity, a.transparent, a.opacity, a.depthWrite].join();
       if (!kinds.has(key)) kinds.set(key, []);
       kinds.get(key).push(m);
@@ -72,8 +72,8 @@ const Secrets = (() => {
       G.add(one);
     }
   };
-  const space = i => {
-    if (i >= 16) return Newlands.space(i - 16);
+  const space = (i, keep) => {
+    if (i >= 16) return Newlands.space(i - 16, keep);
     const T = THREE, { add, lambert: L } = World, g = new T.Group(), loot = new T.Group();
     let at = g; // 지금 조각을 붙이는 곳
     const rnd = k => Math.abs(Math.sin(k * 91.7) * 4375.5) % 1;
@@ -195,7 +195,7 @@ const Secrets = (() => {
     for (let k = 0; k < 6; k++) add(at, new T.OctahedronGeometry(0.11), new T.MeshBasicMaterial({ color: 0xfff6c8 }), x + Math.sin(k * 1.05) * 1.05, gy + Math.cos(k * 2.1) * 0.7, z + 0.1);
     // 앞쪽 발판: 누르면 밖으로 나간다
     at = g; B(0xc4623f, 1.6, 0.08, 0.8, MAT.x, 0.08, MAT.z); B(0xf2c14e, 1.25, 0.09, 0.5, MAT.x, 0.08, MAT.z);
-    merge(loot); merge(g); g.userData.loot = loot;
+    merge(loot); merge(g, keep); g.userData.loot = loot;
     return g;
   };
   // 걸을 수 있는 곳: 가운데에서 REACH 안쪽, 살림과 벽([x, z, 반지름])은 피한다

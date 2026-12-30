@@ -631,7 +631,7 @@
     const walk = secret && i >= Newlands.BASE ? Newlands.walkway(i - Newlands.BASE) : null; // 정해진 길
     let host = null, loot = null, parts = {};
     if (secret) {
-      const space = Secrets.space(i), [, bg, amb, sun, hemi] = Secrets.LOOK[i];
+      const space = Secrets.space(i, Gestures.keep([Interact.SECRET[i]])), [, bg, amb, sun, hemi] = Secrets.LOOK[i];
       made.push(space); loot = space.userData.loot; loot.visible = Bag.ready(st.back, i, Date.now());
       light(bg, amb, 0x504030, sun, hemi); lamp.color.setHex({ 5: 0xff5a20, 8: 0x80d0ff, 11: 0xffc050, 13: 0x8a70ff, 15: 0xff9040 }[i] || 0xfff0c0); lamp.intensity = { 4: 6, 6: 6, 7: 6, 9: 6, 10: 6, 8: 14 }[i] || 24; lamp.position.set(1.4, 2.8, -1.4);
     } else if (door.k) {
@@ -640,7 +640,7 @@
     } else if (hut) {
       made.push(Huts.make(door.hut)); light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
     } else {
-      const [x, z, y = 0] = Rooms.PLAN[i].host, house = Rooms.make(i, World.daylight(st.day).night > 0.5);
+      const [x, z, y = 0] = Rooms.PLAN[i].host, house = Rooms.make(i, World.daylight(st.day).night > 0.5, Gestures.keep(Rooms.PLAN[i].spots));
       host = Villagers.make(Villagers.of(i), door.k); host.position.set(x, y, z); host.rotation.y = -0.45;
       made.push(house, host); parts = house.userData.parts;
       light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
@@ -657,13 +657,22 @@
       pal.rotation.order = 'YXZ'; pal.userData.kind = Animals.LIST[st.pal][0];
       pal.userData.legs = pal.children.filter(m => m.userData.leg || (m.position.y < 0.3 && m.position.y > 0 && m.geometry && m.geometry.type !== 'ConeGeometry')).map(m => ({ m }));
     }
+    // 나가는 곳: 문틀과 화살표
+    const exit = walk ? walk.points[0] : { x: (secret ? Secrets : Rooms).MAT.x, y: 0, z: (secret ? Secrets : Rooms).MAT.z };
+    const frame = new T.Group(), wood = new T.MeshLambertMaterial({ color: 0x8a5a34 }), gold = new T.MeshBasicMaterial({ color: 0xffd23a });
+    const piece = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m.clone()); o.position.set(x, y, z); frame.add(o); return o; };
+    for (const s of [-1, 1]) piece(new T.BoxGeometry(0.13, 2.2, 0.13), wood, s * 0.95, 1.1, 0.4);
+    piece(new T.BoxGeometry(2.05, 0.18, 0.18), wood, 0, 2.28, 0.4);
+    piece(new T.ConeGeometry(0.22, 0.4, 4), gold, -0.95, 2.7, 0.4).rotation.x = Math.PI;
+    frame.position.set(exit.x, exit.y || 0, exit.z); made.push(frame); g.add(frame);
     room.add(g);
-    inside = { i, k: door.k || 0, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0 };
+    inside = { i, k: door.k || 0, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, door, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0 };
     for (const k in parts) inside.base[k] = parts[k].rotation.clone();
     inside.to = inside.at;
     $('roomT').textContent = `${camp.island.name} · ${secret ? Secrets.ITEMS[i][1] : hut ? hut.name : '주민의 집'}`; $('roomT').hidden = false;
     $('meet').hidden = true; document.body.classList.remove('meeting'); document.body.classList.add('indoor'); frameRoom();
-    if (!told) { told = true; note('반짝이는 것을 눌러 보세요', '주황 발판을 누르면 밖으로 나가요.'); }
+    inside.exit = exit; placeExit();
+    if (!told) { told = true; note('반짝이는 것을 눌러 보세요', '문틀의 `나가기`를 누르면 밖으로 나가요.'.replace(/`/g, '')); }
   };
   const goOut = () => {
     if (!inside) return;
@@ -671,7 +680,12 @@
     letGo(); hush(); closePet(); room.remove(inside.g);
     // 뱃사공은 바깥의 것을 빌려 쓴 복사본이라 모양을 지우지 않는다
     for (const o of inside.made) o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (o !== inside.host) m.material.dispose(); } });
-    glints.begin(); glints.end(); inside = null; $('roomT').hidden = true; document.body.classList.remove('indoor');
+    glints.begin(); glints.end(); inside = null; $('roomT').hidden = true; $('exitTag').hidden = true; document.body.classList.remove('indoor');
+  };
+  // 발판 앞의 `나가기` 이름표. 뱃사공을 가리지 않게 문 아래에 두고, 화면 밖으로는 나가지 않는다
+  const placeExit = () => {
+    const at = inside.exit, q = screenAt({ x: at.x, y: at.y || 0, z: at.z + 1.3 }, 0, roomCam), e = $('exitTag');
+    e.hidden = false; e.style.left = `${clamp(q.x, 56, innerWidth - 56)}px`; e.style.top = `${clamp(q.y, 70, innerHeight - 40)}px`;
   };
   const pickUp = () => {
     const i = inside.i, name = Secrets.ITEMS[i][0];
@@ -724,8 +738,24 @@
     if (spot.seat) { const [x, y, z, ry] = spot.seat; me.position.set(x, y, z); me.rotation.y = ry; }
     else me.rotation.y = Gestures.face(Math.atan2(spot.at[0] - me.position.x, spot.at[2] - me.position.z), Math.atan2(roomCam.position.x - me.position.x, roomCam.position.z - me.position.z));
     const n = roomSpots().indexOf(spot), name = inside.secret ? Gestures.SECRET[inside.i] : inside.hut ? spot.motion : Gestures.HOUSE[inside.i][n];
-    // 말풍선 대신 동작으로 보여준다
-    Interact.pose(me, spot.pose); inside.used = { spot, back, t: 0, act: Gestures.start(me, name, inside.i === 19 && name === 'dip' ? 0.55 : 0) };
+    // 말풍선 대신 동작으로 보여준다. 새 물건을 만들지 않고 방에 있는 물건을 움직인다
+    const stuff = inside.made[0].children.filter(m => m.isMesh).map(m => {
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      return { x: m.position.x, y: m.position.y, z: m.position.z, r: m.geometry.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z), ref: m };
+    });
+    const where = inside.secret ? '' : inside.door.hut !== undefined ? `hut${inside.door.hut}` : inside.k ? `${inside.i}.${inside.k}` : `house${inside.i}`;
+    const bare = Gestures.BARE.includes(`${where}:${roomSpots().indexOf(spot)}`);
+    const picked = Gestures.choose(name, bare ? [] : stuff, spot.at, spot), items = picked.list.map(p => p.ref);
+    const center = items.reduce((c, m) => c.add(m.position), new T.Vector3()).divideScalar(items.length || 1);
+    // 손에 들지 않는 것은 팔이 닿게 가까이 다가선다
+    if (items.length && picked.mode !== 'hold' && !spot.seat && !spot.climb && spot.pose === 'stand' && !inside.walk) {
+      const dx = me.position.x - center.x, dz = me.position.z - center.z, d = Math.hypot(dx, dz);
+      for (let want = 0.9; want < d; want += 0.2) {
+        const x = center.x + dx / d * want, z = center.z + dz / d * want;
+        if (roomStand(x, z)) { me.position.x = x; me.position.z = z; break; }
+      }
+    }
+    Interact.pose(me, spot.pose); inside.used = { spot, back, t: 0, act: Gestures.start(me, name, inside.i === 19 && name === 'dip' ? 0.55 : 0, { mode: picked.mode, items, center, aim: !!spot.hold }) };
     Sound.pickup();
   };
   const goSpot = spot => (inside.walk ? walkAlong(inside.walk.stops[spot.s], () => use(spot)) : walkTo({ x: spot.from[0], z: spot.from[1] }, () => (spot.climb ? startClimb(spot) : use(spot))));
@@ -735,7 +765,7 @@
     const unit = Math.max(30, Math.min(innerWidth, innerHeight) * 0.09), mat = inside.secret ? Secrets.MAT : Rooms.MAT;
     if (inside.host) for (const h of [0.9, 1.8]) add(inside.host.position, h, unit, () => { roomSay(chatter(inside.i, inside.k, { room: inside.k ? inside.hut.name : inside.i }), inside.host.position, 2.7); offer(text => roomSay(text, inside.host.position, 2.7), () => { inside.speak = 8; }); });
     const way = inside.walk, door = way ? way.points[0] : { x: mat.x, y: 0, z: mat.z };
-    add(door, 0.1, unit * 1.2, () => (way ? walkAlong(0, goOut) : walkTo(mat, goOut)));
+    for (const [h, dz, k = 1.2] of [[0.1, 0], [1.4, 0.4, 0.7], [0, 1.3]]) add({ x: door.x, y: door.y || 0, z: door.z + dz }, h, unit * k, () => (way ? walkAlong(0, goOut) : walkTo(mat, goOut)));
     if (inside.secret && Bag.ready(st.back, inside.i, Date.now())) {
       const [x, y, z] = lootSpot();
       add({ x, y: 0, z }, y, unit * 1.3, () => (way ? walkAlong(way.points.length - 1, pickUp) : walkTo({ x: Secrets.LOOT.x, z: Secrets.LOOT.z + 1.1 }, pickUp)));
@@ -828,7 +858,7 @@
       if (inside.walk || then === goOut || Math.hypot(p.x - inside.goal.x, p.z - inside.goal.z) < 1) then();
       if (!inside) return;
     }
-    roomFx(dt);
+    roomFx(dt); placeExit();
     glints.begin();
     for (const sp of roomSpots()) if (!inside.used || inside.used.spot !== sp) glints.at(sp.at[0], sp.at[1] + (inside.secret ? 0.5 : 0.2), sp.at[2], inside.t);
     glints.end();
@@ -1258,7 +1288,7 @@
       const c = Interact.local(at, 0, -8), p = Interact.local(at, 1.2, -5);
       camp.perch(p.x, World.ground(camp.island, c.x, c.z) + 0.12, p.z, Math.atan2(c.x - p.x, c.z - p.z), act.pose);
     } else if (act.pose === 'sit') faceWater();
-    outAct = Gestures.start(actor(camp.position), Gestures.SCENERY[camp.island.i], camp.island.i === 19 ? 0.55 : 0); outT = 0; Sound.pickup(); pressed();
+    outAct = Gestures.start(actor(camp.position), Gestures.SCENERY[camp.island.i], camp.island.i === 19 ? 0.55 : 0, { items: [] }); outT = 0; Sound.pickup(); pressed();
   };
   const go = (from, run) => {
     if (!from) { note('그쪽으로는 갈 수 없어요', ''); return; }
