@@ -337,6 +337,7 @@
   });
   const goAshore = () => {
     const s = nearIsland(); if (!s || shore) return;
+    Secrets.shuffle(s.i); // 비밀 공간 입구는 내릴 때마다 자리가 바뀐다
     stopFishing(); letGo(); openSheet(false); openMap(false); boat.speed = 0; boat.turn = 0; recenter(); cam.clearViewOffset();
     // 연꽃섬은 꽃잎 섬의 좁은 길에 갇히지 않게 가운데 섬의 꽃잎 사이로 내린다
     let from = boat;
@@ -1067,7 +1068,8 @@
     const away = [...doorsOf(i), Secrets.door(i)].filter(Boolean), from = camp.position;
     const ground = (x, z) => World.ground(camp.island, x, z), good = (x, z) => Specialty.flat(x, z, ground);
     let at = spots[i];
-    if (!at || !camp.canStand(at.x, at.z) || !Specialty.straight(from, at, camp.canStand)) at = Specialty.spot(camp.island, from, camp.canStand, away, Math.random, good) || at;
+    // 옮겨 온 입구 앞에 남은 것은 새로 놓는다
+    if (!at || !camp.canStand(at.x, at.z) || !Specialty.straight(from, at, camp.canStand) || away.some(p => Math.hypot(at.x - p.x, at.z - p.z) < 2.5)) at = Specialty.spot(camp.island, from, camp.canStand, away, Math.random, good) || at;
     if (!at || !camp.canStand(at.x, at.z)) { barren = i; return; }
     spots[i] = at;
     const g = Specialty.model(i); g.position.set(at.x, surface(at.x, at.z, ground(at.x, at.z)), at.z); g.scale.setScalar(1.25); scene.add(g);

@@ -305,7 +305,11 @@ const Secrets = (() => {
       () => vine(0xd8603a, [0xf2b03a, 0xc8301c]),
       () => { cave(0x6b5a48, 0x7d6a54, 0xffc050); B(0xf7f1e3, 0.9, 0.2, 0.12, 0, 2.65, 0.3, 0.5); B(0xf7f1e3, 0.9, 0.2, 0.12, 0, 2.65, 0.3, -0.5); S(0xf7f1e3, 0.32, 0, 2.75, 0.42); },
       () => { gate(0xcfa15c, 0xb8874e); for (const x of [-1.9, 1.9]) add(g, new T.ConeGeometry(0.9, 0.8, 10), L(0xeacb88), x, 0.4, 0.2); },
-      () => { C(0xf2e8d5, 1.2, 1.5, 2.6, 0, 1.3, -1.2); add(g, new T.SphereGeometry(2.6, 14, 7, 0, 6.283, 0, 1.6), L(0xd8413f, { emissive: 0x501010 }), 0, 2.5, -1.2, m => { m.scale.y = 0.7; }); for (let j = 0; j < 5; j++) S(0xffffff, 0.28, Math.cos(j * 1.26) * 1.7, 3.8, Math.sin(j * 1.26) * 1.7 - 1.2); hole(0, 0.7); },
+      () => { C(0xf2e8d5, 1.2, 1.5, 2.6, 0, 1.3, -1.2); add(g, new T.SphereGeometry(2.6, 14, 7, 0, 6.283, 0, 1.6), L(0xd8413f, { emissive: 0x501010 }), 0, 2.5, -1.2, m => { m.scale.y = 0.7; }); for (let j = 0; j < 5; j++) S(0xffffff, 0.28, Math.cos(j * 1.26) * 1.7, 3.8, Math.sin(j * 1.26) * 1.7 - 1.2);
+        // 문 구멍은 기둥(반지름 1.5)보다 앞에 낸다
+        const dark = new T.MeshBasicMaterial({ color: 0x140c0a });
+        add(g, new T.CircleGeometry(0.72, 20, 0, Math.PI), dark, 0, 0.95, 0.34, m => { m.scale.y = 1.2; }); add(g, new T.PlaneGeometry(1.44, 0.95), dark, 0, 0.48, 0.34);
+        add(g, new T.TorusGeometry(0.78, 0.11, 8, 20, Math.PI), L(0x8a5a34), 0, 0.95, 0.36, m => { m.scale.y = 1.2; }); for (const x of [-0.78, 0.78]) B(0x8a5a34, 0.22, 0.95, 0.22, x, 0.48, 0.36); },
       () => { cave(0x4a625c, 0x5c756c, 0x9fe0f0); for (let j = 0; j < 8; j++) add(g, new T.BoxGeometry(0.22, 2.6, 0.04), new T.MeshBasicMaterial({ color: j % 2 ? 0x9fe0f0 : 0xe4fbff, transparent: true, opacity: 0.6, depthWrite: false }), -0.9 + j * 0.26, 1.3, 0.55); },
       () => { gate(0xa5a296, 0x8fa06a); for (const [x, z, h] of [[-2.2, 0.3, 1.4], [2.3, -0.2, 2]]) { C(0xc9c2b2, 0.35, 0.4, h, x, h / 2, z, 8); } },
       // 넓은 바다: 과자 문, 별 고리, 시계 문, 김 서린 붉은 문, 생울타리 아치, 큰 조개, 세워 둔 책, 연꽃 아치
@@ -322,14 +326,31 @@ const Secrets = (() => {
     return g;
   };
   // 섬마다 입구 앞 자리
-  const fronts = new Map();
+  const fronts = new Map(), sites = new Map();
   const door = i => fronts.get(i) || null;
   const near = (i, p) => { const d = door(i); return !!d && Math.hypot(d.x - p.x, d.z - p.z) < 2.8; };
-  // 집, 나무, 바위를 피해 입구를 놓는다. 난수를 쓰지 않는다.
-  const place = (G, s, from, trunks, rocks) => {
+  // 입구를 한 자리(q)로 옮긴다: 모형, 비탈의 돌, 걷기를 막는 곳, 문 앞
+  const apply = (i, q) => {
+    const site = sites.get(i), { g, blocks, parts, height } = site, c = Math.cos(q.turn), n = Math.sin(q.turn);
+    g.position.set(q.p.x, q.p.y - 0.1, q.p.z); g.rotation.y = q.turn;
+    for (const m of g.children) if (m.userData.lay) m.position.y = m.userData.y0 + height(q.p.x + m.position.x * c + m.position.z * n, q.p.z - m.position.x * n + m.position.z * c) - q.p.y;
+    parts.forEach(([u, v], k) => blocks[k].position.set(q.p.x + u * c + v * n, q.p.y, q.p.z - u * n + v * c));
+    fronts.set(i, { ...q.front, hx: q.p.x, hz: q.p.z });
+    g.updateMatrixWorld(true); // 다음 장면을 그리기 전에도 옛 자리에 남지 않게
+    site.now = q;
+  };
+  const spotsFor = i => (sites.get(i) || { list: [] }).list;
+  // 섬에 내릴 때마다 지금과 다른 자리로 옮긴다
+  const shuffle = (i, rnd = Math.random) => {
+    const others = spotsFor(i).filter(q => q !== sites.get(i).now);
+    if (others.length) apply(i, others[Math.floor(rnd() * others.length)]);
+  };
+  // 집, 나무, 바위를 피해 입구를 놓는다. 난수를 쓰지 않는다. merge 는 입구 조각을 색깔끼리 합친다.
+  const place = (G, s, from, trunks, rocks, merge) => {
+    const solid = list => list.filter(o => o.isGroup || o.isMesh).map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r || (o.isGroup ? 5 : 2) }));
     const blocked = [
       ...trunks.map(t => ({ x: t[0], z: t[2], r: t[3] })), ...rocks.map(t => ({ x: t[0], z: t[2], r: Math.max(t[3], t[5]) })),
-      ...G.children.slice(from).filter(o => o.isGroup || o.isMesh).map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r || (o.isGroup ? 5 : 2) })),
+      ...solid(G.children.slice(from)),
     ];
     // 섬 가운데 건물(등대, 피라미드)과 겹치지 않게
     if (s.kind === 'light') blocked.push({ x: s.x, z: s.z, r: 8 });
@@ -343,15 +364,33 @@ const Secrets = (() => {
     for (const q of spots) { const v = fit(q.p.x, q.p.z, q.turn, parts, blocked, height); if (v < least) { least = v; best = q; } if (!v) break; }
     if (!best) return;
     const g = mouth(s.i);
-    g.position.set(best.p.x, best.p.y - 0.1, best.p.z); g.rotation.y = best.turn; g.userData.r = 2.1; G.add(g);
-    const c = Math.cos(best.turn), n = Math.sin(best.turn), at = m => ({ x: best.p.x + m.x * c + m.z * n, z: best.p.z - m.x * n + m.z * c });
-    for (const m of g.children) if (m.userData.lay) { const q = at(m.position); m.position.y += height(q.x, q.z) - best.p.y; }
-    // 밀밭의 밀 포기는 입구 안에 남기지 않는다
-    if (s.kind === 'mill') for (const o of G.children.slice(from)) if (!o.isGroup && !o.isMesh && Math.hypot(o.position.x - best.p.x, o.position.z - best.p.z) < 4.5) G.remove(o);
+    // 비탈에 놓는 돌은 따로 두고 나머지는 합친다. live 는 섬 지형과 합치지 말라는 표시.
+    for (const m of g.children) if (m.userData.lay) { m.userData.y0 = m.position.y; m.userData.live = true; }
+    if (merge) merge(g, 0);
+    g.traverse(m => { m.userData.live = true; });
+    g.userData.r = 2.1; G.add(g);
     // 언덕은 뚫고 지나가지 못한다 (빈 묶음의 r 로 걷기를 막는다)
-    for (const [u, v, r] of parts) { const block = new THREE.Group(); block.position.set(best.p.x + u * c + v * n, best.p.y, best.p.z - u * n + v * c); block.userData.r = r; G.add(block); }
-    fronts.set(s.i, { ...best.front, hx: best.p.x, hz: best.p.z });
+    const blocks = parts.map(([, , r]) => { const block = new THREE.Group(); block.userData.r = r; G.add(block); return block; });
+    sites.set(s.i, { g, blocks, parts, height, blocked, spots, best, list: [], now: null, mark: G.children.length, solid });
+    apply(s.i, best);
+    return g;
   };
-  return { ITEMS, LOOK, START, MAT, LOOT, icon, space, canStand, clean, mouth, mounds, fit, place, door, near };
+  // 섬에 다 놓은 뒤, 입구를 옮겨 둘 수 있는 자리를 모아 둔다
+  const settle = (G, s, trunks) => {
+    const site = sites.get(s.i);
+    if (!site) return;
+    const { blocked, spots, parts, height, best, mark, solid } = site, all = [...blocked, ...solid(G.children.slice(mark))];
+    const scored = spots.map(q => ({ q, v: q === best ? -1 : fit(q.p.x, q.p.z, q.turn, parts, all, height) })).sort((a, b) => a.v - b.v);
+    const list = [best];
+    // 좋은 자리가 모자라는 섬은 조금 덜 트인 곳까지 쓴다
+    for (const limit of [6, 30]) {
+      for (const { q, v } of scored) if (v <= limit && list.length < 8 && list.every(o => Math.hypot(o.p.x - q.p.x, o.p.z - q.p.z) > 10)) list.push(q);
+      if (list.length > 1) break;
+    }
+    site.list = list; site.now = best;
+    // 밀밭의 밀 포기는 입구 안에 남기지 않는다
+    if (s.kind === 'mill') for (const o of [...G.children]) if (!o.isGroup && !o.isMesh && list.some(q => Math.hypot(o.position.x - q.p.x, o.position.z - q.p.z) < 4.5)) G.remove(o);
+  };
+  return { ITEMS, LOOK, START, MAT, LOOT, icon, space, canStand, clean, mouth, mounds, fit, place, settle, shuffle, spotsFor, door, near };
 })();
 if (typeof module !== 'undefined') module.exports = Secrets;

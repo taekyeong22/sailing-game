@@ -33,6 +33,20 @@ const Sound = (() => {
   // 바로 전 곡은 빼고 고른다.
   const pick = (last, r = Math.random()) => { const i = Math.floor(r * (SONGS.length - (last < 0 ? 0 : 1))); return last >= 0 && i >= last ? i + 1 : i; };
   let tune = -1, at = 0, barAt = 0, heard = -9, timer = null, bus = null;
+  // 모닥불: 녹음(퍼블릭 도메인)을 피워 둔 동안 되풀이해 튼다. crackle() 이 끊기면 멈춘다.
+  let fireBuf = null, fireLoading = false, fire = null, fireHeard = -9;
+  const loadFire = () => {
+    if (fireLoading) return;
+    fireLoading = true;
+    fetch('src/campfire.mp3').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(data => new Promise((ok, no) => ctx.decodeAudioData(data, ok, no))).then(b => { fireBuf = b; })
+      .catch(() => { setTimeout(() => { fireLoading = false; }, 10000); }); // 못 받으면 잠시 뒤에 다시
+  };
+  const stopFire = () => {
+    if (!fire) return;
+    const { s, g, timer: t } = fire; fire = null; clearInterval(t);
+    if (ctx) { g.gain.setTargetAtTime(0, ctx.currentTime, 0.15); s.stop(ctx.currentTime + 0.6); }
+  };
   // 곡마다 따로 묶어 두었다가, 멈추면 예약해 둔 음까지 함께 끈다.
   const stopSong = () => {
     if (!timer) return;
@@ -71,7 +85,7 @@ const Sound = (() => {
   // 아이폰은 화면을 벗어났다 오면 손을 대야 소리를 다시 켜 주고, 켜졌다고 하면서 멈춰 있기도 한다.
   let away = false, tried = 0, lastT = 0, bound = false, backAt = 0, backT = 0;
   const rebuild = () => {
-    stopSong(); ctx.close().catch(() => {}); ctx = null; nextWave = 0; backAt = 0;
+    stopSong(); stopFire(); fireLoading = false; ctx.close().catch(() => {}); ctx = null; nextWave = 0; backAt = 0;
     api.start(); away = true; tried = 0; // 새로 만든 것도 시계가 가는지 확인한다
   };
   const revive = () => {
@@ -114,9 +128,12 @@ const Sound = (() => {
     SONGS, pick,
     crackle() {
       if (!ctx) return;
-      const n = ctx.sampleRate * 0.03, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 4;
-      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; g.gain.value = 0.08 + Math.random() * 0.14; s.connect(g).connect(seaBus); s.start();
+      fireHeard = ctx.currentTime;
+      if (!fireBuf) { loadFire(); return; }
+      if (fire) return;
+      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = fireBuf; s.loop = true;
+      g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(1.4, ctx.currentTime + 0.4); s.connect(g).connect(seaBus); s.start();
+      fire = { s, g, timer: setInterval(() => { if (ctx.currentTime - fireHeard > 1.5) stopFire(); }, 200) };
     },
     bite() { [8, 8].forEach((i, k) => pluck(SCALE[i], k * 0.14, 0.16, 0.8)); },
     update(t, speed, power) {

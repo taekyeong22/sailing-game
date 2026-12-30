@@ -494,9 +494,10 @@ const World = (() => {
         many(12, () => { const [x, y, z] = spot(s, 0.3, 0.9), k = 2 + rnd() * 3; rocks.push([x, y, z, k, k * 1.5, k, '#d6d1c6']); });
       }
       Houses.place(G, s, from, trunks, rocks);
-      if (typeof Secrets !== 'undefined') Secrets.place(G, s, from, trunks, rocks);
+      const mouth = typeof Secrets !== 'undefined' && Secrets.place(G, s, from, trunks, rocks, merge);
       if (typeof Scenery !== 'undefined') Scenery.place(G, s, from, trunks, rocks, pines, balls);
-      lands.push({ s, parts: [land, ...merge(G, from)] });
+      if (mouth) Secrets.settle(G, s);
+      lands.push({ s, mouth, parts: [land, ...merge(G, from), ...(mouth ? [mouth] : [])] });
     }
     const inst = (geo, list) => {
       const m = new T.InstancedMesh(geo, lambert(0xffffff), list.length), o = new T.Object3D();
@@ -507,7 +508,12 @@ const World = (() => {
     inst(new T.IcosahedronGeometry(1, 0), balls); inst(rockGeo, rocks);
     return { group: G, update: (t, night, at, sight) => {
       glow.emissiveIntensity = night * 1.6; anim.forEach(f => f(t, night));
-      for (const l of lands) { const near = Math.hypot(l.s.x - at.x, l.s.z - at.z) - l.s.r * 1.6 < sight; for (const m of l.parts) m.visible = near; }
+      for (const l of lands) {
+        const far = Math.hypot(l.s.x - at.x, l.s.z - at.z) - l.s.r * 1.6, near = far < sight;
+        for (const m of l.parts) m.visible = near;
+        // 입구의 잔 돌과 풀은 조각이 많아서 가까운 섬에서만 그린다
+        if (l.mouth) for (const m of l.mouth.children) if (m.userData.lay) m.visible = far < 80;
+      }
     } };
   };
 

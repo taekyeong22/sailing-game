@@ -47,3 +47,9 @@ test('입구 언덕은 문 앞을 막지 않고, 겹치거나 물에 걸치지 �
   assert.ok(Secrets.fit(0, 0, 0, parts, [], (x, z) => z < -1 ? 0 : 3) > 0); // 물
   assert.ok(Secrets.fit(0, 0, 0, parts, [], (x, z) => x < -3.5 ? 1 : 4) > 0); // 낭떠러지
 });
+
+test('입구를 옮길 자리가 없으면 그대로 두고, 모르는 섬은 문제가 없다', () => {
+  assert.deepStrictEqual(Secrets.spotsFor(99), []);
+  Secrets.shuffle(99, () => 0);
+  assert.strictEqual(Secrets.door(99), null);
+});
