@@ -59,29 +59,106 @@ const Animals = (() => {
   };
   // 다리(낮은 곳의 조각)를 기억해 두고 걸을 때 흔든다
   const build = i => {
-    const g = make(LIST[i][0]); g.scale.setScalar(SIZE); g.rotation.order = 'YXZ';
-    g.userData.legs = g.children.filter(m => m.userData.leg || (m.position.y < 0.3 && m.position.y > 0)).map(m => ({ m, y: m.position.y, z: m.position.z, k: Math.sign(m.position.x || 1) * Math.sign(m.position.z || 1) }));
+    const g = make(LIST[i][0]); g.scale.setScalar(SIZE); g.rotation.order = 'YXZ'; g.userData.kind = LIST[i][0];
+    g.userData.legs = g.children.filter(m => m.userData.leg || (m.position.y < 0.3 && m.position.y > 0 && m.geometry.type !== 'ConeGeometry')).map(m => ({ m, y: m.position.y, z: m.position.z, k: Math.sign(m.position.x || 1) * Math.sign(m.position.z || 1) }));
+    g.children.forEach(remember);
     return g;
   };
   const step = (g, phase, k = 1) => { for (const l of g.userData.legs) { const s = Math.sin(phase) * l.k * k; l.m.position.z = l.z + s * 0.12; l.m.position.y = l.y + Math.max(0, s) * 0.06; } };
+
+  // ---------- 몸짓: 몸, 머리, 꼬리, 귀, 다리를 따로 움직인다 ----------
+  // 납작한 동물과 서 있는 동물은 앉고 눕는 모양이 다르다
+  const LOW = ['turtle', 'crab', 'hermit', 'frog'], UPRIGHT = ['gull', 'penguin', 'parrot', 'owl', 'panda', 'monkey', 'bear'];
+  const body = kind => LOW.includes(kind) ? 'low' : UPRIGHT.includes(kind) ? 'up' : 'four';
+  // 이 높이와 앞쪽을 넘는 조각이 머리다. [9, 9] 는 머리를 따로 움직이지 않는다.
+  const CUT = { gull: [0.8, -9], otter: [0.6, 0.05], mouse: [0.6, 0.05], frog: [0.5, 0.15], deer: [1.15, 0.05], lamb: [0.7, 0.35], hedgehog: [9, 9], hermit: [9, 9], crab: [9, 9] };
+  const cut = kind => CUT[kind] || ({ low: [0.3, 0.4], up: [0.86, -9], four: [0.7, 0.05] })[body(kind)];
+  // 잠깐씩 하는 짓: every 초마다 len 초 동안 0 → 1 → 0
+  const burst = (t, every, len) => { const u = t % every; return u < len ? Math.sin(u / len * Math.PI) : 0; };
+  const STILL = { y: 0, rx: 0, rz: 0, sy: 1, sxz: 1, hx: 0, hy: 0, hz: 0, hdy: 0, hdz: 0, tx: 0, ty: 0, ear: 0, tuck: 0, sit: 0, walk: 0, step: 0 };
+  // what: walk, idle, sit, sleep, dance. phase 는 걸음걸이. shape 은 body() 의 값.
+  const pose = (what, t, phase, shape = 'four') => {
+    const o = { ...STILL, step: phase }, low = shape === 'low', up = shape === 'up';
+    if (what === 'walk') {
+      const s = Math.sin(phase), b = Math.abs(s);
+      Object.assign(o, { walk: 1, y: b * (low ? 0.05 : 0.11), rz: s * (up ? 0.14 : 0.08), rx: low ? 0 : Math.sin(phase * 2) * 0.045, sy: 0.96 + b * 0.07, sxz: 1.025 - b * 0.04,
+        hdy: -Math.cos(phase * 2) * 0.04, hz: -s * 0.07, ty: s * 0.7, ear: -b * 0.3 });
+    } else if (what === 'idle') {
+      Object.assign(o, { sy: 1 + Math.sin(t * 2.6) * 0.03, sxz: 1 - Math.sin(t * 2.6) * 0.012, hy: Math.sin(t * 1.3) * 0.5, hz: burst(t, 3.2, 1.4) * 0.26, ty: Math.sin(t * 7) * 0.55, ear: burst(t + 1, 1.6, 0.3) * 0.5 });
+    } else if (what === 'sit') {
+      Object.assign(o, { sit: 1, rx: low ? -0.1 : up ? -0.08 : -0.34, y: up ? -0.06 : -0.02, hx: low ? 0.05 : up ? 0.08 : 0.3, hy: Math.sin(t * 1.1) * 0.35,
+        ty: Math.sin(t * 5) * 0.7, tx: -0.5, sy: (low ? 0.94 : 1) + Math.sin(t * 2.6) * 0.025, ear: burst(t, 2.1, 0.3) * 0.45 });
+    } else if (what === 'sleep') {
+      const br = Math.sin(t * 1.8);
+      Object.assign(o, { tuck: 1, y: low ? -0.07 : -0.15, sy: (low ? 0.84 : 0.9) + br * 0.055, sxz: 1.06 - br * 0.02, hdy: low ? -0.12 : up ? -0.17 : -0.3, hdz: low ? 0 : 0.09,
+        hx: (low ? 0.15 : 0.28) + br * 0.03, hz: 0.28, tx: -0.55, ty: 0.9 + burst(t, 3, 0.6) * 0.5, ear: burst(t, 2.4, 0.3) * 0.5 });
+    } else if (what === 'dance') {
+      const s = Math.sin(t * 6), b = Math.abs(s);
+      Object.assign(o, { walk: 1, step: t * 12, y: b * 0.5, rz: s * 0.22, sy: 0.84 + b * 0.27, sxz: 1.14 - b * 0.2, hz: -s * 0.3, hx: -b * 0.15, ty: Math.sin(t * 12) * 0.8, ear: (1 - b) * 0.5 });
+    }
+    return o;
+  };
+  // 엎드렸을 때 땅에 묻히거나 뜨지 않게 동물마다 맞춘다
+  const BED = { squirrel: 0.06, rabbit: 0.08, fox: 0.08, penguin: 0.09, panda: 0.09, deer: -0.27, fennec: 0.06, hedgehog: 0.12, otter: 0.05, parrot: 0.15, hamster: 0.1, bear: 0.06, mouse: 0.07, owl: 0.05 };
+  // 자세가 바뀔 때 뚝 끊기지 않게, 바뀌기 직전의 모양에서 옮겨 간다
+  const fade = (from, to, k) => { const o = {}; for (const key in to) o[key] = key === 'step' ? to[key] : from[key] + (to[key] - from[key]) * k; return o; };
+  // 동물의 조각들 (꾸민 것 포함). 처음 본 모양을 기억해 두고 거기에서 움직인다.
+  const pieces = g => g.children.flatMap(c => (c.userData.deco ? c.children : [c]));
+  const remember = m => m.userData.rest || (m.userData.rest = { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.clone() });
+  const restore = m => { const r = m.userData.rest; if (r) { m.position.copy(r.p); m.quaternion.copy(r.q); m.scale.copy(r.s); } };
+  const rest = g => { pieces(g).forEach(restore); g.userData.anim = { what: null, k: 0, from: STILL, last: STILL }; g.scale.setScalar(SIZE); g.rotation.x = g.rotation.z = 0; };
+  // 한 장면의 몸짓을 입힌다. 몸의 높이, 기울기를 돌려준다.
+  const move = (g, what, t, phase, dt) => {
+    const T = THREE, u = g.userData, shape = body(u.kind), legs = new Set(u.legs.map(l => l.m));
+    const a = u.anim || (u.anim = { what, k: 1, from: STILL, last: STILL });
+    if (a.what !== what) { a.what = what; a.k = 0; a.from = a.last; }
+    a.k = Math.min(1, a.k + dt * 4);
+    const o = a.last = fade(a.from, pose(what, t, phase, shape), a.k);
+    const E = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, z, 'YXZ'));
+    const headQ = E(o.hx, o.hy, o.hz), tailQ = E(o.tx, o.ty, 0);
+    const neck = shape === 'low' ? new T.Vector3(0, 0.4, 0.4) : shape === 'up' ? new T.Vector3(0, 0.88, 0) : new T.Vector3(0, 0.72, 0.28), root = new T.Vector3(0, 0.55, -0.42);
+    const around = (m, pivot, q) => { m.position.sub(pivot).applyQuaternion(q).add(pivot); m.quaternion.premultiply(q); };
+    for (const m of pieces(g)) {
+      remember(m); restore(m);
+      const p = m.userData.rest.p;
+      if (legs.has(m)) {
+        const k = Math.sign(p.x || 1) * Math.sign(p.z || 1), s = Math.sin(o.step) * k * o.walk, front = p.z > 0;
+        m.position.z += s * 0.15; m.position.y += Math.max(0, s) * 0.1; m.quaternion.premultiply(E(-s * 0.4, 0, 0));
+        // 엎드리면 앞다리는 앞으로 뻗고, 뒷다리는 몸 밑에 접는다
+        m.scale.y *= 1 - 0.55 * o.tuck; m.position.z += (front ? 0.24 : -0.02) * o.tuck; m.position.y += 0.06 * o.tuck;
+        if (front && shape === 'four') m.quaternion.premultiply(E(Math.PI / 2 * o.tuck + 0.34 * o.sit, 0, 0));
+        // 앉으면 뒷다리를 눕혀 엉덩이를 붙인다
+        else if (!front && shape === 'four') { m.scale.y *= 1 - 0.5 * o.sit; m.quaternion.premultiply(E(Math.PI / 2 * o.sit, 0, 0)); m.position.z += 0.16 * o.sit; m.position.y += 0.06 * o.sit; }
+        continue;
+      }
+      const [cy, cz] = cut(u.kind), head = p.y > cy && p.z > cz;
+      if (head) {
+        // 뾰족한 귀는 따로 쫑긋거린다
+        if (shape === 'four' && p.y > 1.05 && m.geometry && m.geometry.type === 'ConeGeometry' && !m.parent.userData.deco) m.quaternion.multiply(E(-o.ear, 0, (p.x < 0 ? 1 : -1) * o.ear * 0.6));
+        around(m, neck, headQ); m.position.y += o.hdy; m.position.z += o.hdz;
+      } else if (p.z < -0.45) around(m, root, u.kind === 'otter' ? E(o.tx * 0.1, o.ty * 0.5, 0) : tailQ); // 수달의 긴 꼬리는 바닥에 둔다
+    }
+    g.scale.set(SIZE * o.sxz, SIZE * o.sy, SIZE * o.sxz);
+    return { ...o, y: o.y + (BED[u.kind] || 0) * o.tuck };
+  };
 
   // 배와 섬에 있는 동물을 관리한다
   const create = (scene, ship, camp) => {
     const T = THREE, { lerp } = Sim;
     let act = null, props = [], parts = null;
-    let pal = null, palI = -1, wild = null, wildI = -1, aboard = true, stuck = 0, phase = 0, walking = false, stride = 0, face = 0, lift = 0;
+    let pal = null, palI = -1, wild = null, wildI = -1, aboard = true, stuck = 0, phase = 0, walking = false, face = 0;
     const c = document.createElement('canvas'); c.width = c.height = 64;
     { const x = c.getContext('2d'); x.font = 'bold 52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#0f4152'; x.strokeText('z', 32, 32); x.fillStyle = '#fff'; x.fillText('z', 32, 32); }
     const tex = new T.CanvasTexture(c), zs = [0, 1, 2].map(() => { const s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); s.visible = false; scene.add(s); return s; });
     const drop = g => { if (!g) return; g.removeFromParent(); g.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); };
     const ground = (x, z) => World.ground(camp.island, x, z);
     const put = (g, x, z) => { g.position.set(x, ground(x, z), z); };
-    const toBoat = () => { if (!pal) return; ship.root.add(pal); pal.position.set(0, 0.85, 2.4); pal.rotation.set(0, 0, 0); step(pal, 0, 0); };
+    const toBoat = () => { if (!pal) return; rest(pal); ship.root.add(pal); pal.position.set(0, 0.85, 2.4); pal.rotation.set(0, 0, 0); step(pal, 0, 0); };
     const toShore = () => {
       if (!pal) return;
       scene.add(pal);
       const m = camp.position, p = ['follow', 'sit'].map(k => [slot(m, camp.heading, k), slot(m, camp.heading, k, -1)]).flat().find(q => camp.canStand(q.x, q.z)) || m;
-      put(pal, p.x, p.z); face = camp.heading; walking = false; stride = 0; lift = 0;
+      put(pal, p.x, p.z); face = camp.heading; walking = false;
     };
     // 섬의 동물은 뱃사공에게서 조금 떨어진 곳에 둔다
     const spawn = i => {
@@ -101,7 +178,7 @@ const Animals = (() => {
     const prop = () => { const g = new T.Group(); scene.add(g); props.push(g); return g; };
     const bit = (g, geo, color, x, y, z, opt) => World.add(g, geo, World.lambert(color, opt), x, y, z);
     const stop = () => {
-      if (!act) return;
+      if (!act) { if (pal) pal.scale.setScalar(SIZE); return; } // 숨 쉬던 크기를 되돌린다 (집 안의 친구가 베껴 간다)
       const a = act; act = null;
       camp.carry(false); camp.mount(0);
       if (POSE[a.name] && camp.pose === POSE[a.name]) camp.set('stand');
@@ -109,12 +186,13 @@ const Animals = (() => {
       props = [];
       if (parts) { for (const o of parts) { o.m.position.copy(o.p); o.m.quaternion.copy(o.q); } parts = null; }
       if (!pal) return;
-      pal.scale.setScalar(SIZE); pal.rotation.x = pal.rotation.z = 0; lift = 0;
+      pal.scale.setScalar(SIZE); pal.rotation.x = pal.rotation.z = 0;
       if (!aboard && !camp.canStand(pal.position.x, pal.position.z)) toShore();
     };
     const start = (name, data = {}) => {
       if (!pal) return false;
       stop();
+      if (!aboard) rest(pal); // 특기는 처음 모양에서 시작한다
       if (!aboard && POSE[name]) camp.set(POSE[name]);
       act = { name, t: 0, dur: LONG[name] || Infinity, ...data };
       if (name === 'hold') camp.carry(true);
@@ -277,6 +355,7 @@ const Animals = (() => {
           if (gap < 1.3) { const ux = gap ? gx / gap : 1, uz = gap ? gz / gap : 0, x = m.x + ux * 1.3, z = m.z + uz * 1.3; if (camp.canStand(x, z)) { wild.position.x = x; wild.position.z = z; } }
           if (near) wild.rotation.y = Math.atan2(m.x - wild.position.x, m.z - wild.position.z);
           wild.position.y = ground(wild.position.x, wild.position.z) + Math.max(0, Math.sin(t * 2.2)) * (near ? 0.18 : 0.04);
+          move(wild, 'idle', t + 2, 0, dt);
         }
         zs.forEach(z => { z.visible = false; });
         if (!pal) return;
@@ -285,8 +364,9 @@ const Animals = (() => {
           if (act) { act.t += dt; if (act.t >= act.dur) stop(); }
           // 낚시할 때는 찌가 있는 뱃전 쪽을 본다
           pal.rotation.y = fishing ? -Math.PI / 2 : Math.sin(t * 0.4) * 0.3;
-          pal.position.y = 0.85 + Math.abs(Math.sin(t * (act ? 8 : 2))) * (act ? 0.16 : 0.04);
-          pal.rotation.z = act ? Math.sin(t * 9) * 0.14 : 0;
+          const o = move(pal, fishing ? 'sit' : 'idle', t, 0, dt);
+          pal.position.y = 0.85 + o.y + (act ? Math.abs(Math.sin(t * 8)) * 0.16 : 0);
+          pal.rotation.x = o.rx; pal.rotation.z = act ? Math.sin(t * 9) * 0.14 : o.rz;
           return;
         }
         const m = camp.position, p = pal.position, soft = r => 1 - Math.exp(-dt * r);
@@ -298,7 +378,7 @@ const Animals = (() => {
         if (!camp.canStand(to.x, to.z)) to = { x: m.x, z: m.z };
         const d = Math.hypot(to.x - p.x, to.z - p.z);
         walking = gait(walking, d, what === 'follow' ? 0.9 : 0.35);
-        let moved = false, want = pal.rotation.y, tiltX = 0, tiltZ = 0, up = 0;
+        let moved = false, want = pal.rotation.y;
         if (walking) {
           const v = pace(d), n = Rest.walk(p, to, dt, camp.canStand, v);
           moved = n.moving;
@@ -307,21 +387,20 @@ const Animals = (() => {
           stuck = moved || d < 0.2 ? 0 : stuck + dt;
           if (stuck > 1.2 || d > 25) { p.x = to.x; p.z = to.z; stuck = 0; }
         }
-        stride += ((moved ? 1 : 0) - stride) * soft(8);
-        step(pal, phase, stride);
         const y = ground(p.x, p.z);
+        let doing = moved ? 'walk' : 'idle';
         if (!walking) {
           if (what === 'follow') want = Math.atan2(m.x - p.x, m.z - p.z);
-          else if (what === 'sleep') { want = camp.heading; tiltZ = 1.15; up = 0.22 + Math.sin(t * 1.6) * 0.02; }
-          else if (what === 'dance') { want = Math.atan2(m.x - p.x, m.z - p.z) + Math.sin(t * 3) * 0.9; tiltZ = Math.sin(t * 6) * 0.22; up = Math.abs(Math.sin(t * 6)) * 0.45; }
-          else if (what === 'watch' && bobber) { want = Math.atan2(bobber.x - p.x, bobber.z - p.z); tiltX = -0.18; up = 0.04; }
-          else { want = camp.heading; tiltX = -0.12; up = Math.sin(t * 2) * 0.015; }
+          else if (what === 'sleep') { doing = 'sleep'; want = camp.heading; }
+          else if (what === 'dance') { doing = 'dance'; want = Math.atan2(m.x - p.x, m.z - p.z) + Math.sin(t * 3) * 0.9; }
+          else if (what === 'watch' && bobber) { doing = 'sit'; want = Math.atan2(bobber.x - p.x, bobber.z - p.z); }
+          else { doing = 'sit'; want = camp.heading; }
         }
+        const o = move(pal, doing, t, phase, dt);
         pal.rotation.y = turn(pal.rotation.y, want, soft(9));
-        pal.rotation.x += (tiltX - pal.rotation.x) * soft(16); pal.rotation.z += (tiltZ - pal.rotation.z) * soft(16);
-        lift += (up - lift) * soft(16);
-        p.y = y + lift + Math.abs(Math.sin(phase)) * 0.035 * stride;
-        if (what === 'sleep' && !walking) zs.forEach((z, i) => { const k = (t * 0.35 + i / 3) % 1; z.visible = true; z.position.set(p.x + Math.sin(k * 5 + i) * 0.2, y + 0.9 + k * 1.4, p.z); z.scale.setScalar(0.25 + k * 0.35); z.material.opacity = Math.sin(k * Math.PI); });
+        pal.rotation.x = o.rx; pal.rotation.z = o.rz;
+        p.y = y + o.y;
+        if (what === 'sleep' && !walking) zs.forEach((z, i) => { const k = (t * 0.35 + i / 3) % 1; z.visible = true; z.position.set(p.x + Math.sin(k * 5 + i) * 0.2, y + 0.8 + k * 1.4, p.z); z.scale.setScalar(0.25 + k * 0.35); z.material.opacity = Math.sin(k * Math.PI); });
       },
     };
   };
@@ -343,6 +422,6 @@ const Animals = (() => {
     return pics;
   };
 
-  return { LIST, eul, turn, gait, pace, clean, mode, slot, make, create, pictures };
+  return { LIST, eul, turn, gait, pace, clean, mode, slot, body, pose, fade, move, make, create, pictures };
 })();
 if (typeof module !== 'undefined') module.exports = Animals;
