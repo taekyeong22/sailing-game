@@ -52,3 +52,9 @@ test('몸짓은 24종에 모두 값이 있고, 바뀔 때 이어진다', () => {
   assert.strictEqual(Animals.fade(a, b, 0).y, a.y);
   assert.strictEqual(Animals.fade(a, b, 1).y, b.y);
 });
+test('섬의 동물 24종은 모두 자기 행동이 있다', () => {
+  for (const [kind] of Animals.LIST) {
+    const [dur, speed] = Animals.HABIT[kind] || [];
+    assert.ok(dur > 0 && speed > 0, kind);
+  }
+});

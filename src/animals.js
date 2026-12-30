@@ -139,7 +139,62 @@ const Animals = (() => {
       } else if (p.z < -0.45) around(m, root, u.kind === 'otter' ? E(o.tx * 0.1, o.ty * 0.5, 0) : tailQ); // 수달의 긴 꼬리는 바닥에 둔다
     }
     g.scale.set(SIZE * o.sxz, SIZE * o.sy, SIZE * o.sxz);
+    g.rotation.x = o.rx; g.rotation.z = o.rz;
     return { ...o, y: o.y + (BED[u.kind] || 0) * o.tuck };
+  };
+
+  // ---------- 섬에 사는 동물의 각자 행동 ----------
+  // [행동 시간(초), 거니는 빠르기]
+  const HABIT = {
+    cat: [6, 1.1], squirrel: [5, 1.8], dog: [4, 1.6], turtle: [9, 0.4], rabbit: [4.5, 1.6], fox: [4, 1.4], crab: [5, 0.8], gull: [7, 0.9],
+    penguin: [4, 0.7], panda: [4, 0.7], deer: [7, 0.9], parrot: [4, 0.9], fennec: [5, 1.4], hedgehog: [5, 0.6], otter: [4.5, 1.2], monkey: [4, 1.5],
+    hamster: [6, 1.3], bear: [8, 0.8], mouse: [4, 2.4], capybara: [9, 0.7], lamb: [7, 0.8], hermit: [6, 0.5], owl: [5, 0.6], frog: [4.5, 1],
+  };
+  // 행동 s 초째의 모습을 입힌다. 시작한 자리에서 옮길 거리(dx, dz), 떠 있는 높이(lift), 방향(yaw)을 돌려준다.
+  const habit = (g, kind, s, t, dt) => {
+    const T = THREE, P = Math.PI, dur = HABIT[kind][0], u = Math.min(1, s / dur);
+    const env = Math.min(1, s * 2, (dur - s) * 2), k = Math.max(0, env); // 시작과 끝을 부드럽게
+    const hop = (n, h) => Math.abs(Math.sin(u * P * n)) * h * k;
+    const out = { dx: 0, dz: 0, lift: 0, yaw: 0 };
+    let what = 'idle', phase = 0;
+    if (kind === 'cat' || kind === 'hamster' || kind === 'bear' || kind === 'squirrel') what = 'sit';
+    if (kind === 'turtle' || kind === 'capybara') what = 'sleep';
+    if (['dog', 'crab', 'mouse', 'deer', 'lamb'].includes(kind)) { what = 'walk'; phase = s * (kind === 'deer' || kind === 'lamb' ? 2 : 14); }
+    if (kind === 'squirrel' && u < 0.35) what = 'idle';
+    const o = move(g, what, t, phase, dt), shape = body(kind);
+    const legs = new Set(g.userData.legs.map(l => l.m)), neck = shape === 'low' ? new T.Vector3(0, 0.4, 0.4) : shape === 'up' ? new T.Vector3(0, 0.88, 0) : new T.Vector3(0, 0.72, 0.28);
+    const head = (x, y, z) => {
+      const q = new T.Quaternion().setFromEuler(new T.Euler(x * k, y * k, z * k, 'YXZ')), [cy, cz] = cut(kind);
+      for (const m of pieces(g)) { const p = m.userData.rest.p; if (!legs.has(m) && p.y > cy && p.z > cz) { m.position.sub(neck).applyQuaternion(q).add(neck); m.quaternion.premultiply(q); } }
+    };
+    const paws = fn => { for (const m of legs) { const p = m.userData.rest.p; if (p.z > 0) fn(m, Math.sign(p.x || 1)); } };
+    const squash = (sy, sxz) => g.scale.set(g.scale.x * (1 + (sxz - 1) * k), g.scale.y * (1 + (sy - 1) * k), g.scale.z * (1 + (sxz - 1) * k));
+    // 몸 가운데(높이 h)를 축으로 굴러도 땅에 묻히지 않게
+    const spin = (axis, a, h) => { g.rotation[axis] += a; out.lift += h * (1 - Math.cos(a)); };
+    const lick = 0.5 + 0.5 * Math.sin(s * 6);
+    if (kind === 'cat') { head(0.3 + lick * 0.25, 0.25, 0.25); paws((m, side) => { if (side > 0) { m.position.y += (0.3 + lick * 0.08) * k; m.position.z += 0.2 * k; m.rotation.x -= 1.7 * k; } }); }
+    if (kind === 'squirrel') { if (u < 0.35) out.lift += hop(4 / 0.35, 0.35); else head(0.3 + lick * 0.15, 0, 0); }
+    if (kind === 'dog') { const a = s * 5; out.yaw = a; out.dx = Math.sin(a) * 0.3 * k; out.dz = Math.cos(a) * 0.3 * k; head(0, -0.6, 0); }
+    if (kind === 'rabbit') { out.lift += hop(7, 0.5); out.dx = Math.sin(u * P * 2) * 0.7 * k; out.yaw = Math.cos(u * P * 2) > 0 ? 1.2 : -1.2; }
+    if (kind === 'fox') { const j = u < 0.35 ? 0 : Math.max(0, Math.sin(Math.min(1, (u - 0.35) / 0.35) * P)); if (u < 0.35) squash(0.8, 1.08); out.lift += j * 0.8; const dive = Math.max(0, Math.min(1, (u - 0.52) / 0.07, (0.88 - u) / 0.07)); g.rotation.x += (dive * 0.8 - j * 0.3 * (1 - dive)) * k; }
+    if (kind === 'crab') out.dx = Math.sin(s * 2.4) * 0.8 * k;
+    if (kind === 'gull') { const a = u * P * 4, up = Math.max(0, Math.min(1, s, (dur - s) * 0.8)); out.dx = Math.sin(a) * 1.3 * up; out.dz = (Math.cos(a) - 1) * 0.8 * up; out.lift += up * (1.3 + Math.sin(a * 2) * 0.15); out.yaw = a + P / 2 * up; g.rotation.z += 0.25 * up; for (const m of legs) { m.scale.y *= 1 - 0.7 * up; m.position.y += 0.15 * up; } }
+    if (kind === 'penguin') { const j = Math.min(1, s * 2, (dur - s) * 2); g.rotation.x += 1.35 * j; out.lift += 0.2 * j; out.dz = Math.sin(u * P) * 1.1; }
+    if (kind === 'panda') spin('x', Math.min(1, u * 1.2) * P * 4, 0.42);
+    if (kind === 'otter') spin('z', Math.min(1, u * 1.2) * P * 4, 0.25);
+    if (kind === 'monkey') { const j = Math.max(0, Math.min(1, (u * 3) % 1.5)); if (u < 1) { out.lift += Math.sin(j * P) * 0.8; spin('x', -j * P * 2, 0.42); } }
+    if (kind === 'deer' || kind === 'lamb') { head(kind === 'deer' ? 1.1 : 0.7, Math.sin(s * 1.3) * 0.2, 0); }
+    if (kind === 'parrot') { out.lift += hop(10, 0.3); g.rotation.z += Math.sin(s * 14) * 0.25 * k; }
+    if (kind === 'fennec') { head(0.55, 0, 0); paws((m, side) => { const d = Math.max(0, Math.sin(s * 14) * side); m.position.y += d * 0.15 * k; m.position.z += (0.12 + d * 0.1) * k; m.rotation.x -= d * 1.2 * k; }); g.rotation.x += 0.15 * k; }
+    if (kind === 'hedgehog') { squash(1.15, 0.8); g.rotation.x += 0.5 * k; }
+    if (kind === 'hamster') { head(0.15 + lick * 0.1, 0, 0); squash(1, 1 + Math.abs(Math.sin(s * 7)) * 0.14); }
+    if (kind === 'bear') head(0.35 + Math.sin(s * 1.5) * 0.15, 0, 0.2);
+    if (kind === 'mouse') { out.dx = Math.max(-1, Math.min(1, Math.sin(s * 3) * 2)) * 0.6 * k; out.yaw = Math.cos(s * 3) > 0 ? P / 2 : -P / 2; }
+    if (kind === 'hermit') { squash(0.7, 1.05); out.lift -= 0.12 * k; }
+    if (kind === 'owl') head(0, u * P * 4 / (k || 1), 0);
+    if (kind === 'frog') { if (u < 0.6) out.lift += hop(5, 0.5); else squash(1 + Math.sin(s * 12) * 0.12, 1.08); }
+    out.y = o.y; out.rx = o.rx; out.rz = o.rz;
+    return out;
   };
 
   // 배와 섬에 있는 동물을 관리한다
@@ -160,6 +215,51 @@ const Animals = (() => {
       const m = camp.position, p = ['follow', 'sit'].map(k => [slot(m, camp.heading, k), slot(m, camp.heading, k, -1)]).flat().find(q => camp.canStand(q.x, q.z)) || m;
       put(pal, p.x, p.z); face = camp.heading; walking = false;
     };
+    // 섬 동물이 지금 하는 일: 거닐기와 제 행동을 번갈아 한다. home 둘레를 벗어나지 않는다.
+    let life = null;
+    const roam = (t, dt) => {
+      const m = camp.position, q = wild.position, kind = wild.userData.kind, [dur, speed] = HABIT[kind], soft = r => 1 - Math.exp(-dt * r);
+      const d = Math.hypot(q.x - m.x, q.z - m.z);
+      const closing = life.d - d > 0.01 && d < 30;
+      life.wait = closing ? 0.6 : Math.max(0, life.wait - dt); life.d = d;
+      life.met = d < (life.met ? 6 : 4.4);
+      if (life.met || life.wait > 0) { // 뱃사공이 가까우면 멈추고 쳐다본다
+        const o = move(wild, 'idle', t + 2, 0, dt);
+        life.lift *= Math.exp(-dt * 6); life.rx *= Math.exp(-dt * 6); life.rz *= Math.exp(-dt * 6); life.mode = 'rest'; life.s = 0;
+        wild.rotation.x += life.rx; wild.rotation.z += life.rz;
+        wild.rotation.y = turn(wild.rotation.y, Math.atan2(m.x - q.x, m.z - q.z), soft(9));
+        q.y = ground(q.x, q.z) + o.y + life.lift + Math.max(0, Math.sin(t * 2.2)) * 0.12;
+        return;
+      }
+      life.s += dt;
+      if (life.mode === 'act' && life.s >= dur) { life.mode = 'rest'; life.s = 0; life.rx = life.rz = 0; }
+      if (life.mode === 'rest' && life.s > 0.8) { // 새로 거닐 곳
+        for (let n = 0; n < 8; n++) {
+          const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * 2, x = life.home.x + Math.sin(a) * r, z = life.home.z + Math.cos(a) * r;
+          if (camp.canStand(x, z)) { life.goal = { x, z }; life.mode = 'walk'; life.s = 0; delete q.way; break; }
+        }
+      }
+      if (life.mode === 'walk') {
+        const n = Rest.walk(q, life.goal, dt, camp.canStand, speed);
+        if (n.moving) { wild.rotation.y = turn(wild.rotation.y, Math.atan2(n.x - q.x, n.z - q.z), soft(9)); q.x = n.x; q.z = n.z; life.phase += dt * speed * 6; }
+        else { life.mode = 'act'; life.s = 0; life.at = { x: q.x, z: q.z, ry: wild.rotation.y }; }
+      }
+      if (life.mode === 'act') {
+        const h = habit(wild, kind, life.s, t, dt), at = life.at;
+        const c = Math.cos(at.ry), s = Math.sin(at.ry), x = at.x + h.dx * c + h.dz * s, z = at.z - h.dx * s + h.dz * c;
+        if (camp.canStand(x, z)) { q.x = x; q.z = z; }
+        // 토끼와 생쥐는 방향을 바꿀 때 돌아서고, 나머지는 그대로 돈다
+        wild.rotation.y = kind === 'rabbit' || kind === 'mouse' ? turn(wild.rotation.y, at.ry + h.yaw, soft(15)) : at.ry + h.yaw;
+        life.lift = h.lift;
+        // 하다가 멈추면 이 기울기에서 서서히 선다
+        life.rx = turn(0, wild.rotation.x - h.rx, 1); life.rz = turn(0, wild.rotation.z - h.rz, 1);
+        q.y = ground(q.x, q.z) + h.y + h.lift;
+        return;
+      }
+      const o = move(wild, life.mode === 'walk' ? 'walk' : 'idle', t + 2, life.phase, dt);
+      life.lift *= Math.exp(-dt * 6);
+      q.y = ground(q.x, q.z) + o.y + life.lift;
+    };
     // 섬의 동물은 뱃사공에게서 조금 떨어진 곳에 둔다
     const spawn = i => {
       if (i === palI) return;
@@ -168,6 +268,7 @@ const Animals = (() => {
       let p = null;
       for (const r of [6, 5, 7, 4]) { for (const d of [0.5, -0.5, 1.1, -1.1, 0, 1.8, -1.8, 2.6]) { const x = m.x + Math.sin(a + d) * r, z = m.z + Math.cos(a + d) * r; if (camp.canStand(x, z)) { p = { x, z }; break; } } if (p) break; }
       p = p || m; put(wild, p.x, p.z);
+      life = { home: { x: p.x, z: p.z }, mode: 'rest', s: 0, phase: 0, lift: 0, goal: null, at: null, met: false, rx: 0, rz: 0, d: 0, wait: 0 };
     };
     // ---------- 눌러서 하는 동작과 특기 ----------
     // 계속 이어지는 동작: 그만둘 때까지 걷거나 앉아도 유지된다
@@ -341,7 +442,7 @@ const Animals = (() => {
       get pal() { return pal; },
       get palIndex() { return palI; },
       // 함께하기: 섬의 동물이 친구가 된다
-      adopt() { if (!wild) return; stop(); drop(pal); pal = wild; palI = wildI; wild = null; wildI = -1; },
+      adopt() { if (!wild) return; stop(); rest(wild); drop(pal); pal = wild; palI = wildI; wild = null; wildI = -1; },
       // 아직 따라오지 않는 섬 동물까지의 거리
       get wildIndex() { return wildI; },
       get wildPosition() { return wild ? wild.position : null; },
@@ -349,13 +450,11 @@ const Animals = (() => {
       distance() { return wild ? Math.hypot(wild.position.x - camp.position.x, wild.position.z - camp.position.z) : Infinity; },
       update(t, dt, fishing, bobber) {
         if (wild) {
-          const m = camp.position, near = this.distance() < 9;
+          const m = camp.position;
           // 뱃사공과 겹치지 않게 살짝 비켜선다
           const gx = wild.position.x - m.x, gz = wild.position.z - m.z, gap = Math.hypot(gx, gz);
           if (gap < 1.3) { const ux = gap ? gx / gap : 1, uz = gap ? gz / gap : 0, x = m.x + ux * 1.3, z = m.z + uz * 1.3; if (camp.canStand(x, z)) { wild.position.x = x; wild.position.z = z; } }
-          if (near) wild.rotation.y = Math.atan2(m.x - wild.position.x, m.z - wild.position.z);
-          wild.position.y = ground(wild.position.x, wild.position.z) + Math.max(0, Math.sin(t * 2.2)) * (near ? 0.18 : 0.04);
-          move(wild, 'idle', t + 2, 0, dt);
+          roam(t, dt);
         }
         zs.forEach(z => { z.visible = false; });
         if (!pal) return;
@@ -422,6 +521,6 @@ const Animals = (() => {
     return pics;
   };
 
-  return { LIST, eul, turn, gait, pace, clean, mode, slot, body, pose, fade, move, make, create, pictures };
+  return { LIST, eul, turn, gait, pace, clean, mode, slot, body, pose, fade, move, HABIT, habit, make, create, pictures };
 })();
 if (typeof module !== 'undefined') module.exports = Animals;
