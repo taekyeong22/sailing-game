@@ -972,7 +972,7 @@
     if (open2(nx, nz)) { other.x = nx; other.z = nz; } else { other.heading += dt * 0.9; other.dodge = 3; }
     // 두 배가 겹치지 않게 내 배를 살짝 밀어낸다
     if (dist < 9 && dist > 0.1) { const k = (9 - dist) / dist; boat.x += (boat.x - other.x) * k; boat.z += (boat.z - other.z) * k; boat.speed *= Math.exp(-dt * 2); }
-    other.g.position.set(other.x, Sim.waveHeight(other.x, other.z, clock, amp) - 0.1, other.z);
+    other.g.position.set(other.x, World.seaHeight(other.x, other.z, clock, amp) - 0.1, other.z);
     other.g.rotation.set(Math.sin(clock * 0.9) * 0.03, other.heading, Math.sin(clock * 0.7) * 0.04);
   };
   // ---------- 바다 이벤트 ----------
@@ -992,7 +992,7 @@
       scene.add(happen.group);
       if (happen.id === 'crate') note('떠다니는 상자가 보여요', '상자를 누르면 열어 볼 수 있어요.', true);
     }
-    if (happen && sea3.now) happen.update({ t: clock, age: sea3.now.age, dur: sea3.now.dur, boat, water: (x, z) => Sim.waveHeight(x, z, clock, amp), open: open2, perch: ship.perch });
+    if (happen && sea3.now) happen.update({ t: clock, age: sea3.now.age, dur: sea3.now.dur, boat, water: (x, z) => World.seaHeight(x, z, clock, amp), open: open2, perch: ship.perch });
   };
   // 갈매기를 누르면 날아가고, 상자를 누르면 연다
   const seaTap = (x, y) => {
@@ -1389,7 +1389,7 @@
       const before = angler.state, now = angler.tick(dt);
       if (before !== now) { if (now === 'bite') { say('입질이 왔어요!', '지금 당기세요.'); Sound.bite(); } else settle(); }
     }
-    if (angler) { const bite = angler.state === 'bite'; bobber.position.y = Sim.waveHeight(bobber.position.x, bobber.position.z, clock, amp) - (bite ? 0.35 + Math.abs(Math.sin(clock * 14)) * 0.2 : 0); }
+    if (angler) { const bite = angler.state === 'bite'; bobber.position.y = World.seaHeight(bobber.position.x, bobber.position.z, clock, amp) - (bite ? 0.35 + Math.abs(Math.sin(clock * 14)) * 0.2 : 0); }
     camp.update(clock, dt);
     // 일어나거나 걸으면 동작을 그만둔다. camp 이 팔을 되돌린 뒤에 움직인다.
     if (outAct) { if (camp.perched) outAct.update(outT += dt); else endAct(); }
@@ -1426,7 +1426,7 @@
     }
     for (const b of bottles) {
       if (!b.mesh.visible) continue;
-      const y = Sim.waveHeight(b.x, b.z, clock, amp); b.mesh.position.y = y - 0.1; b.mesh.rotation.set(Math.sin(clock + b.i) * 0.2, clock * 0.3 + b.i, Math.cos(clock * 0.8 + b.i) * 0.2); b.beam.material.opacity = 0.16 + Math.sin(clock * 2 + b.i) * 0.06;
+      const y = World.seaHeight(b.x, b.z, clock, amp); b.mesh.position.y = y - 0.1; b.mesh.rotation.set(Math.sin(clock + b.i) * 0.2, clock * 0.3 + b.i, Math.cos(clock * 0.8 + b.i) * 0.2); b.beam.material.opacity = 0.16 + Math.sin(clock * 2 + b.i) * 0.06;
       if (playing && Math.hypot(b.x - boat.x, b.z - boat.z) < 7.5) { b.mesh.visible = false; st.bot.push(b.i); note('병 속의 편지', b.text); Sound.pickup(); count(); pop = 1; save(); }
     }
     if (playing && !st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length) { st.done = true; note('바다를 모두 만났습니다', '바다 위로 풍등이 떠오릅니다. 이제 마음껏 떠다니세요.'); Sound.arrive(); release(); save(); }
@@ -1436,7 +1436,7 @@
     if (far > 1400) { const p = (far - 1400) * 0.4 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.', true); } } else if (far < 1000) warned = false;
 
     // 배를 파도에 얹기
-    const sn = Math.sin(boat.heading), cs = Math.cos(boat.heading), H = (x, z) => Sim.waveHeight(boat.x + x * cs + z * sn, boat.z - x * sn + z * cs, clock, amp);
+    const sn = Math.sin(boat.heading), cs = Math.cos(boat.heading), H = (x, z) => World.seaHeight(boat.x + x * cs + z * sn, boat.z - x * sn + z * cs, clock, amp);
     const hb = H(0, 4), hs = H(0, -4), hl = H(1.7, 0), hr = H(-1.7, 0), rel = wrap(wind.angle - boat.heading);
     fwd.set(sn * 8, hb - hs, cs * 8).normalize(); rgt.set(cs * 3.4, (hl - hr) * 0.8, -sn * 3.4).normalize(); up.crossVectors(fwd, rgt).normalize(); rgt.crossVectors(up, fwd); mtx.makeBasis(rgt, up, fwd); quat.setFromRotationMatrix(mtx);
     const heel = calm ? 0 : -Math.sin(rel) * boat.sail * wind.power * 0.17 + boat.turn * boat.speed * 0.012;
@@ -1468,7 +1468,7 @@
     if (!calm) orbit += dt * 0.035;
     const tall = innerWidth < innerHeight, a = playing ? boat.heading + Math.PI + yaw : -2.35 + Math.sin(orbit) * 0.3 + yaw, dist = (playing ? 19 : tall ? 21 : 17) * zoom, pt = playing ? pitch : 0.1;
     const tx = boat.x + Math.sin(a) * Math.cos(pt) * dist, tz = boat.z + Math.cos(a) * Math.cos(pt) * dist, ty = 2.5 + Math.sin(pt) * dist, k = snap ? 1 : 1 - Math.exp(-dt * (drag ? 14 : 3.2));
-    camP.x += (tx - camP.x) * k; camP.z += (tz - camP.z) * k; camP.y += (Math.max(ty, World.groundAt(tx, tz) + 3, Sim.waveHeight(tx, tz, clock, amp) + 1.2) - camP.y) * k;
+    camP.x += (tx - camP.x) * k; camP.z += (tz - camP.z) * k; camP.y += (Math.max(ty, World.groundAt(tx, tz) + 3, World.seaHeight(tx, tz, clock, amp) + 1.2) - camP.y) * k;
     // 제목 화면에서는 배가 글자를 비켜서게 시선을 옮긴다
     const side = playing || tall ? 0 : 5.5, ly = playing ? 4.6 : tall ? 1.5 : 5;
     const lx = boat.x - Math.cos(a) * side, lz = boat.z + Math.sin(a) * side, kl = snap ? 1 : 1 - Math.exp(-dt * 5);

@@ -182,6 +182,49 @@ const World = (() => {
     uIsl: { value: ISLANDS.map(s => new T.Vector4(s.x, s.z, s.r, s.shape ? -1 - shaped.indexOf(s) : s.seed)) },
     uShore: { value: shoreMap(shaped) },
   };
+  // 해안 파도의 높이를 화면 밖에서도 잰다 (배를 얹는 데 쓴다). 셰이더의 shoreD, breaker 와 같은 식이다.
+  const fr = v => v - Math.floor(v);
+  const m289 = v => v - 289 * Math.floor(v / 289 + 0.001);
+  const sh2 = (x, y) => { let a = m289(x); const b = m289(y); a = m289((34 * a + 1) * a); a = m289(a + b); return m289((34 * a + 1) * a) / 289; };
+  const sn2 = (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+    return lerp(lerp(sh2(i, j), sh2(i + 1, j), a), lerp(sh2(i, j + 1), sh2(i + 1, j + 1), a), b);
+  };
+  const shoreD = (x, z) => {
+    let m = 99;
+    for (const s of ISLANDS) {
+      const qx = x - s.x, qz = z - s.z, far = s.r * (s.shape ? 1.4 : 1.25) + 46;
+      if (qx * qx + qz * qz > far * far) continue;
+      let ed;
+      if (s.shape) {
+        const u = qx / (s.r * SPAN * 2) + 0.5, v = qz / (s.r * SPAN * 2) + 0.5;
+        if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+        const { data, width, height } = seaU.uShore.value.image, k = shaped.indexOf(s);
+        const px = clamp(u, 0.008, 0.992) * CELL - 0.5 + k * CELL, py = clamp(v * height - 0.5, 0, height - 1);
+        const i = Math.floor(px), j = Math.floor(py), at = (i, j) => data[(Math.min(j, height - 1) * width + Math.min(i, width - 1)) * 4];
+        ed = lerp(lerp(at(i, j), at(i + 1, j), px - i), lerp(at(i, j + 1), at(i + 1, j + 1), px - i), py - j) / 255 * 96 - 48;
+      } else {
+        const a = Math.atan2(qz, qx);
+        ed = (Math.hypot(qx, qz) / (s.r * (1 + 0.14 * Math.sin(a * 3 + s.seed) + 0.08 * Math.sin(a * 5 + s.seed * 2))) - 1) * s.r;
+      }
+      m = Math.min(m, ed);
+    }
+    return m;
+  };
+  const seaHeight = (x, z, t, amp = 1) => {
+    let y = Sim.waveHeight(x, z, t, amp);
+    const ed = shoreD(x, z);
+    if (ed >= 20) return y;
+    const c = t / 6.5 + sn2(x * 0.045, z * 0.045) * 0.55, k = fr(c), n = Math.floor(c) % 64;
+    const dc = lerp(13, 0.8, k * (0.6 + 0.4 * k)) + (sn2(x * 0.22 + n * 3.1, z * 0.22 + n * 3.1) - 0.5) * 2.2;
+    const height = smooth(0, 0.35, k) * (1 - smooth(0.68, 0.97, k)) * (0.55 + 0.75 * sn2(x * 0.09 + n * 7.7, z * 0.09 + n * 7.7));
+    const d = ed - dc, face = Math.exp(-d * d / (d > 0 ? 5 : 1.5));
+    const near = lerp(0.25, 1, smooth(4, 9, Math.hypot(x - seaU.uBoat.value.x, z - seaU.uBoat.value.y)));
+    y *= lerp(0.35, 1, smooth(3, 16, ed));
+    y += face * height * near * 1.05 * (1 - 0.55 * smooth(0.62, 0.85, k));
+    return y + 0.3 * (1 - smooth(0, 3.5, ed)) * smooth(0.55, 0.8, k) * (1 - smooth(0.85, 1, k));
+  };
+
   const makeSea = () => {
     const R = 170, S = 200, pos = [], idx = [];
     for (let i = 0; i <= R; i++) for (let j = 0; j < S; j++) {
@@ -197,11 +240,52 @@ const World = (() => {
     const m = new T.Mesh(g, new T.ShaderMaterial({
       uniforms: seaU,
       vertexShader: `uniform vec4 uW[4]; uniform float uT,uAmp; varying vec3 p;
+        uniform sampler2D uShore; uniform vec4 uIsl[${ISLANDS.length}],uBoat;
+
+        float m289(float x){ return x-289.*floor(x/289.+.001); }
+        float sh2(vec2 q){ float x=m289(q.x),y=m289(q.y); x=m289((34.*x+1.)*x); x=m289(x+y); return m289((34.*x+1.)*x)/289.; }
+        float sn2(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f);
+          return mix(mix(sh2(i),sh2(i+vec2(1,0)),f.x),mix(sh2(i+vec2(0,1)),sh2(i+vec2(1,1)),f.x),f.y); }
+        // x: 마루에서 바다 쪽 거리, y: 주기, z: 물마루 높이, w: 부서진 정도
+        vec4 breaker(vec2 xz, float ed){
+          float t=uT/6.5 + sn2(xz*.045)*.55, k=fract(t);
+          float dc=mix(13.,.8,k*(.6+.4*k)) + (sn2(xz*.22+mod(floor(t),64.)*3.1)-.5)*2.2;
+          float amp=smoothstep(0.,.35,k)*(1.-smoothstep(.68,.97,k))*(.55+.75*sn2(xz*.09+mod(floor(t),64.)*7.7));
+          return vec4(ed-dc, k, amp, smoothstep(.3,.52,k)*(1.-smoothstep(.84,1.,k))); }
+
+        float shoreD(vec2 xz){ float m=99.;
+          for(int i=0;i<${ISLANDS.length};i++){ vec2 q=xz-uIsl[i].xy; float s=uIsl[i].w, far=uIsl[i].z*(s<0.?1.4:1.25)+46.; if(dot(q,q)>far*far) continue;
+            float ed;
+            if(s<0.){ vec2 uv=q/(uIsl[i].z*${(SPAN * 2).toFixed(1)})+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) continue;
+              ed=texture2D(uShore,vec2((clamp(uv.x,.008,.992)-s-1.)/${shaped.length}.,uv.y)).r*96.-48.; }
+            else { float a=atan(q.y,q.x); ed=(length(q)/(uIsl[i].z*(1.+.14*sin(a*3.+s)+.08*sin(a*5.+s*2.)))-1.)*uIsl[i].z; }
+            m=min(m,ed); }
+          return m; }
         void main(){ vec4 w=modelMatrix*vec4(position,1.); float y=0.;
           for(int i=0;i<4;i++) y+=uW[i].z*sin(dot(w.xz,uW[i].xy)+uT*uW[i].w);
-          w.y+=y*uAmp; p=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+          w.y+=y*uAmp;
+          float ed=shoreD(w.xz);
+          if(ed<20.){ vec4 b=breaker(w.xz,ed);
+            b.z*=mix(.25,1.,smoothstep(4.,9.,distance(w.xz,uBoat.xy)))*(1.-smoothstep(30.,80.,length(position.xz)));
+            float face=b.x>0.?exp(-b.x*b.x/5.):exp(-b.x*b.x/1.5);
+            w.y*=mix(.35,1.,smoothstep(3.,16.,ed));
+            w.y+=face*b.z*1.05*(1.-.55*smoothstep(.62,.85,b.y));
+            // 부서진 물이 모래 위로 올라왔다가 빠진다
+            w.y+=.3*smoothstep(3.5,0.,ed)*smoothstep(.55,.8,b.y)*(1.-smoothstep(.85,1.,b.y)); }
+          p=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform sampler2D uShore; uniform vec4 uW[4],uIsl[${ISLANDS.length}],uBoat; uniform float uT,uAmp,uNight,uGlow;
         uniform vec3 uTop,uHor,uSun,uSunCol,uDeep,uLit; uniform float uRough,uCloud; uniform vec2 uFog; varying vec3 p;
+
+        float m289(float x){ return x-289.*floor(x/289.+.001); }
+        float sh2(vec2 q){ float x=m289(q.x),y=m289(q.y); x=m289((34.*x+1.)*x); x=m289(x+y); return m289((34.*x+1.)*x)/289.; }
+        float sn2(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f);
+          return mix(mix(sh2(i),sh2(i+vec2(1,0)),f.x),mix(sh2(i+vec2(0,1)),sh2(i+vec2(1,1)),f.x),f.y); }
+        // x: 마루에서 바다 쪽 거리, y: 주기, z: 물마루 높이, w: 부서진 정도
+        vec4 breaker(vec2 xz, float ed){
+          float t=uT/6.5 + sn2(xz*.045)*.55, k=fract(t);
+          float dc=mix(13.,.8,k*(.6+.4*k)) + (sn2(xz*.22+mod(floor(t),64.)*3.1)-.5)*2.2;
+          float amp=smoothstep(0.,.35,k)*(1.-smoothstep(.68,.97,k))*(.55+.75*sn2(xz*.09+mod(floor(t),64.)*7.7));
+          return vec4(ed-dc, k, amp, smoothstep(.3,.52,k)*(1.-smoothstep(.84,1.,k))); }
         float h(vec2 q){ q=fract(q*vec2(.1031,.1030)); q+=dot(q,q.yx+33.33); return fract((q.x+q.y)*q.x*43.); }
         float n(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f);
           return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
@@ -234,17 +318,32 @@ const World = (() => {
               L*=.56; amp*=1.03;
             } }
           vec3 N=normalize(vec3(-g.x*.5,1.,-g.y*.5));
-          float sh=0.,foam=0.,wob=-1.;
+          float sh=0.,foam=0.,mind=99.;
           for(int i=0;i<${ISLANDS.length};i++){ vec2 q=p.xz-uIsl[i].xy; float s=uIsl[i].w, far=uIsl[i].z*(s<0.?1.4:1.25)+46.; if(dot(q,q)>far*far) continue;
             float ed;
             if(s<0.){ vec2 uv=q/(uIsl[i].z*${(SPAN * 2).toFixed(1)})+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) continue;
               ed=texture2D(uShore,vec2((clamp(uv.x,.008,.992)-s-1.)/${shaped.length}.,uv.y)).r*96.-48.; }
             else { float a=atan(q.y,q.x); ed=(length(q)/(uIsl[i].z*(1.+.14*sin(a*3.+s)+.08*sin(a*5.+s*2.)))-1.)*uIsl[i].z; }
-            if(ed<14.){ sh=max(sh,smoothstep(13.,0.,ed));
-              if(wob<0.) wob=fz(p.xz*.35)*5.;
-              float b=sin(ed*.8+uT*1.3+wob);
-              float surf=smoothstep(.45,.95,b)*smoothstep(7.,1.,ed), wash=smoothstep(2.6,.2,ed+wob*.35-1.+sin(uT*.8+wob)*.6);
-              foam=max(foam,max(surf*(.35+.75*lace(p.xz*1.5)),wash*(.55+.6*lace(p.xz*2.4)))); } }
+            mind=min(mind,ed); if(ed<13.) sh=max(sh,smoothstep(13.,0.,ed)); }
+          float face_=0.;
+          if(mind<22.){ vec4 b=breaker(p.xz,mind); float x=b.x, k=b.y, br=b.w;
+            float fine=mix(sn2(p.xz*3.1+vec2(uT*.6,-uT*.3))*.6+sn2(p.xz*8.3-uT*.8)*.4,.5,smoothstep(18.,70.,dist));
+            float net=lace(p.xz*1.15+vec2(sn2(p.xz*.7),sn2(p.xz*.7+5.))*1.6);
+            net*=.45+.95*sn2(p.xz*5.2+vec2(-uT*.4,uT*.7));
+            float life=smoothstep(.03,.2,b.z);
+            // 솟아서 부서지는 흰 물마루
+            float lip=smoothstep(-1.9,-.7,x+(fine-.5)*1.8)*(1.-smoothstep(.15,1.3,x+(fine-.5)*2.2))*br*life;
+            float thin=smoothstep(-.35,0.,x+(fine-.5)*.6)*(1.-smoothstep(0.,.45,x))*life*.6;
+            // 마루 뒤에 남는 그물 거품
+            float tail=smoothstep(.3,1.4,x)*(1.-smoothstep(2.5,8.,x))*br*(net*.7+smoothstep(.55,.8,fine)*.5);
+            // 앞으로 쏟아진 거품과 모래를 훑는 얇은 물
+            float run=(1.-smoothstep(-1.5,-.2,x))*br*smoothstep(7.,2.,mind)*(.3+.55*net+.45*fine);
+            float reach=mind+(sn2(p.xz*1.1)-.5)*1.1+(sn2(p.xz*3.7)-.5)*.35;
+            float edge=(1.-smoothstep(.1,.5,abs(reach-.2)))*(.55+.6*fine);
+            float rest=smoothstep(4.,.2,reach)*(net*.55+smoothstep(.62,.82,fine)*.4);
+            foam=clamp(max(max(lip*(.8+.45*fine),thin),max(max(tail*.8,run),max(edge,rest))),0.,1.15);
+            face_=exp(-(x+1.)*(x+1.)/3.)*(1.-br*.5)*life;
+          }
           float hgt=p.y/(1.6*uAmp), day=1.-uNight;
           vec3 c=mix(uDeep,uLit,clamp(.22+hgt*.22+hi*1.1+sh*.6,0.,1.));
           // 섬 가까이의 얕은 물은 한낮에 옥빛
@@ -261,6 +360,9 @@ const World = (() => {
             c=mix(c,mix(uDeep*.9,tq*1.25+vec3(.09,.09,.02),smoothstep(.35,.72,bed)),clear*.55);
             c=mix(c,vec3(.55,.78,.62),sh*sh*.55*day);
             c+=vec3(.75,1.,.92)*caus*(clear*.75+sh*.5*day); }
+          // 바깥은 짙은 청록, 일어서는 물벽은 빛이 비치는 옥빛
+          c=mix(c,vec3(.008,.2,.23),day*.6*smoothstep(3.,9.,mind)*(1.-smoothstep(16.,34.,mind)));
+          c=mix(c,vec3(.09,.42,.33),day*clamp(face_,0.,1.)*.75);
           c*=1.-.1*day;
           c=mix(c,vec3(.17,.5,.52),smoothstep(.35,.95,sh)*.75*day*mix(.3,1.,smoothstep(.3,.6,uSun.y)));
           c=mix(c,sky*mix(vec3(1.),vec3(.62,.74,.9),day*(1.-sh)),clamp(.06*day+fr*(.8+.4*(1.-near)),0.,.82));
@@ -314,7 +416,7 @@ const World = (() => {
           vec2 l=vec2(q.x*cs-q.y*sn,q.x*sn+q.y*cs);
           c*=1.-.5*smoothstep(1.35,.6,length(l/vec2(1.9,5.)));
           c+=vec3(1.,.5,.16)*uGlow*exp(-length(q)*.2)*(.12+.5*pow(max(N.y,0.),3.)*r0);
-          c=mix(c,mix(vec3(.93,.97,.95),vec3(.2,.27,.36),uNight)*mix(vec3(1.),uHor*1.1+.15,.35),clamp(foam,0.,1.)*.85);
+          c=mix(c,mix(vec3(.93,.97,.95),vec3(.2,.27,.36),uNight)*mix(vec3(1.),uHor*1.1+.15,.35),clamp(foam,0.,1.)*.93);
           c=mix(c,uHor,smoothstep(uFog.x,uFog.y,dist));
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
@@ -648,5 +750,5 @@ const World = (() => {
     return { e, night, sun, col };
   };
 
-  return { ISLANDS, BOTTLES, inland, ground, groundAt, skyU, seaU, makeSky, makeSea, makeIslands, makeBottles, makeGulls, makeDolphins, makeFlock, daylight, add, lambert };
+  return { ISLANDS, BOTTLES, inland, ground, groundAt, skyU, seaU, seaHeight, makeSky, makeSea, makeIslands, makeBottles, makeGulls, makeDolphins, makeFlock, daylight, add, lambert };
 })();
