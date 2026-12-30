@@ -88,6 +88,8 @@ const makeBoat = () => {
     }
     return false;
   };
+  // 갈매기가 앉는 자리: 돛 위의 가로대
+  const perch = out => { battens[1].updateWorldMatrix(true, false); return out.set(0, 0.22, 0).applyMatrix4(battens[1].matrixWorld); };
   root.userData.cloth = cloth; root.userData.flag = flag; // 꾸미기에서 색을 바꾼다
-  return { root, update, hitSail, get sailYaw() { return yaw; }, crew: v => { man.visible = v; oar.visible = v; } };
+  return { root, update, hitSail, perch, get sailYaw() { return yaw; }, crew: v => { man.visible = v; oar.visible = v; } };
 };

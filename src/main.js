@@ -141,6 +141,8 @@
       // 돛 너머의 배를 누른 것이면 인사가 먼저다
       if (!trimming.moved && still && shipAt(e.clientX, e.clientY) && shipNear()) { trimming = null; tap = null; greet(); return; }
       if (!trimming.moved && still && petAt(e.clientX, e.clientY)) { trimming = null; tap = null; openPet(); return; }
+      // 돛에 앉은 갈매기나 돛 너머의 상자
+      if (!trimming.moved && still && seaTap(e.clientX, e.clientY)) { trimming = null; tap = null; return; }
       if (!trimming.moved && still && boat.trim != null) { boat.trim = null; note('돛 자동', '돛이 바람을 알아서 받습니다.'); }
       trimming = null; tap = null; return;
     }
@@ -150,6 +152,7 @@
     if (document.body.classList.contains('sheet')) { openSheet(false); return; }
     if (!menu.hidden) { closePet(); return; }
     if (inside) { roomTap(e.clientX, e.clientY); return; }
+    if (!shore && !shipAt(e.clientX, e.clientY) && !petAt(e.clientX, e.clientY) && seaTap(e.clientX, e.clientY)) return;
     if (!shore) { const boat2 = shipAt(e.clientX, e.clientY); if (!(boat2 && shipNear()) && petAt(e.clientX, e.clientY)) openPet(); else if (boat2) greet(); return; }
     const ray = new T.Raycaster(), p = new T.Vector3();
     ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam);
@@ -890,6 +893,38 @@
     other.g.position.set(other.x, Sim.waveHeight(other.x, other.z, clock, amp) - 0.1, other.z);
     other.g.rotation.set(Math.sin(clock * 0.9) * 0.03, other.heading, Math.sin(clock * 0.7) * 0.04);
   };
+  // ---------- 바다 이벤트 ----------
+  const sea3 = SeaEvents.plan(), seaAt = new T.Vector3();
+  let happen = null;
+  const unhappen = () => { if (!happen) return; scene.remove(happen.group); happen.dispose(); happen = null; };
+  const seaStep = (dt, amp, night) => {
+    const q = happen && happen.target ? happen.target.position : null;
+    const ev = sea3.tick(dt, { sea: playing && !shore && !inside, busy: !!angler, night, cloud: aim.cloud, fall: aim.fall, fog: aim.fog, dist: q ? Math.hypot(q.x - boat.x, q.z - boat.z) : 0 });
+    if (ev === 'leave') unhappen();
+    if (ev === 'spawn') {
+      unhappen();
+      // 섬 가까이에서는 땅에 겹치므로 잠시 뒤에 다시 고른다
+      if (!open2(boat.x, boat.z)) { sea3.retry(); return; }
+      happen = SeaEvents.make(sea3.now.id, boat, clamp(cam.aspect / 1.4, 0.55, 1));
+      if (!happen.spots.every(p => open2(p.x, p.z))) { happen.dispose(); happen = null; sea3.retry(); return; }
+      scene.add(happen.group);
+      if (happen.id === 'crate') note('떠다니는 상자가 보여요', '상자를 누르면 열어 볼 수 있어요.', true);
+    }
+    if (happen && sea3.now) happen.update({ t: clock, age: sea3.now.age, dur: sea3.now.dur, boat, water: (x, z) => Sim.waveHeight(x, z, clock, amp), open: open2, perch: ship.perch });
+  };
+  // 갈매기를 누르면 날아가고, 상자를 누르면 연다
+  const seaTap = (x, y) => {
+    const o = happen && happen.target;
+    if (!o || !o.visible || !playing || shore || angler) return false;
+    o.updateMatrixWorld(true); ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); aim2.setFromCamera(ndc, cam);
+    o.getWorldPosition(seaAt); seaAt.y += 0.6; seaAt.project(cam);
+    if (!aim2.intersectObject(o, true).length && !(seaAt.z < 1 && Math.hypot((seaAt.x + 1) / 2 * innerWidth - x, (1 - seaAt.y) / 2 * innerHeight - y) < 44)) return false;
+    if (happen.id === 'gull') { sea3.hurry(2.5); happen.target = null; return true; }
+    if (Math.hypot(o.position.x - boat.x, o.position.z - boat.z) > 60) { note('상자가 아직 멀어요', '조금 더 가까이 가서 눌러 보세요.'); return true; }
+    if (Math.random() < 0.6) { const n = 3 + Math.floor(Math.random() * 8); st.coin += n; note('상자를 열었어요', `조개 동전 ${n}개가 들어 있었어요.`); }
+    else { const n = Play.GIFT_FISH[Math.floor(Math.random() * Play.GIFT_FISH.length)]; st.bag = Bag.addFish(st.bag, n); note('상자를 열었어요', `${n} 한 마리가 들어 있었어요.`); }
+    Sound.pickup(); save(); sea3.hurry(2.5); happen.target = null; return true;
+  };
   let said = 0;
   const shipNear = () => !!other && Math.hypot(other.x - boat.x, other.z - boat.z) <= 50;
   const greet = () => {
@@ -1330,6 +1365,7 @@
     fall(aim.fall, shore ? camp.position : boat, dt, clock);
     sea.position.set(boat.x, 0, boat.z); sky.position.copy(cam.position);
     isl.update(clock, L.night, boat, scene.fog.far); gulls.group.visible = L.night < 0.6; gulls.update(clock, boat); pod.update(clock, dt, playing ? boat : { ...boat, speed: 0 }); ship.update(clock, dt, shore ? { ...boat, sail: 0 } : boat, wind, L.night);
+    seaStep(dt, amp, L.night); // 갈매기가 돛에 붙어 있게 배를 움직인 뒤에
     Sound.update(clock, boat.speed, wind.power);
 
     // 카메라
