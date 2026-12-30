@@ -417,6 +417,7 @@ const World = (() => {
         many(11, i => {
           const a = i / 11 * 6.283 + rnd() * 0.2, d = s.r * (0.55 + (i % 3) * 0.08), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, g = new T.Group();
           g.position.set(x, ground(s, x, z), z); g.rotation.y = -a + Math.PI / 2; G.add(g);
+          if (typeof Huts !== 'undefined') Huts.register(i, x, z, g.rotation.y); // 들어갈 수 있는 문
           add(g, new T.BoxGeometry(6, 3.4, 4), lambert(0xe9d9b6), 0, 0.9, 0);
           add(g, new T.SphereGeometry(1, 12, 6, 0, 6.3, 0, 1.6), lambert(i % 3 ? 0xd0a24f : 0xbd8e42), 0, 2.4, 0, m => m.scale.set(4.3, 2.2, 3.2));
           for (const k of [1, -1]) for (const w of [-1.6, 1.6]) add(g, new T.BoxGeometry(1.1, 1.2, 0.1), glow, w, 1.3, 2.02 * k);

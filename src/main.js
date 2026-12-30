@@ -524,6 +524,7 @@
     if (inside || !shore) return;
     const i = camp.island.i, secret = !!door.secret, start = secret ? Secrets.START : Rooms.START;
     letGo(); openSheet(false); openMap(false); openMixer(false); hush(); closePet(); friends.stop(); goal = null; endAct(); camp.set('stand'); pressed();
+    const hut = door.hut === undefined ? null : Huts.LIST[door.hut]; // 빈 초가집에는 주인이 없다
     const g = new T.Group(), made = [];
     const walk = secret && i >= Newlands.BASE ? Newlands.walkway(i - Newlands.BASE) : null; // 정해진 길
     let host = null, loot = null, parts = {};
@@ -531,6 +532,8 @@
       const space = Secrets.space(i), [, bg, amb, sun, hemi] = Secrets.LOOK[i];
       made.push(space); loot = space.userData.loot; loot.visible = Bag.ready(st.back, i, Date.now());
       light(bg, amb, 0x504030, sun, hemi); lamp.color.setHex({ 5: 0xff5a20, 8: 0x80d0ff, 11: 0xffc050, 13: 0x8a70ff, 15: 0xff9040 }[i] || 0xfff0c0); lamp.intensity = { 4: 6, 6: 6, 7: 6, 9: 6, 10: 6, 8: 14 }[i] || 24; lamp.position.set(1.4, 2.8, -1.4);
+    } else if (hut) {
+      made.push(Huts.make(door.hut)); light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
     } else {
       const [x, z, y = 0] = Rooms.PLAN[i].host, house = Rooms.make(i, World.daylight(st.day).night > 0.5);
       host = Villagers.make(Villagers.of(i), door.k); host.position.set(x, y, z); host.rotation.y = -0.45;
@@ -547,10 +550,10 @@
       Ships.dressPet(pal, st.pal, st.wear);
     }
     room.add(g);
-    inside = { i, secret, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0, said: door.k || 0 };
+    inside = { i, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0, said: door.k || 0 };
     for (const k in parts) inside.base[k] = parts[k].rotation.clone();
     inside.to = inside.at;
-    $('roomT').textContent = `${camp.island.name} · ${secret ? Secrets.ITEMS[i][1] : '주민의 집'}`; $('roomT').hidden = false;
+    $('roomT').textContent = `${camp.island.name} · ${secret ? Secrets.ITEMS[i][1] : hut ? hut.name : '주민의 집'}`; $('roomT').hidden = false;
     $('meet').hidden = true; document.body.classList.remove('meeting'); document.body.classList.add('indoor'); frameRoom();
     if (!told) { told = true; note('반짝이는 것을 눌러 보세요', '주황 발판을 누르면 밖으로 나가요.'); }
   };
@@ -570,9 +573,9 @@
     note(`${name}${Animals.eul(name)} 주웠어요`, '주머니에 담았어요. 한참 뒤에 다시 생겨요.'); Sound.pickup(); save();
   };
   // 손님은 주인을 뚫고 지나가지 못한다
-  const roomStand = (x, z) => inside.secret ? Secrets.canStand(inside.i, x, z) : Rooms.canStand(inside.i, x, z) && Math.hypot(x - inside.host.position.x, z - inside.host.position.z) > 0.9;
+  const roomStand = (x, z) => inside.secret ? Secrets.canStand(inside.i, x, z) : Rooms.canStand(inside.hut || inside.i, x, z) && !(inside.host && Math.hypot(x - inside.host.position.x, z - inside.host.position.z) <= 0.9);
   const screenAt = (p, h, cm) => { const v = new T.Vector3(p.x, p.y + h, p.z).project(cm); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
-  const roomSpots = () => inside.secret ? [Interact.SECRET[inside.i]] : Rooms.PLAN[inside.i].spots;
+  const roomSpots = () => inside.secret ? [Interact.SECRET[inside.i]] : (inside.hut || Rooms.PLAN[inside.i]).spots;
   // 걸어가서 then 을 한다
   const walkTo = (p, then) => { inside.way = Rooms.path(inside.me.position, p, roomStand); inside.then = then; inside.goal = p; };
   // 정해진 길에서는 점 번호로 걸어간다
@@ -612,7 +615,7 @@
     const me = inside.me, back = { x: me.position.x, y: me.position.y, z: me.position.z };
     if (spot.seat) { const [x, y, z, ry] = spot.seat; me.position.set(x, y, z); me.rotation.y = ry; }
     else me.rotation.y = Gestures.face(Math.atan2(spot.at[0] - me.position.x, spot.at[2] - me.position.z), Math.atan2(roomCam.position.x - me.position.x, roomCam.position.z - me.position.z));
-    const n = roomSpots().indexOf(spot), name = inside.secret ? Gestures.SECRET[inside.i] : Gestures.HOUSE[inside.i][n];
+    const n = roomSpots().indexOf(spot), name = inside.secret ? Gestures.SECRET[inside.i] : inside.hut ? spot.motion : Gestures.HOUSE[inside.i][n];
     // 말풍선 대신 동작으로 보여준다
     Interact.pose(me, spot.pose); inside.used = { spot, back, t: 0, act: Gestures.start(me, name) };
     Sound.pickup();
@@ -1045,11 +1048,13 @@
     const ray = new T.Raycaster(new T.Vector3(x, y + 1.2, z), new T.Vector3(0, -1, 0), 0, 2.4), hit = ray.intersectObject(isl.group, true)[0];
     return hit ? Math.max(y, hit.point.y) : y;
   };
+  // 섬의 문: 주민의 집과 빈 초가집
+  const doorsOf = i => [...Houses.doors(i).map((d, k) => ({ x: d.x, z: d.z, door: { k } })), ...Huts.doors(i).map(d => ({ ...d, door: { hut: d.hut } }))];
   const localStep = () => {
     if (!shore) { dropLocal(); barren = -1; return; }
     const i = camp.island.i;
     if (local || camp.perched || barren === i || !Bag.ready(st.grow, i, Date.now())) return;
-    const away = [...Houses.doors(i), Secrets.door(i)].filter(Boolean), from = camp.position;
+    const away = [...doorsOf(i), Secrets.door(i)].filter(Boolean), from = camp.position;
     const ground = (x, z) => World.ground(camp.island, x, z), good = (x, z) => Specialty.flat(x, z, ground);
     let at = spots[i];
     if (!at || !camp.canStand(at.x, at.z) || !Specialty.straight(from, at, camp.canStand)) at = Specialty.spot(camp.island, from, camp.canStand, away, Math.random, good) || at;
@@ -1097,8 +1102,8 @@
     const run = goal.run; goal = null; camp.stop();
     if (d < 3) run(); else note('그쪽으로는 갈 수 없어요', '가까이 돌아가서 다시 눌러 보세요.');
   };
-  // 집은 섬 가운데에서 문 쪽을 보는 방향으로 문보다 3.6 안쪽에 있다
-  const houseAt = d => { const s = camp.island, k = 3.6 / (Math.hypot(d.x - s.x, d.z - s.z) || 1); return { x: d.x - (d.x - s.x) * k, z: d.z - (d.z - s.z) * k }; };
+  // 집은 섬 가운데에서 문 쪽을 보는 방향으로 문보다 3.6 안쪽에 있다. 초가집은 자리를 따로 안다.
+  const houseAt = d => { if (d.hx !== undefined) return { x: d.hx, z: d.hz }; const s = camp.island, k = 3.6 / (Math.hypot(d.x - s.x, d.z - s.z) || 1); return { x: d.x - (d.x - s.x) * k, z: d.z - (d.z - s.z) * k }; };
   // 섬에서 누를 수 있는 것들: 집 문, 비밀 공간 입구, 동물, 지형지물
   const outTargets = () => {
     if (!shore || angler) return [];
@@ -1109,8 +1114,8 @@
     };
     const ground = (x, z) => World.ground(camp.island, x, z);
     const near = (p, min) => Interact.approach(p, camp.position, camp.canStand, min);
-    Houses.doors(i).forEach((d, k) => {
-      const h0 = houseAt(d), enter = () => go(near(d, 0), () => goIn({ k }));
+    doorsOf(i).forEach(d => {
+      const h0 = houseAt(d), enter = () => go(near(d, 0), () => goIn(d.door));
       // 문과 집
       for (const [f, h] of [[0.5, 1], [0.15, 2]]) { const x = lerp(h0.x, d.x, f), z = lerp(h0.z, d.z, f); add('house', x, ground(h0.x, h0.z) + h, z, unit, enter); }
     });
@@ -1131,7 +1136,7 @@
     outGlints.begin();
     if (shore && !angler) {
       const i = camp.island.i, p = camp.position, close = (x, z, r) => Math.hypot(x - p.x, z - p.z) < r;
-      Houses.doors(i).forEach(d => { if (close(d.x, d.z, 9)) { const h = houseAt(d); outGlints.at(lerp(h.x, d.x, 0.55), World.ground(camp.island, h.x, h.z) + 2.6, lerp(h.z, d.z, 0.55), clock); } });
+      doorsOf(i).forEach(d => { if (close(d.x, d.z, 9)) { const h = houseAt(d); outGlints.at(lerp(h.x, d.x, 0.55), World.ground(camp.island, h.x, h.z) + 2.6, lerp(h.z, d.z, 0.55), clock); } });
       const w = friends.wildPosition; if (w && !st.pals.includes(i) && close(w.x, w.z, 12)) outGlints.at(w.x, w.y + 1.7, w.z, clock);
       const sc = spotOf(); if (sc && close(sc.x, sc.z, 13) && !camp.perched) outGlints.at(sc.x, sc.y + 0.4, sc.z, clock, 1.4);
       // 특산물은 작아서 조금 멀리서도 반짝인다
@@ -1145,9 +1150,9 @@
       if (inside.secret && Bag.ready(st.back, inside.i, Date.now()) && (inside.walk ? inside.at === inside.walk.points.length - 1 : Math.hypot(lx - p.x, lz - p.z) < 2)) pickUp(); else if (d(best) < 1.6) goSpot(best); return; }
     if (!shore || angler) return;
     if (camp.perched) { camp.unperch(); pressed(); return; }
-    const i = camp.island.i, p = camp.position, k = Rooms.doorAt(Houses.doors(i), p), sc = spotOf();
+    const i = camp.island.i, p = camp.position, doors = doorsOf(i), k = Rooms.doorAt(doors, p), sc = spotOf();
     if (local && Math.hypot(local.g.position.x - p.x, local.g.position.z - p.z) < 2.5) { pickLocal(); return; }
-    if (Secrets.near(i, p)) goIn({ secret: true }); else if (k >= 0) goIn({ k });
+    if (Secrets.near(i, p)) goIn({ secret: true }); else if (k >= 0) goIn(doors[k].door);
     else if (friends.distance() < 3.6 && !st.pals.includes(i)) adopt();
     else if (sc && Math.hypot(sc.x - p.x, sc.z - p.z) < 7) go(Interact.approach(sc, p, camp.canStand, 0.8), () => useScenery(sc));
   };

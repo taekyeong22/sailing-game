@@ -99,8 +99,9 @@ const Rooms = (() => {
       spot([-1, 1.2, -4.4], [0, -2.6], '연못에 연꽃이 활짝 폈어요'),
       spot([2.9, 1.3, -1.6], [1.4, -1.4], '풀벌레 소리에 잠이 와요', 'lie', [2.9, 0.66, -1.6, 0])] },
   };
+  // i 는 섬 번호이거나 방의 생김새 {r 또는 box, block}
   const canStand = (i, x, z) => {
-    const p = PLAN[i];
+    const p = typeof i === 'object' ? i : PLAN[i];
     if (p.r ? Math.hypot(x, z) > p.r : x < p.box[0] || x > p.box[1] || z < p.box[2] || z > p.box[3]) return false;
     return !p.block.some(b => b.length === 3 ? Math.hypot(x - b[0], z - b[1]) < b[2] : x > b[0] && x < b[2] && z > b[1] && z < b[3]);
   };
