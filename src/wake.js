@@ -45,7 +45,13 @@ const Wake = (() => {
         uniforms.uT.value = t; uniforms.uNight.value = night;
         const sn = Math.sin(boat.heading), cs = Math.cos(boat.heading), fast = moving ? clamp(boat.speed / 11, 0, 1) : 0;
         const at = (x, z) => [boat.x + x * cs + z * sn, boat.z - x * sn + z * cs];
-        const water = (x, z) => Sim.waveHeight(x, z, t, amp);
+        // 섬 가까이에서는 부서지는 파도까지 따라간다. 먼바다에서는 계산을 아낀다.
+        const coast = World.ISLANDS.some(i => Math.hypot(boat.x - i.x, boat.z - i.z) < i.r * 1.4 + 130);
+        // 화면의 파도는 배에서 30~80 떨어지면 잦아든다. 물자국도 똑같이 따라간다.
+        const water = (x, z) => {
+          const y = Sim.waveHeight(x, z, t, amp), far = Sim.smooth(30, 80, Math.hypot(x - boat.x, z - boat.z));
+          return coast && far < 1 ? Sim.lerp(World.seaHeight(x, z, t, amp), y, far) : y;
+        };
         const put = (r, i, j, x, z, u, age, power, up = 0.12) => { const k = (i * r.cols + j) * 3; r.pos[k] = x; r.pos[k + 1] = water(x, z) + up; r.pos[k + 2] = z; r.info[k] = u; r.info[k + 1] = age; r.info[k + 2] = power; };
         const flush = r => { r.m.geometry.attributes.position.needsUpdate = true; r.m.geometry.attributes.aInfo.needsUpdate = true; };
 
