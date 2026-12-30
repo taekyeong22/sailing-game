@@ -370,7 +370,7 @@
   const act = (id, f) => { $(id).onclick = () => { openSheet(false); closePet(); if (id !== 'palsBtn') friends.stop(); if (id !== 'fireBtn' && id !== 'palsBtn') goal = null; f(); }; };
   // 켜진 행동을 다시 누르면 멈춘다
   act('restFishBtn', () => { if (angler) stopFishing(); else startFishing(); pressed(); });
-  for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { const on = camp.pose === p; stopFishing(); camp.set(on ? 'stand' : p); if (p === 'guitar' && !on) Sound.newSong(); pressed(); });
+  for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { const on = camp.pose === p; stopFishing(); camp.set(on ? 'stand' : p); if (p === 'sit' && !on) faceWater(4); if (p === 'guitar' && !on) Sound.newSong(); pressed(); });
   act('cookBtn', () => openBag('cook'));
   act('fireBtn', () => { camp.toggleFire([...others().map(o => o.p), ...(local ? [local.g.position] : [])]); pressed(); });
 
@@ -725,7 +725,7 @@
     else me.rotation.y = Gestures.face(Math.atan2(spot.at[0] - me.position.x, spot.at[2] - me.position.z), Math.atan2(roomCam.position.x - me.position.x, roomCam.position.z - me.position.z));
     const n = roomSpots().indexOf(spot), name = inside.secret ? Gestures.SECRET[inside.i] : inside.hut ? spot.motion : Gestures.HOUSE[inside.i][n];
     // 말풍선 대신 동작으로 보여준다
-    Interact.pose(me, spot.pose); inside.used = { spot, back, t: 0, act: Gestures.start(me, name) };
+    Interact.pose(me, spot.pose); inside.used = { spot, back, t: 0, act: Gestures.start(me, name, inside.i === 19 && name === 'dip' ? 0.55 : 0) };
     Sound.pickup();
   };
   const goSpot = spot => (inside.walk ? walkAlong(inside.walk.stops[spot.s], () => use(spot)) : walkTo({ x: spot.from[0], z: spot.from[1] }, () => (spot.climb ? startClimb(spot) : use(spot))));
@@ -1233,11 +1233,18 @@
   const spotOf = () => {
     const i = camp.island.i, at = Scenery.at(i);
     if (!at) return null;
-    const act = Interact.SCENERY[i], [dx, h, dz] = act.at, p = Interact.local(at, dx, dz);
+    const act = { ...Interact.SCENERY[i], ...Scenery.CLEAR[i] }, [dx, h, dz] = act.at, p = Interact.local(at, dx, dz);
     return { act, at, x: p.x, y: World.ground(camp.island, p.x, p.z) + h, z: p.z };
   };
   let outAct = null, outT = 0; // 지형지물 곁에서 하는 동작
   const endAct = () => { if (outAct) { outAct.stop(); outAct = null; } };
+  // 물가에 앉으면 물 쪽을 본다. near: 이 거리 안의 물만
+  const faceWater = (near = Infinity) => {
+    const p = camp.position, w = Scenery.water(camp.island.i, Scenery.at(camp.island.i), p.x, p.z);
+    if (!w || w.d > near) return;
+    const ry = Math.atan2(w.x - p.x, w.z - p.z);
+    if (camp.perched) camp.perch(p.x, p.y, p.z, ry, camp.pose); else actor(p).rotation.y = ry;
+  };
   const useScenery = sc => {
     endAct(); friends.stop(); // 등에 탄 채로 지형물에 앉지 않게
     const { act, at } = sc;
@@ -1247,7 +1254,11 @@
       const back = Gestures.SCENERY[camp.island.i] === 'dip' ? Math.PI : 0;
       camp.perch(p.x, World.ground(camp.island, p.x, p.z) + h, p.z, at.turn + (dx || dz ? Math.atan2(dx, dz) : 0) + back, act.pose);
     } else camp.perch(camp.position.x, camp.position.y, camp.position.z, Gestures.face(Math.atan2(sc.x - camp.position.x, sc.z - camp.position.z), Math.atan2(cam.position.x - camp.position.x, cam.position.z - camp.position.z)), act.pose);
-    outAct = Gestures.start(actor(camp.position), Gestures.SCENERY[camp.island.i]); outT = 0; Sound.pickup(); pressed();
+    if (camp.island.i === 19) { // 계단 온천: 탕 안에 몸을 담그고 앉는다
+      const c = Interact.local(at, 0, -8), p = Interact.local(at, 1.2, -5);
+      camp.perch(p.x, World.ground(camp.island, c.x, c.z) + 0.12, p.z, Math.atan2(c.x - p.x, c.z - p.z), act.pose);
+    } else if (act.pose === 'sit') faceWater();
+    outAct = Gestures.start(actor(camp.position), Gestures.SCENERY[camp.island.i], camp.island.i === 19 ? 0.55 : 0); outT = 0; Sound.pickup(); pressed();
   };
   const go = (from, run) => {
     if (!from) { note('그쪽으로는 갈 수 없어요', ''); return; }

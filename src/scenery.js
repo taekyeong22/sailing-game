@@ -119,6 +119,24 @@ const Scenery = (() => {
     spot.set(s.i, { x: best.x, z: best.z, turn: best.a });
     build(s.i, G, best.x, best.z, (x, z) => World.ground(s, x, z), best.a);
   };
-  return { LIST, at, place };
+  // 지형지물의 물: 섬 번호 -> [dx, dz, 반지름] (지형지물 앞 기준). 개울은 점을 이어서 적는다.
+  const stream = (x, half) => [...Array(29)].map((_, k) => [x(k / 28), 7 - k / 2, half]);
+  const WATER = {
+    4: [[3.4, -1, 3]], 10: stream(u => -1 + Math.sin((u - 0.2 / 14) * 6.51) * 1.3, 0.65), 12: [[0, 0, 4.2]],
+    14: stream(u => Math.sin(u * 5) * 1.2, 1), 19: [[0, -8, 4]], 23: [[0, -13, 9.6]],
+  };
+  // (x, z) 에서 가장 가까운 물. {x, z, d: 물가까지의 거리}, 물이 없는 섬이면 null
+  const water = (i, frame, x, z) => {
+    let best = null;
+    for (const [dx, dz, r] of WATER[i] || []) {
+      const px = frame.x + dx * Math.cos(frame.turn) + dz * Math.sin(frame.turn), pz = frame.z - dx * Math.sin(frame.turn) + dz * Math.cos(frame.turn);
+      const d = Math.hypot(px - x, pz - z) - r;
+      if (!best || d < best.d) best = { x: px, z: pz, d };
+    }
+    return best;
+  };
+  // 화면이 가려지지 않게 자리를 따로 정한 지형지물 (Interact.SCENERY 에 덮어쓴다)
+  const CLEAR = { 10: { at: [3.2, 1.6, 1.2], seat: [3.2, 0.02, 1.2] } };
+  return { LIST, at, place, water, CLEAR };
 })();
 if (typeof module !== 'undefined') module.exports = Scenery;

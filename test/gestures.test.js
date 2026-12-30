@@ -22,3 +22,24 @@ test('동작이 보이게 화면 쪽에서 조금만 비켜선다', () => {
   assert.ok(Math.abs(Gestures.face(0, 0)) >= 0.6);
   assert.strictEqual(Gestures.face(-1, 0), -1);
 });
+
+test('동작 이름마다 움직임이 있다', () => {
+  const code = require('node:fs').readFileSync(require.resolve('../src/gestures.js'), 'utf8');
+  for (const n of Gestures.NAMES.slice(Gestures.NAMES.indexOf('ring'))) assert.ok(code.includes(`name === '${n}'`), n);
+});
+
+test('모든 동작이 어딘가에 쓰인다', () => {
+  const fs = require('node:fs');
+  const code = ['../src/homes.js', '../src/huts.js'].map(f => fs.readFileSync(require.resolve(f), 'utf8')).join('');
+  const tables = [...Object.values(Gestures.HOUSE).flat(), ...Gestures.SCENERY, ...Gestures.SECRET];
+  for (const n of Gestures.NAMES.slice(Gestures.NAMES.indexOf('ring'))) assert.ok(tables.includes(n) || code.includes(`'${n}'`), n);
+});
+
+test('물가에 앉으면 볼 물이 있다', () => {
+  const Scenery = require('../src/scenery.js'), frame = { x: 10, z: 20, turn: Math.PI };
+  const w = Scenery.water(19, frame, 10, 25);
+  assert.ok(Math.abs(w.x - 10) < 1e-9 && Math.abs(w.z - 28) < 1e-9);
+  assert.ok(Math.abs(w.d + 1) < 1e-9);
+  for (const i of [4, 10, 12, 14, 19, 23]) assert.ok(Scenery.water(i, frame, 10, 20), `섬 ${i}`);
+  assert.strictEqual(Scenery.water(0, frame, 10, 20), null);
+});
