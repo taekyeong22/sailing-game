@@ -352,7 +352,7 @@
     note(greet ? `${s.name} 사람들이 반겨줘요` : `${s.name}에 내렸어요`, st.pals.includes(s.i) ? '땅을 누르면 걸어가요. 배를 누르면 다시 탑니다.' : `이 섬에는 ${Animals.LIST[s.i][1]} 친구가 살아요. 배를 누르면 다시 탑니다.`);
   };
   const goAboard = () => {
-    goOut(); closePet(); goal = null; letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); recenter(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
+    goOut(); endAct(); closePet(); goal = null; letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); recenter(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
     $('restT').textContent = '항해 메뉴'; $('restFishBtn').textContent = '낚시하기'; document.body.classList.remove('rest');
   };
   $('landBtn').onclick = goAshore; $('actBtn').onclick = () => openSheet(!document.body.classList.contains('sheet'));
@@ -414,8 +414,6 @@
   let speaker = null, speakT = 0, tappedD = 0;
   const head = new T.Vector3();
   const hush = () => { speaker = null; $('say').hidden = true; };
-  // 뱃사공 머리 위의 말
-  const tell = text => { speaker = { g: { position: camp.position }, self: true }; speakT = 4; $('say').textContent = text; };
   // 누른 곳에 있는 주민
   const tapped = (x, y, reach) => {
     let best = null, near = 36;
@@ -436,7 +434,7 @@
   const pointSay = dt => {
     if (!speaker) return;
     speakT -= dt;
-    if (speakT <= 0 || (speaker.ship ? !other || other.g !== speaker.g : speaker.self ? !shore : !folk.list.includes(speaker))) { hush(); return; }
+    if (speakT <= 0 || (speaker.ship ? !other || other.g !== speaker.g : !folk.list.includes(speaker))) { hush(); return; }
     head.copy(speaker.g.position); head.y += speaker.ship ? 4.5 : 2.7; head.project(cam);
     const e = $('say'); e.hidden = head.z >= 1;
     const half = e.offsetWidth / 2 + 6;
@@ -525,7 +523,7 @@
   const goIn = door => {
     if (inside || !shore) return;
     const i = camp.island.i, secret = !!door.secret, start = secret ? Secrets.START : Rooms.START;
-    letGo(); openSheet(false); openMap(false); openMixer(false); hush(); closePet(); friends.stop(); goal = null; camp.set('stand'); pressed();
+    letGo(); openSheet(false); openMap(false); openMixer(false); hush(); closePet(); friends.stop(); goal = null; endAct(); camp.set('stand'); pressed();
     const g = new T.Group(), made = [];
     const walk = secret && i >= Newlands.BASE ? Newlands.walkway(i - Newlands.BASE) : null; // 정해진 길
     let host = null, loot = null, parts = {};
@@ -558,6 +556,7 @@
   };
   const goOut = () => {
     if (!inside) return;
+    if (inside.used && inside.used.act) inside.used.act.stop();
     letGo(); hush(); closePet(); room.remove(inside.g);
     // 뱃사공은 바깥의 것을 빌려 쓴 복사본이라 모양을 지우지 않는다
     for (const o of inside.made) o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (o !== inside.host) m.material.dispose(); } });
@@ -602,7 +601,7 @@
   const getUp = () => {
     if (inside.climb) { inside.climb.up = false; inside.climb.after = null; return; }
     const u = inside.used; if (!u) return;
-    inside.used = null; Interact.pose(inside.me, 'stand');
+    inside.used = null; if (u.act) u.act.stop(); Interact.pose(inside.me, 'stand');
     if (u.pts) { // 올라간 길을 따라 걸어 내려온다
       const end = u.pts[u.pts.length - 1]; inside.me.position.set(end[0], end[1], end[2]);
       inside.climb = { spot: u.spot, pts: u.pts, s: u.pts.slice(1).reduce((sum, _, n) => sum + span(u.pts, n + 1), 0), up: false, after: null };
@@ -612,9 +611,11 @@
   const use = spot => {
     const me = inside.me, back = { x: me.position.x, y: me.position.y, z: me.position.z };
     if (spot.seat) { const [x, y, z, ry] = spot.seat; me.position.set(x, y, z); me.rotation.y = ry; }
-    else me.rotation.y = Math.atan2(spot.at[0] - me.position.x, spot.at[2] - me.position.z);
-    Interact.pose(me, spot.pose); inside.used = { spot, back, t: 0 };
-    roomSay(spot.say, me.position, spot.pose === 'lie' ? 1.4 : 2.7); Sound.pickup();
+    else me.rotation.y = Gestures.face(Math.atan2(spot.at[0] - me.position.x, spot.at[2] - me.position.z), Math.atan2(roomCam.position.x - me.position.x, roomCam.position.z - me.position.z));
+    const n = roomSpots().indexOf(spot), name = inside.secret ? Gestures.SECRET[inside.i] : Gestures.HOUSE[inside.i][n];
+    // 말풍선 대신 동작으로 보여준다
+    Interact.pose(me, spot.pose); inside.used = { spot, back, t: 0, act: Gestures.start(me, name) };
+    Sound.pickup();
   };
   const goSpot = spot => (inside.walk ? walkAlong(inside.walk.stops[spot.s], () => use(spot)) : walkTo({ x: spot.from[0], z: spot.from[1] }, () => (spot.climb ? startClimb(spot) : use(spot))));
   // 누를 수 있는 것: 주인, 발판, 보물, 가구
@@ -667,7 +668,7 @@
     if (part.wheel) part.wheel.rotation.z -= dt * (fx === 'wheel' ? 2.2 : 0.5);
     if (part.fire) part.fire.scale.set(1, (fx === 'fire' ? 1.35 : 1) + Math.sin(t * 11) * 0.09, 1);
     if (!u) return;
-    u.t += dt;
+    u.t += dt; if (u.act) u.act.update(u.t);
     const sway = Math.sin(u.t * 2.2), ease = Math.min(1, u.t * 2);
     if (fx === 'swing' && part.swing) { const a = sway * 0.16 * ease; part.swing.rotation.x = a; inside.me.position.z = u.spot.seat[2] - Math.sin(a) * 2.35; }
     if (fx === 'hammock' && part.hammock) { const a = sway * 0.09 * ease; part.hammock.rotation.z = a; inside.me.position.x = u.spot.seat[0] + Math.sin(a) * 1.1; }
@@ -1073,14 +1074,16 @@
     const act = Interact.SCENERY[i], [dx, h, dz] = act.at, p = Interact.local(at, dx, dz);
     return { act, at, x: p.x, y: World.ground(camp.island, p.x, p.z) + h, z: p.z };
   };
+  let outAct = null, outT = 0; // 지형지물 곁에서 하는 동작
+  const endAct = () => { if (outAct) { outAct.stop(); outAct = null; } };
   const useScenery = sc => {
-    friends.stop(); // 등에 탄 채로 지형물에 앉지 않게
+    endAct(); friends.stop(); // 등에 탄 채로 지형물에 앉지 않게
     const { act, at } = sc;
     if (act.seat) {
       const [dx, h, dz] = act.seat, p = Interact.local(at, dx, dz);
       camp.perch(p.x, World.ground(camp.island, p.x, p.z) + h, p.z, at.turn + (dx || dz ? Math.atan2(dx, dz) : 0), act.pose);
-    } else camp.perch(camp.position.x, camp.position.y, camp.position.z, Math.atan2(sc.x - camp.position.x, sc.z - camp.position.z), act.pose);
-    tell(act.say); Sound.pickup(); pressed();
+    } else camp.perch(camp.position.x, camp.position.y, camp.position.z, Gestures.face(Math.atan2(sc.x - camp.position.x, sc.z - camp.position.z), Math.atan2(cam.position.x - camp.position.x, cam.position.z - camp.position.z)), act.pose);
+    outAct = Gestures.start(actor(camp.position), Gestures.SCENERY[camp.island.i]); outT = 0; Sound.pickup(); pressed();
   };
   const go = (from, run) => {
     if (!from) { note('그쪽으로는 갈 수 없어요', ''); return; }
@@ -1242,6 +1245,8 @@
     }
     if (angler) { const bite = angler.state === 'bite'; bobber.position.y = Sim.waveHeight(bobber.position.x, bobber.position.z, clock, amp) - (bite ? 0.35 + Math.abs(Math.sin(clock * 14)) * 0.2 : 0); }
     camp.update(clock, dt);
+    // 일어나거나 걸으면 동작을 그만둔다. camp 이 팔을 되돌린 뒤에 움직인다.
+    if (outAct) { if (camp.perched) outAct.update(outT += dt); else endAct(); }
     if (angler) {
       if (!shore) { ship.root.updateMatrixWorld(true); hand = ship.root.localToWorld(new T.Vector3(0.3, 2.1, -2.7)); }
       gear.update(clock, hand, bobber.position, angler.state === 'caught' ? angler.fish : null);
