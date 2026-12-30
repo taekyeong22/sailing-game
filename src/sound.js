@@ -1,6 +1,6 @@
 // 파도, 바람, 가락을 모두 그 자리에서 합성한다.
 const Sound = (() => {
-  let ctx, out, sea, surf, hiss, hull, wind, echo, seaBus, windBus, musicBus, next = 0, nextWave = 0, on = true;
+  let ctx, out, sea, surf, hiss, hull, wind, echo, seaBus, windBus, musicBus, nextWave = 0, on = true;
   // 처음 값(파도 80, 바람 50, 음악 40, 전체 70)이 기준 음량이다.
   const BASE = { sea: 80, wind: 50, music: 40, all: 70 };
   let vol = { ...BASE };
@@ -54,6 +54,27 @@ const Sound = (() => {
     const old = bus; bus = null;
     old.gain.setTargetAtTime(0, ctx.currentTime, 0.04); setTimeout(() => old.disconnect(), 3000);
   };
+  // 배경음악: 마디를 하나씩 이어 붙이고, 곡이 끝나면 파도 소리만 잠깐 두었다가 다음 곡을 튼다.
+  let bgm = null, bgmTune = -1, bgmN = 0, bgmAt = 0;
+  const stopBgm = () => {
+    bgmAt = 0;
+    if (!bgm) return;
+    const old = bgm; bgm = null;
+    old.gain.setTargetAtTime(0, ctx.currentTime, 0.2); setTimeout(() => old.disconnect(), 3000);
+  };
+  const background = () => {
+    if (typeof Music === 'undefined') return;
+    const n = ctx.currentTime;
+    if (timer) { stopBgm(); return; } // 기타를 치는 동안은 쉰다
+    if (!bgmAt) bgmAt = n + 2;
+    if (bgmAt > n + 0.5) return;
+    if (!bgm || bgmN >= Music.length(bgmTune)) { if (bgm) bgm.disconnect(); bgmTune = Music.pick(bgmTune); bgmN = 0; bgm = ctx.createGain(); bgm.gain.value = 1.6; bgm.connect(musicBus); bgm.connect(echo); }
+    const t = Math.max(bgmAt, n + 0.05);
+    Music.bar(ctx, bgm, bgmTune, bgmN++, t);
+    bgmAt = t + Music.TRACKS[bgmTune].bar;
+    // 마지막 마디도 기타를 잡으면 꺼지게, 묶음은 다음 곡을 시작할 때 버린다
+    if (bgmN >= Music.length(bgmTune)) bgmAt += 6;
+  };
   const hz = m => 440 * 2 ** ((m - 69) / 12);
   // 소리의 시계에 맞춰 한 마디씩 이어 붙인다. 기타를 멈추면(strum이 끊기면) 여기서도 멈춘다.
   const play = () => {
@@ -85,7 +106,7 @@ const Sound = (() => {
   // 아이폰은 화면을 벗어났다 오면 손을 대야 소리를 다시 켜 주고, 켜졌다고 하면서 멈춰 있기도 한다.
   let away = false, tried = 0, lastT = 0, bound = false, backAt = 0, backT = 0;
   const rebuild = () => {
-    stopSong(); stopFire(); fireLoading = false; ctx.close().catch(() => {}); ctx = null; nextWave = 0; backAt = 0;
+    stopSong(); stopBgm(); stopFire(); fireLoading = false; ctx.close().catch(() => {}); ctx = null; nextWave = 0; backAt = 0;
     api.start(); away = true; tried = 0; // 새로 만든 것도 시계가 가는지 확인한다
   };
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
@@ -147,7 +168,7 @@ const Sound = (() => {
       // 뱃전을 치는 물소리는 빠를수록 크다.
       hull.g.setTargetAtTime(Math.min(1, speed / 12) * (0.05 + 0.04 * Math.abs(Math.sin(t * 2.3) * Math.sin(t * 3.7))), n, 0.08);
       if (n >= nextWave) { wave(power); nextWave = n + 4.5 + Math.random() * 3.5; } wind.g.setTargetAtTime(0.012 + power * 0.018, n, 0.5); wind.f.setTargetAtTime(500 + power * 400 + Math.sin(t * 0.5) * 120, n, 0.5);
-      if (t > next && !timer) { const i = Math.floor(Math.random() * 7); pluck(SCALE[i], 0, 0.05); if (Math.random() < 0.5) pluck(SCALE[i + 2], 0.42, 0.035); next = t + 2 + Math.random() * 3.5; }
+      background();
     },
     // 아이폰은 직접 끈 소리를 손을 대야 다시 켜 줄 수 있어서, 화면을 벗어나면 음량만 0 으로 한다.
     // 다른 기기는 뒤에서 계속 돌지 않게 끈다.
