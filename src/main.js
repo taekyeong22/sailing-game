@@ -540,7 +540,7 @@
       made.push(house, host); parts = house.userData.parts;
       light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
     }
-    const me = actor(camp.position).clone(); me.position.set(start.x, 0, start.z); me.rotation.y = 2.6;
+    const me = actor(camp.position).clone(); me.position.set(start.x, 0, start.z); me.rotation.set(0, 2.6, 0); // 복사본에 남은 회전을 지운다
     if (walk) me.position.copy(walk.points[Math.min(6, walk.points.length - 1)]);
     me.children[0].traverse(o => { if (o.isGroup) o.rotation.x = 0; }); // 걷다가 들어와도 팔다리를 바로 한다
     g.add(...made, me);
