@@ -441,8 +441,10 @@
     if (speakT <= 0 || (speaker.ship ? !other || other.g !== speaker.g : !folk.list.includes(speaker))) { hush(); return; }
     head.copy(speaker.g.position); head.y += speaker.ship ? 4.5 : 2.7; head.project(cam);
     const e = $('say'); e.hidden = head.z >= 1;
-    const half = e.offsetWidth / 2 + 6;
-    e.style.left = `${clamp((head.x + 1) / 2 * innerWidth, half, innerWidth - half)}px`; e.style.top = `${clamp((1 - head.y) / 2 * innerHeight - 8, e.offsetHeight + 6, innerHeight - 6)}px`;
+    // 주민이 화면 밖으로 나가면 말풍선도 함께 나간다. 배의 것은 거래 버튼을 누를 수 있게 화면 안에 둔다.
+    let x = (head.x + 1) / 2 * innerWidth, y = (1 - head.y) / 2 * innerHeight - 8;
+    if (speaker.ship) { const half = e.offsetWidth / 2 + 6; x = clamp(x, half, innerWidth - half); y = clamp(y, e.offsetHeight + 6, innerHeight - 6); }
+    e.style.left = `${x}px`; e.style.top = `${y}px`;
   };
   // 섬에 함께 있는 동물과 주민
   const others = () => [
