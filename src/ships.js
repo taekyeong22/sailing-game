@@ -1,7 +1,7 @@
-// 바다에서 마주치는 배 5척(한 번에 한 척)과 꾸미기 모양
+// 바다에서 마주치는 배 8척(한 번에 한 척)과 꾸미기 모양
 const Ships = (() => {
   const STAY = 180, FAR = 170, GONE = 90;
-  const later = rnd => 60 + rnd() * 120; // 다음 배까지 1~3분
+  const later = rnd => 20 + rnd() * 40; // 다음 배까지 20~60초
 
   // ---------- 나타나고 떠나기 ----------
   // sea: 바다에 있는가, busy: 인사나 거래 중인가, dist: 배까지 거리. 'spawn' | 'leave' | null 을 돌려준다.
@@ -12,7 +12,7 @@ const Ships = (() => {
       if (!sea) return s.ship ? drop() : null;
       if (!s.ship) {
         if ((s.wait -= dt) > 0) return null;
-        const kinds = [0, 1, 2, 3, 4].filter(k => k !== s.last);
+        const kinds = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => k !== s.last);
         s.last = kinds[Math.floor(rnd() * kinds.length)];
         s.ship = { kind: s.last, age: 0, leaving: false };
         return 'spawn';
@@ -98,6 +98,21 @@ const Ships = (() => {
       cone(make, 1.2, 1.4, 0xe83a3a, 0, 2.7, -2.9, null, 8); cyl(make, 0.95, 0.95, 1.4, 0xf7f1e3, 0, 1.3, -2.9, null, 8);
       for (const [x, c] of [[-1.3, 0xe83a3a], [0, 0x2aa0e0], [1.3, 0xffd030]]) { ball(make, 0.42, c, x, 3.4 + Math.abs(x) * -0.3, 2.7); cyl(make, 0.015, 0.015, 2.2, 0xf7f1e3, x, 2, 2.7, null, 3); }
       const m = person(make, 0x2aa0e0, 0.2, 0.6, 1.2); ball(m, 0.09, 0xe83a3a, 0, 1.34, 0.33); cone(m, 0.28, 0.7, 0xffd030, 0, 1.95, 0); ball(m, 0.1, 0xe83a3a, 0, 2.34, 0); } },
+    { name: '과일배', say: ['달콤한 과일 사세요!', '먼 남쪽 섬에서 방금 따 왔어요.'], build: make => { hull(make, 0x6a9a3a, 0xffe08a, 1.1); mast(make, 7.6, 0.6); sail(make, 4.2, 4.4, [0xff9a3a, 0xfff2cf, 0xff9a3a, 0xfff2cf, 0xff9a3a], 4.8, 0.8);
+      const F = [0xff8c1a, 0xe8334a, 0xffd030, 0x7ac043, 0x8a4ab0];
+      [[-0.9, 2], [0.8, 2.4], [0, 1], [-0.6, -0.6]].forEach(([x, z], k) => { cyl(make, 0.6, 0.45, 0.6, 0xb8874e, x, 0.9, z); for (let i = 0; i < 9; i++) ball(make, 0.22, F[k], x + Math.cos(i * 2.4) * 0.34 * (i % 3) / 2, 1.3 + (i % 3) * 0.1, z + Math.sin(i * 2.4) * 0.34 * (i % 3) / 2); });
+      ball(make, 0.65, 0x3a8a3a, 1.1, 1.1, 0); for (let i = 0; i < 5; i++) ball(make, 0.3, 0xff8c1a, -1.7 + i * 0.85, 8, 0.65);
+      const m = person(make, 0xe8603c, 0, 0.6, -2.4); cyl(m, 0.3, 0.62, 0.3, 0xd9b05a, 0, 1.68, 0); ball(m, 0.13, 0xe8334a, 0, 1.92, 0); } },
+    { name: '찻배', say: ['따뜻한 차 한 잔 하고 가시게.', '바람도 쉬어 가는 배라네.'], build: make => { hull(make, 0x5e4a36, 0x8fae6a); mast(make, 6.6, 1.6); sail(make, 3.4, 3.6, [0xe9e2c8, 0xd8d0b0, 0xe9e2c8], 4.2, 1.8);
+      for (const [x, z] of [[-1.1, -2.6], [1.1, -2.6], [-1.1, -0.4], [1.1, -0.4]]) cyl(make, 0.07, 0.07, 2, 0x7a4a2a, x, 1.6, z, null, 6); box(make, 2.9, 0.18, 2.9, 0x55752c, 0, 2.65, -1.5); cone(make, 2.1, 0.8, 0x6e8a3a, 0, 3.1, -1.5, o => { o.rotation.y = Math.PI / 4; }, 4);
+      cyl(make, 0.55, 0.55, 0.25, 0x7a4a2a, 0, 0.85, -1.5); ball(make, 0.3, 0x5a8a8a, 0, 1.25, -1.5); cyl(make, 0.05, 0.09, 0.4, 0x5a8a8a, 0.35, 1.32, -1.5, o => { o.rotation.z = -0.9; }, 6); for (const k of [-0.4, 0.4]) cyl(make, 0.11, 0.08, 0.14, 0xf2eee0, k, 1.05, -1.1);
+      for (const [x, z] of [[1.45, -0.2], [-1.45, -0.2]]) lantern(make, x, 1.9, z, 0xf0b040); person(make, 0x8a9a6a, 0, 0.6, -2.5); } },
+    { name: '악단배', say: ['뚱땅뚱땅! 한 곡 듣고 가요.', '노래는 공짜, 물건은 조금만 받아요.'], build: make => { hull(make, 0xa8324a, 0xf7f1e3, 1.1); mast(make, 8, 0.6); sail(make, 4.4, 4.6, [0x2a5aa0, 0xf7f1e3, 0x2a5aa0], 4.8, 0.8);
+      for (let i = 0; i < 11; i++) cone(make, 0.17, 0.4, [0xe83a3a, 0xffd030, 0x2aa0e0, 0x4ac060][i % 4], -2 + i * 0.4, 7.6 - Math.sin(i / 10 * Math.PI) * 0.6, 0.75, o => { o.rotation.x = Math.PI; }, 3);
+      cyl(make, 0.75, 0.75, 0.7, 0xd8412f, 0.7, 1.1, 2.2); cyl(make, 0.78, 0.78, 0.08, 0xf7f1e3, 0.7, 1.5, 2.2);
+      ball(make, 0.55, 0xb8742a, -0.9, 1.1, 1.4); ball(make, 0.42, 0xb8742a, -0.9, 1.75, 1.4); box(make, 0.14, 1.3, 0.1, 0x6b4526, -0.9, 2.5, 1.4); ball(make, 0.16, 0x2a1a10, -0.9, 1.15, 1.92);
+      for (const [x, z, c] of [[0, -2.4, 0x2a5aa0], [1, -0.8, 0xe8a030]]) { const m = person(make, c, x, 0.6, z); cyl(m, 0.24, 0.28, 0.3, c, 0, 1.72, 0); ball(m, 0.08, 0xffd030, 0, 1.95, 0); }
+      cone(make, 0.34, 0.8, 0xf0c040, 1.5, 1.9, -0.6, o => { o.rotation.x = -Math.PI / 2; }); } },
   ];
   // 조각이 많아 한 덩어리로 구워 그리는 횟수를 줄인다
   const bake = from => {
@@ -128,6 +143,9 @@ const Ships = (() => {
     pirateHat: h => { cyl(h, 0.46, 0.52, 0.16, 0x1c1c20, 0, -0.08, 0); cyl(h, 0.24, 0.32, 0.36, 0x1c1c20, 0, 0.14, 0); ball(h, 0.08, 0xf2eee0, 0, 0.1, 0.3); },
     rainHat: h => { cyl(h, 0.34, 0.54, 0.2, 0xe8c030, 0, -0.08, 0); ball(h, 0.3, 0xe8c030, 0, 0.02, 0); },
     wreath: h => { ring(h, 0.3, 0.05, 0x4a8a3a, 0, -0.1, 0); for (let i = 0; i < 9; i++) ball(h, 0.09, [0xf06a8a, 0xffffff, 0xc58ae0, 0xffb040][i % 4], Math.cos(i * 0.698) * 0.3, -0.06, Math.sin(i * 0.698) * 0.3); },
+    fruitHat: h => { cyl(h, 0.3, 0.62, 0.24, 0xd9b05a, 0, -0.06, 0); for (const [x, c] of [[-0.17, 0xe8334a], [0.02, 0xff8c1a], [0.19, 0x8a4ab0]]) ball(h, 0.14, c, x, 0.14, 0); ball(h, 0.07, 0x3a8a3a, 0, 0.3, 0); },
+    teaHat: h => { cone(h, 0.66, 0.38, 0x6e8a3a, 0, 0.02, 0); ball(h, 0.08, 0xa8d060, 0, 0.24, 0); },
+    featherHat: h => { cyl(h, 0.46, 0.46, 0.07, 0x2a5aa0, 0, -0.08, 0); cyl(h, 0.24, 0.3, 0.34, 0x2a5aa0, 0, 0.12, 0); cone(h, 0.1, 0.7, 0xe83a3a, 0.2, 0.46, -0.08, o => { o.rotation.z = -0.5; }); },
     topHat: h => { cyl(h, 0.44, 0.44, 0.07, 0x1c1c28, 0, -0.08, 0); cyl(h, 0.27, 0.27, 0.55, 0x1c1c28, 0, 0.22, 0); cyl(h, 0.28, 0.28, 0.12, 0xc8382e, 0, 0.02, 0); },
   };
   // 삿갓(반지름 0.68 원뿔)이 있는 사람 모두에게 입힌다
@@ -162,6 +180,9 @@ const Ships = (() => {
     if (has('lantern')) for (const z of [-2.6, -0.8, 1, 2.6]) for (const k of [1, -1]) lantern(g, k * 1.95, 1.55, z, k > 0 ? 0x3a90d0 : 0xe8603c);
     if (has('buoy')) for (let i = 0; i < 6; i++) add(g, new THREE.TorusGeometry(0.28, 0.11, 8, 14), i % 4 < 2 ? 0xf07a2a : 0xf7f1e3, at(i, 1.98), 0.72, -2.2 + Math.floor(i / 2) * 1.8, o => { o.rotation.y = Math.PI / 2; });
     if (has('flowers')) for (let i = 0; i < 16; i++) blossom(g, at(i, 1.72), 1.3, -3.3 + Math.floor(i / 2) * 0.9, 0.12, [0xf06a8a, 0xffffff, 0xc58ae0, 0xffb040][i % 4]);
+    if (has('fruitBasket')) for (let i = 0; i < 4; i++) { const x = at(i, 1.85), z = -2 + Math.floor(i / 2) * 2.4; cyl(g, 0.3, 0.22, 0.3, 0xb8874e, x, 1.35, z); [0xff8c1a, 0xe8334a, 0xffd030].forEach((c, k) => ball(g, 0.15, c, x + (k - 1) * 0.13, 1.58, z + (k % 2) * 0.1)); }
+    if (has('chime')) for (const z of [-1.4, -0.25, 1.8]) for (const k of [1, -1]) { cyl(g, 0.02, 0.02, 0.5, 0x39414a, k * 1.95, 1.8, z, null, 4); cyl(g, 0.12, 0.17, 0.22, 0x5aa8a0, k * 1.95, 1.5, z); box(g, 0.02, 0.3, 0.16, 0xf7f1e3, k * 1.95, 1.2, z); }
+    if (has('bunting')) for (const k of [1, -1]) for (let i = 0; i < 16; i++) cone(g, 0.16, 0.34, [0xe83a3a, 0xffd030, 0x2aa0e0, 0x4ac060][i % 4], k * (2.02 - 0.055 * (-3.4 + i * 0.45 + 0.3) ** 2), 1.15, -3.4 + i * 0.45, o => { o.rotation.x = Math.PI; }, 3);
     if (g.children.length) { const b = bake(g); b.userData.deco = 'boat'; root.add(b); }
   };
   // 동물마다 [머리 위 높이, 머리 앞뒤, 목 높이, 목 앞뒤, 눈 높이, 눈 앞뒤, 눈 간격, 목 굵기]
@@ -174,6 +195,9 @@ const Ships = (() => {
   const dressPet = (pet, kind, worn) => {
     clear(pet.children.filter(o => o.userData.deco));
     const has = id => worn.includes(id), [top, hz, ny, nz, ey, ez, dx, nr] = HEAD[kind], g = group(pet);
+    if (has('berryHat')) { cone(g, 0.19, 0.3, 0xe8334a, 0, top + 0.12, hz); ball(g, 0.19, 0xe8334a, 0, top, hz); ball(g, 0.06, 0x3a8a3a, 0, top + 0.3, hz); }
+    if (has('leafNeck')) { ring(g, nr, 0.035, 0x55752c, 0, ny, nz); for (const k of [-1, 0, 1]) cone(g, 0.07, 0.2, 0x7ac043, k * 0.11, ny - 0.11, nz + nr, o => { o.rotation.x = Math.PI; }); }
+    if (has('headset')) { const hy = kind === 6 ? top + 0.35 : top; ring(g, dx + 0.17, 0.035, 0x2a2a30, 0, hy - 0.25, hz, 0); for (const k of [1, -1]) ball(g, 0.11, 0xe83a3a, k * (dx + 0.17), hy - 0.25, hz); }
     if (has('clownHat')) { cone(g, 0.17, 0.42, 0xffd030, 0, top + 0.17, hz); ball(g, 0.075, 0xe83a3a, 0, top + 0.41, hz); }
     if (has('bell')) { ring(g, nr, 0.045, 0xc8382e, 0, ny, nz); ball(g, 0.1, 0xf0c030, 0, ny - 0.07, nz + nr); }
     if (has('ribbon')) { for (const k of [1, -1]) cone(g, 0.11, 0.22, 0xe8305a, k * 0.12, ny, nz + nr, o => { o.rotation.z = k * Math.PI / 2; }); ball(g, 0.06, 0xe8305a, 0, ny, nz + nr); }
