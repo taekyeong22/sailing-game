@@ -88,6 +88,10 @@ const Sound = (() => {
     stopSong(); stopFire(); fireLoading = false; ctx.close().catch(() => {}); ctx = null; nextWave = 0; backAt = 0;
     api.start(); away = true; tried = 0; // 새로 만든 것도 시계가 가는지 확인한다
   };
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  const IOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  // 돌아오자마자는 아직 안 켜질 수 있어서 잠깐 사이를 두고 몇 번 더 깨운다
+  const wake = () => [0, 250, 1000, 2500].forEach(ms => setTimeout(() => { if (ctx && !document.hidden && ctx.state !== 'running') ctx.resume().catch(() => {}); }, ms));
   const revive = () => {
     if (!ctx || document.hidden || (!away && ctx.state === 'running')) return;
     const now = performance.now();
@@ -100,7 +104,7 @@ const Sound = (() => {
   };
   const api = {
     start() {
-      if (!bound && typeof addEventListener === 'function') { bound = true; ['touchend', 'click', 'keydown'].forEach(e => addEventListener(e, revive, true)); }
+      if (!bound && typeof addEventListener === 'function') { bound = true; ['touchend', 'click', 'keydown'].forEach(e => addEventListener(e, revive, true)); ['pageshow', 'focus'].forEach(e => addEventListener(e, wake)); }
       if (ctx) { ctx.resume().catch(() => {}); return; }
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       ctx = new AC(); out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
@@ -145,7 +149,14 @@ const Sound = (() => {
       if (n >= nextWave) { wave(power); nextWave = n + 4.5 + Math.random() * 3.5; } wind.g.setTargetAtTime(0.012 + power * 0.018, n, 0.5); wind.f.setTargetAtTime(500 + power * 400 + Math.sin(t * 0.5) * 120, n, 0.5);
       if (t > next && !timer) { const i = Math.floor(Math.random() * 7); pluck(SCALE[i], 0, 0.05); if (Math.random() < 0.5) pluck(SCALE[i + 2], 0.42, 0.035); next = t + 2 + Math.random() * 3.5; }
     },
-    pause(v) { if (!ctx) return; away = true; tried = 0; backAt = v ? 0 : performance.now(); backT = ctx.currentTime; (v ? ctx.suspend() : ctx.resume()).catch(() => {}); },
+    // 아이폰은 직접 끈 소리를 손을 대야 다시 켜 줄 수 있어서, 화면을 벗어나면 음량만 0 으로 한다.
+    // 다른 기기는 뒤에서 계속 돌지 않게 끈다.
+    pause(v) {
+      if (!ctx) return;
+      away = true; tried = 0; backAt = v ? 0 : performance.now(); backT = ctx.currentTime;
+      if (v) { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setValueAtTime(0, ctx.currentTime); if (!IOS) ctx.suspend().catch(() => {}); }
+      else { level(); wake(); }
+    },
     pickup() { [4, 6, 8].forEach((i, k) => pluck(SCALE[i], k * 0.11, 0.1, 1.6)); },
     arrive() { [0, 2, 4, 5, 7].forEach((i, k) => pluck(SCALE[i], k * 0.17, 0.12, 3)); },
   };
