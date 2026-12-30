@@ -613,7 +613,13 @@ const World = (() => {
         many(13, () => { const [px, , pz] = spot(s, 0.2, 0.7), turn = rnd() * 6, k = 0.8 + rnd() * 0.7, [x, z] = clear(px, pz, 2.6 * k), g = prop(x, z, s, turn); g.scale.setScalar(k); g.userData.r = 2.2 * k; add(g, new T.CylinderGeometry(0.7, 0.8, 7, 8), cactus, 0, 3.4, 0); for (const [d, y] of [[1, 3.6], [-1, 4.6]]) { add(g, new T.CylinderGeometry(0.42, 0.42, 1.8, 8), cactus, d * 1.2, y, 0, m => { m.rotation.z = Math.PI / 2; }); add(g, new T.CylinderGeometry(0.42, 0.42, 2.6, 8), cactus, d * 2, y + 1.2, 0); } });
         const stone = lambert(0xd9b46c);
         for (const { x, z, k, r, deep } of PYRAMIDS) {
-          add(prop(x, z, s, 0, r * 0.93), new T.ConeGeometry(r, 17 * k + deep, 4), stone, 0, 8 * k - deep / 2, 0, m => { m.rotation.y = 0.78; });
+          add(prop(x, z, s), new T.ConeGeometry(r, 17 * k + deep, 4), stone, 0, 8 * k - deep / 2, 0, m => { m.rotation.y = 0.78; });
+          // 둥근 원 하나로 막으면 두 피라미드 사이 길까지 막힌다. 경사면이 땅 위로 올라온 곳만 작은 원으로 채운다.
+          const half = r * 0.7071, y = ground(s, x, z);
+          for (let dx = -half; dx <= half; dx += 1.4) for (let dz = -half; dz <= half; dz += 1.4) {
+            const face = y + 16.5 * k - Math.max(Math.abs(dx), Math.abs(dz)) / half * (17 * k + deep);
+            if (face > ground(s, x + dx, z + dz)) prop(x + dx, z + dz, s, 0, 1);
+          }
         }
       } else if (s.kind === 'mushroom') {
         many(20, () => tree(s, 'pine', ['#2f5a58', '#39665c'], 0.4, 0.95));
