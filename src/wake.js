@@ -52,7 +52,9 @@ const Wake = (() => {
           const y = Sim.waveHeight(x, z, t, amp), far = Sim.smooth(30, 80, Math.hypot(x - boat.x, z - boat.z));
           return coast && far < 1 ? Sim.lerp(World.seaHeight(x, z, t, amp), y, far) : y;
         };
-        const put = (r, i, j, x, z, u, age, power, up = 0.12) => { const k = (i * r.cols + j) * 3; r.pos[k] = x; r.pos[k + 1] = water(x, z) + up; r.pos[k + 2] = z; r.info[k] = u; r.info[k + 1] = age; r.info[k + 2] = power; };
+        const put = (r, i, j, x, z, u, age, power, up = 0.12, y = water(x, z)) => { const k = (i * r.cols + j) * 3; r.pos[k] = x; r.pos[k + 1] = y + up; r.pos[k + 2] = z; r.info[k] = u; r.info[k + 1] = age; r.info[k + 2] = power; };
+        // 한 줄의 높이: 짝수 점만 재고 홀수 점은 양옆의 가운데 값
+        const heights = (pts, f = water) => { const ys = pts.map(([x, z], j) => j % 2 ? 0 : f(x, z)); for (let j = 1; j < ys.length; j += 2) ys[j] = (ys[j - 1] + ys[j + 1]) / 2; return ys; };
         const flush = r => { r.m.geometry.attributes.position.needsUpdate = true; r.m.geometry.attributes.aInfo.needsUpdate = true; };
 
         // 지나간 자리
@@ -63,7 +65,9 @@ const Wake = (() => {
         const line = [{ x: sx, z: sz, cs, sn, born: t, power: fast }, ...past];
         for (let i = 0; i < ROWS; i++) {
           const p = line[Math.min(i, line.length - 1)], age = clamp((t - p.born) / LIFE, 0, 1), half = 1.7 + age * 11;
-          for (let j = 0; j < 9; j++) { const u = j / 4 - 1; put(trail, i, j, p.x + u * half * p.cs, p.z - u * half * p.sn, u, i < line.length ? age : 1, p.power); }
+          const pts = [...Array(9)].map((_, j) => [p.x + (j / 4 - 1) * half * p.cs, p.z - (j / 4 - 1) * half * p.sn]);
+          const shown = i < line.length && age < 1, ys = heights(pts, shown ? water : (x, z) => Sim.waveHeight(x, z, t, amp));
+          pts.forEach(([x, z], j) => put(trail, i, j, x, z, j / 4 - 1, i < line.length ? age : 1, p.power, undefined, ys[j]));
         }
         flush(trail);
 
@@ -74,7 +78,8 @@ const Wake = (() => {
           for (let i = 0; i < 16; i++) {
             const f = i / 15 * (SIDE.length - 1), a = SIDE[Math.floor(f)], b = SIDE[Math.min(SIDE.length - 1, Math.ceil(f))], m = f - Math.floor(f);
             const z = a[0] + (b[0] - a[0]) * m, w = a[1] + (b[1] - a[1]) * m, spread = 0.35 + fast * (0.4 + i / 15 * 1.5);
-            for (let j = 0; j < 5; j++) { const o = j / 4, [x, zz] = at(k * (w - 0.1 + o * spread), z - o * fast * 0.9); put(r, i, j, x, zz, o * 0.62, 0.02 + i / 15 * 0.28 + o * 0.1, (0.25 + fast * 0.75) * (1 - o * 0.55), 0.15); }
+            const pts = [0, 1, 2, 3, 4].map(j => at(k * (w - 0.1 + j / 4 * spread), z - j / 4 * fast * 0.9)), ys = heights(pts);
+            pts.forEach(([x, zz], j) => { const o = j / 4; put(r, i, j, x, zz, o * 0.62, 0.02 + i / 15 * 0.28 + o * 0.1, (0.25 + fast * 0.75) * (1 - o * 0.55), 0.15, ys[j]); });
           }
           flush(r);
         });

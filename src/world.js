@@ -131,7 +131,7 @@ const World = (() => {
           float bank=smoothstep(.01,.04,n.y)*(1.-smoothstep(.09,.22,n.y));
           float cover=.58-bank*.07-uCloud*.25;
           float big=n3(p*.55+4.);
-          float base=puff(p,5)+(big-.5)*.42;
+          float base=puff(p,4)+.016+(big-.5)*.42;
           float d=smoothstep(cover-.02,cover+.14,base)*smoothstep(.004,.03,n.y);
           if(d>0.){
             // 위쪽과 해 쪽이 비어 있을수록 밝다: 윗면은 희고 밑면은 푸른 잿빛
@@ -144,7 +144,7 @@ const World = (() => {
           }
           // 높은 곳의 엷은 새털구름
           vec2 q=n.xz/(n.y+.22)*2.1+vec2(uDrift*.6,0.);
-          float ci=smoothstep(.48,.9,fbm(vec2(q.x*.5,q.y*2.6)+7.))*smoothstep(.2,.5,n.y);
+          float ci=0.; if(n.y>.2) ci=smoothstep(.48,.9,fbm(vec2(q.x*.5,q.y*2.6)+7.))*smoothstep(.2,.5,n.y);
           c=mix(c,mix(vec3(1.),uTop*1.6,uNight),ci*.09*(1.-d)); }
         c=mix(c,uHor,min(uCloud*1.5,1.)*(1.-smoothstep(0.,.3,y)));
         gl_FragColor=vec4(c,1.);
@@ -327,9 +327,11 @@ const World = (() => {
             mind=min(mind,ed); if(ed<13.) sh=max(sh,smoothstep(13.,0.,ed)); }
           float face_=0.;
           if(mind<22.){ vec4 b=breaker(p.xz,mind); float x=b.x, k=b.y, br=b.w;
-            float fine=mix(sn2(p.xz*3.1+vec2(uT*.6,-uT*.3))*.6+sn2(p.xz*8.3-uT*.8)*.4,.5,smoothstep(18.,70.,dist));
-            float net=lace(p.xz*1.15+vec2(sn2(p.xz*.7),sn2(p.xz*.7+5.))*1.6);
-            net*=.45+.95*sn2(p.xz*5.2+vec2(-uT*.4,uT*.7));
+            float fine=.5, net=.38;
+            if(dist<55.){ float keep=1.-smoothstep(35.,55.,dist);
+              fine=mix(.5,sn2(p.xz*3.1+vec2(uT*.6,-uT*.3))*.6+sn2(p.xz*8.3-uT*.8)*.4,keep*(1.-smoothstep(18.,55.,dist)));
+              float nt=lace(p.xz*1.15+vec2(sn2(p.xz*.7),sn2(p.xz*.7+5.))*1.6)*(.45+.95*sn2(p.xz*5.2+vec2(-uT*.4,uT*.7)));
+              net=mix(net,nt,keep); }
             float life=smoothstep(.03,.2,b.z);
             // 솟아서 부서지는 흰 물마루
             float lip=smoothstep(-1.9,-.7,x+(fine-.5)*1.8)*(1.-smoothstep(.15,1.3,x+(fine-.5)*2.2))*br*life;
