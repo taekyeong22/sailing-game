@@ -16,16 +16,18 @@ const Rest = (() => {
     if (d < 0.15) return done();
     if (way.best === undefined || Math.hypot(to.x - way.x, to.z - way.z) > 0.5) Object.assign(way, { x: to.x, z: to.z, best: d, lost: 0, side: way.retry || 0, failed: false });
     if (d < way.best - 0.1) { way.best = d; way.lost = 0; } else if ((way.lost += dt) > (way.retry ? 1.5 : 0.45)) { way.failed = true; return done(); }
-    const step = speed * dt, k = Math.min(d, step) / d, nx = p.x + dx * k, nz = p.z + dz * k;
-    if (canStand(nx, nz)) return { x: nx, z: nz, moving: true, way };
-    // 덜 꺾는 것부터 시험한다. 한쪽을 정하면 그쪽으로만 돌아서 왔다 갔다 하지 않는다.
-    for (const turn of [0.35, 0.7, 1.05, 1.4, 1.65, 2]) {
-      let best = null;
-      for (const side of way.side ? [way.side] : [1, -1]) {
-        const a = Math.atan2(dx, dz) + side * turn, x = p.x + Math.sin(a) * step, z = p.z + Math.cos(a) * step, left = Math.hypot(to.x - x, to.z - z);
-        if (canStand(x, z) && (!best || left < best.left)) best = { x, z, side, left };
+    const step = Math.min(d, speed * dt), aim = Math.atan2(dx, dz);
+    // 조금 앞까지 비어 있는 방향을 고른다. 한 걸음만 보면 곧장 가기와 비켜 가기가 번갈아 뽑혀 몸이 떤다.
+    const ahead = Math.max(step, Math.min(d, 0.7));
+    for (const far of [ahead, step]) {
+      for (let turn = 0; turn <= 2.1; turn += 0.15) {
+        let best = null;
+        for (const side of !turn ? [1] : way.side ? [way.side] : [1, -1]) {
+          const h = aim + side * turn, ux = Math.sin(h), uz = Math.cos(h), x = p.x + ux * step, z = p.z + uz * step, left = Math.hypot(to.x - x, to.z - z);
+          if (canStand(x, z) && canStand(p.x + ux * far, p.z + uz * far) && (!best || left < best.left)) best = { x, z, side, left };
+        }
+        if (best) { if (turn) way.side = best.side; return { x: best.x, z: best.z, moving: true, way }; }
       }
-      if (best) { way.side = best.side; return { x: best.x, z: best.z, moving: true, way }; }
     }
     return done();
   };
@@ -192,7 +194,7 @@ const Rest = (() => {
         if (target) {
           const p = walk(man.position, target, dt, canStand);
           moving = p.moving;
-          if (moving) { man.rotation.y = Math.atan2(p.x - man.position.x, p.z - man.position.z); man.position.x = p.x; man.position.z = p.z; stand(); phase += dt * 9; }
+          if (moving) { const h = Math.atan2(p.x - man.position.x, p.z - man.position.z) - man.rotation.y; man.rotation.y += Math.atan2(Math.sin(h), Math.cos(h)) * (1 - Math.exp(-dt * 14)); man.position.x = p.x; man.position.z = p.z; stand(); phase += dt * 9; }
           else { target = null; mark.visible = false; }
         }
         show(moving);

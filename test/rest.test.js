@@ -38,3 +38,18 @@ test('겹친 사람과 동물은 서로 떨어지고, 뱃사공은 밀리지 않
   assert.deepStrictEqual(man.p, { x: 0, z: 0 });
   assert.ok(gap(man, a) > 1.1 && gap(man, b) > 1.1 && gap(a, b) > 1.15);
 });
+
+test('물체를 돌아갈 때 방향이 좌우로 뒤집히며 떨지 않는다', () => {
+  for (const ok of [(x, z) => Math.hypot(x - 5, z - 0.3) > 2, (x, z) => Math.hypot(x - 10, z) > 2]) {
+    let p = { x: 0, z: 0 }, prev = null, last = 0, flips = 0, max = 0;
+    for (let n = 0; n < 900; n++) {
+      const w = Rest.walk(p, { x: 10, z: 0 }, 1 / 60, ok);
+      if (!w.moving) break;
+      const h = Math.atan2(w.x - p.x, w.z - p.z), d = prev === null ? 0 : Math.atan2(Math.sin(h - prev), Math.cos(h - prev));
+      max = Math.max(max, Math.abs(d));
+      if (Math.abs(d) > 0.2) { if (last && Math.sign(d) !== last) flips++; last = Math.sign(d); }
+      prev = h; p = { x: w.x, z: w.z, way: w.way };
+    }
+    assert.ok(flips <= 2 && max < 0.8, `뒤집힘 ${flips}, 최대 ${max}`);
+  }
+});

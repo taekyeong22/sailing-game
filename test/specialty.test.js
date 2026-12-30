@@ -53,3 +53,10 @@ test('비탈이 심한 곳에는 놓지 않는다', () => {
   const p = Specialty.spot(isle, { x: 90, z: 45 }, () => true, [], rnd(), x => x > 100);
   assert.ok(p.x > 100);
 });
+
+test('곧장 못 가도 돌아서 갈 수 있으면 섬 반대쪽에도 놓는다', () => {
+  const wall = (x, z) => !(Math.abs(x - 100) < 1 && Math.abs(z - 45) < 5);
+  const r = rnd(), seen = [];
+  for (let n = 0; n < 50; n++) seen.push(Specialty.spot(isle, { x: 90, z: 45 }, wall, [], r, () => true, () => true));
+  assert.ok(seen.some(p => p.x > 105) && seen.some(p => p.x < 95));
+});

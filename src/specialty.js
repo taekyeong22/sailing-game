@@ -66,19 +66,19 @@ const Specialty = (() => {
   // 비탈이 심하면 그려진 땅이 위로 솟아 작은 물건이 묻힌다
   const flat = (x, z, ground) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => Math.abs(ground(x + a, z + b) - ground(x, z)) < 0.55);
 
-  // 섬 안에서 걸어갈 수 있는 자리를 무작위로 고른다. from 에서 곧장 걸어갈 수 있는 곳을 먼저 쓰고,
+  // 섬 전체에서 걸어갈 수 있는 자리를 무작위로 고른다. reach 로 걸어갈 수 있는지 확인하고,
   // away 에 든 것(문, 입구)과 뱃사공 바로 곁은 피한다. 없으면 null.
   const straight = (a, b, ok) => {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5);
     for (let k = 1; k <= n; k++) if (!ok(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n)) return false;
     return true;
   };
-  const spot = (s, from, ok, away = [], rnd = Math.random, good = () => true) => {
+  const spot = (s, from, ok, away = [], rnd = Math.random, good = () => true, reach = q => straight(from, q, ok)) => {
     let spare = null;
     for (let n = 0; n < 300; n++) {
       const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * s.r, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
       if (!ok(x, z) || !good(x, z) || Math.hypot(x - from.x, z - from.z) < 3 || away.some(p => Math.hypot(x - p.x, z - p.z) < 2.5)) continue;
-      if (straight(from, { x, z }, ok)) return { x, z };
+      if (reach({ x, z })) return { x, z };
       spare = spare || { x, z };
     }
     return spare;

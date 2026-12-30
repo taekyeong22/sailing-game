@@ -154,6 +154,7 @@
     if (!tap) return;
     const short = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 && performance.now() - tap.t < 500; tap = null;
     if (!short) return;
+    if (!$('say').hidden) { hush(); if (inside) { inside.speak = 0; } } // 그 터치로 하려던 일은 그대로 한다
     if (document.body.classList.contains('sheet')) { openSheet(false); return; }
     if (!menu.hidden) { closePet(); return; }
     if (inside) { roomTap(e.clientX, e.clientY); return; }
@@ -1205,14 +1206,15 @@
   // 섬의 문: 주민의 집과 빈 초가집
   const doorsOf = i => [...Houses.doors(i).map((d, k) => ({ x: d.x, z: d.z, door: { k } })), ...Huts.doors(i).map(d => ({ ...d, door: { hut: d.hut } }))];
   const localStep = () => {
-    if (!shore) { dropLocal(); barren = -1; return; }
+    if (!shore) { dropLocal(); barren = -1; for (const k in spots) delete spots[k]; return; }
     const i = camp.island.i;
     if (local || camp.perched || barren === i || !Bag.ready(st.grow, i, Date.now())) return;
     const away = [...doorsOf(i), Secrets.door(i)].filter(Boolean), from = camp.position;
     const ground = (x, z) => World.ground(camp.island, x, z), good = (x, z) => Specialty.flat(x, z, ground);
     let at = spots[i];
-    // 옮겨 온 입구 앞에 남은 것은 새로 놓는다
-    if (!at || !camp.canStand(at.x, at.z) || !Specialty.straight(from, at, camp.canStand) || away.some(p => Math.hypot(at.x - p.x, at.z - p.z) < 2.5)) at = Specialty.spot(camp.island, from, camp.canStand, away, Math.random, good) || at;
+    // 섬에 내릴 때마다 섬 전체에서 새 자리를 고른다. 돌아서라도 걸어갈 수 있는 곳이어야 한다.
+    const reach = q => { let p = { x: from.x, z: from.z }; for (let n = 0; n < 1200; n++) { const w = Rest.walk(p, q, 1 / 30, camp.canStand); if (!w.moving) break; p = { x: w.x, z: w.z, way: w.way }; } return Math.hypot(p.x - q.x, p.z - q.z) < 1; };
+    if (!at || !camp.canStand(at.x, at.z) || away.some(p => Math.hypot(at.x - p.x, at.z - p.z) < 2.5)) at = Specialty.spot(camp.island, from, camp.canStand, away, Math.random, good, reach) || at;
     if (!at || !camp.canStand(at.x, at.z)) { barren = i; return; }
     spots[i] = at;
     const g = Specialty.model(i); g.position.set(at.x, surface(at.x, at.z, ground(at.x, at.z)), at.z); g.scale.setScalar(1.25); scene.add(g);
