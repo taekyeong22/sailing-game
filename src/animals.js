@@ -95,7 +95,7 @@ const Animals = (() => {
     // ---------- 눌러서 하는 동작과 특기 ----------
     // 계속 이어지는 동작: 그만둘 때까지 걷거나 앉아도 유지된다
     const KEEP = ['hold', 'shoulder', 'hat', 'ride'];
-    const LONG = { pet: 1.8, eat: 2.6, sit: 2.5, spin: 1.3, jump: 1, found: 1.4, lap: 7, paw: 2.5, hop3: 2.4, pounce: 2.2, sidestep: 4, fly: 5, slide: 3, roll: 3, mimic: 3, dig: 3.5, curl: 3, fetch: 5.5, flip: 1.3, puff: 3, hug: 4, onsen: 9, pillow: 9, shell: 3, head: 3, chorus: 4, call: 12, hide: Infinity, ball: 14 };
+    const LONG = { joy: 2.1, pet: 1.8, eat: 2.6, sit: 2.5, spin: 1.3, jump: 1, found: 1.4, lap: 7, paw: 2.5, hop3: 2.4, pounce: 2.2, sidestep: 4, fly: 5, slide: 3, roll: 3, mimic: 3, dig: 3.5, curl: 3, fetch: 5.5, flip: 1.3, puff: 3, hug: 4, onsen: 9, pillow: 9, shell: 3, head: 3, chorus: 4, call: 12, hide: Infinity, ball: 14 };
     // 뱃사공의 자세를 바꾸는 특기
     const POSE = { lap: 'sit', onsen: 'sit', pillow: 'lie' };
     const prop = () => { const g = new T.Group(); scene.add(g); props.push(g); return g; };
@@ -175,6 +175,8 @@ const Animals = (() => {
         case 'eat': at(a.front); pal.rotation.set(Math.max(0, Math.sin(t * 8)) * 0.28, toMan(), 0); a.food.position.set(p.x + (m.x - p.x) * 0.4, ground(p.x, p.z) + 0.3, p.z + (m.z - p.z) * 0.4); a.food.scale.setScalar(Math.max(0.01, 1 - k)); break;
         case 'sit': face2(); pal.rotation.x = -0.45 * Math.min(1, t * 4); break;
         case 'spin': face2(); pal.rotation.y += k * 12.566; break;
+        // 친구가 된 날: 세 번 폴짝 뛰며 한 바퀴 돈다
+        case 'joy': face2(); p.y += Math.abs(Math.sin(k * 3 * Math.PI)) * 0.9; pal.rotation.y += Math.max(0, Math.min(1, k * 3 - 1)) * 6.283; pal.rotation.z = Math.sin(t * 14) * 0.12; break;
         case 'jump': face2(); p.y += Math.sin(k * Math.PI) * 1.4; break;
         case 'paw': face2(); pal.rotation.x = -0.4; pal.rotation.z = Math.sin(t * 7) * 0.18; break;
         case 'hop3': { face2(); const n = Math.min(2, Math.floor(k * 3)); p.y += Math.abs(Math.sin(k * 3 * Math.PI)) * (0.6 + n * 0.7); break; }
@@ -240,7 +242,7 @@ const Animals = (() => {
         case 'hide': p.set(a.x, ground(a.x, a.z), a.z); pal.rotation.set(0, toMan(), Math.sin(t * 5) * (Math.hypot(m.x - a.x, m.z - a.z) < 6 ? 0.12 : 0)); step(pal, 0, 0); break;
       }
       // 걷거나 자세를 바꾸면 제자리 동작은 그만둔다
-      const busy = !KEEP.includes(a.name) && !['ball', 'call', 'hide', 'fetch'].includes(a.name) && (camp.moving || (POSE[a.name] && camp.pose !== POSE[a.name]));
+      const busy = !KEEP.includes(a.name) && !['ball', 'call', 'hide', 'fetch', 'joy'].includes(a.name) && (camp.moving || (POSE[a.name] && camp.pose !== POSE[a.name]));
       if (a.t >= a.dur || busy) { const done = a.onEnd, ok = a.done || a.t >= a.dur; stop(); if (done && ok) done(); }
     };
     return {

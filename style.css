@@ -145,6 +145,8 @@ body:not(.rest) #sheet>div button{min-width:120px}
 #pals #palGrid button[aria-pressed=true]{border-color:#b9540f}
 #pals #palGrid button:disabled{opacity:.55;cursor:default}
 #palGrid img{width:100%;max-width:90px}
+#palGrid .bond{color:#e0405f;font-size:11px;line-height:13px;letter-spacing:-.5px;white-space:nowrap}
+@media(orientation:landscape) and (max-height:500px){#palGrid .bond{font-size:8px;letter-spacing:-.6px}}
 #palGrid i{font-style:normal;font-size:28px;line-height:56px}
 #pals #alone{width:100%;margin-top:8px;background:#b9540f}
 @media(orientation:landscape) and (max-height:500px){#palGrid{grid-template-columns:repeat(8,1fr)}#meet{bottom:calc(56px + env(safe-area-inset-bottom))}#pals{padding:10px 16px}#pals h2{font-size:20px}#palGrid{margin:8px 0}#pals #palGrid button{min-height:64px;font-size:11px}#palGrid img{max-width:52px}#palGrid i{line-height:44px}#pals #alone{margin-top:4px}#pals p{margin:0}}

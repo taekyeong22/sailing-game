@@ -459,7 +459,12 @@
       const b = document.createElement('button'), met = st.pals.includes(i), icon = document.createElement(pics[i] && met ? 'img' : 'i'), label = document.createElement('span');
       if (met && pics[i]) { icon.src = pics[i]; icon.alt = ''; } else icon.textContent = met ? Animals.LIST[i][2] : '?';
       label.textContent = met ? name : '미발견';
-      b.append(icon, label); b.disabled = !met; b.setAttribute('aria-pressed', st.pal === i);
+      b.append(icon, label);
+      if (met) { // 동물마다 친밀도
+        const bond = document.createElement('span'), n = Play.hearts(st.bond, i);
+        bond.className = 'bond'; bond.textContent = Play.row(n); bond.setAttribute('aria-label', `친밀도 ${n}/5`); b.append(bond);
+      }
+      b.disabled = !met; b.setAttribute('aria-pressed', st.pal === i);
       b.onclick = () => { choose(i); drawPals(); };
       return b;
     }));
@@ -472,6 +477,11 @@
   const adopt = () => {
     const i = friends.wildIndex; if (i < 0 || st.pals.includes(i)) return;
     closePet(); friends.adopt(); st.pals.push(i); st.pal = i; $('meet').hidden = true; document.body.classList.remove('meeting'); Sound.pickup();
+    // 동물이 폴짝 뛰고 하트가 떠오른다
+    petDo('joy');
+    // 곁으로 온 뒤의 자리에 띄우도록, 뜰 때가 되면 그때 위치를 잰다
+    [[0, -34, 8, 30], [0.2, 6, -24, 40], [0.45, 36, 0, 26], [0.7, -14, -52, 20], [0.95, 24, -44, 18]].forEach(([d, x, y, s]) =>
+      setTimeout(() => { if (friends.doing === 'joy') float('♥', 0, x, y, s); }, 250 + d * 1000));
     note(`${Animals.LIST[i][1]} 친구가 생겼어요`, '이제 함께 다녀요. ▲ 메뉴의 친구들에서 바꿀 수 있어요.'); save();
   };
   // 아직 친구가 아닌 동물 곁에 가면 함께하기를 보여준다
@@ -900,11 +910,12 @@
   };
   const petAt = (x, y) => { const q = petScreen(); return !!q && Math.hypot(q.x - x, q.y - y) < (shore ? Math.max(40, Math.min(innerWidth, innerHeight) * 0.11) : 40); };
   // 동물 위에 잠깐 떠오르는 ♥와 소리말
-  const float = (text, delay = 0, dx = 0) => {
+  const float = (text, delay = 0, dx = 0, dy = 0, size = 0) => {
     const q = petScreen();
     if (!q || !text) return;
     const e = document.createElement('span'); e.className = text === '♥' ? 'float heart' : 'float'; e.textContent = text;
-    e.style.left = `${clamp(q.x + dx, 40, innerWidth - 40)}px`; e.style.top = `${clamp(q.y - 30, 30, innerHeight - 30)}px`; e.style.animationDelay = `${delay}s`;
+    e.style.left = `${clamp(q.x + dx, 40, innerWidth - 40)}px`; e.style.top = `${clamp(q.y - 30 + dy, 30, innerHeight - 30)}px`; e.style.animationDelay = `${delay}s`;
+    if (size) e.style.fontSize = `${size}px`;
     e.addEventListener('animationend', () => e.remove()); $('hud').append(e);
   };
   const love = kind => {
