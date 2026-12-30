@@ -199,8 +199,10 @@ body:not(.rest) #sheet>div button{min-width:120px}
 }
 /* 집 */
 #roomT[hidden]{display:none}
-#exitTag{position:fixed;z-index:3;transform:translate(-50%,-50%);padding:8px 16px;border-radius:20px;background:var(--paper);color:var(--ink);font-weight:700;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none}
-#enterTags div{position:fixed;transform:translate(-50%,-100%);padding:4px 9px;border-radius:14px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.45);pointer-events:none}
+#exitTag{position:fixed;z-index:3;transform:translate(-50%,-50%);pointer-events:none}
+#exitTag,#enterTags div{display:flex}
+#exitTag svg,#enterTags svg{width:26px;height:26px;fill:none;stroke:#fff6b0;stroke-width:2.4;stroke-linejoin:round}
+#enterTags div{position:fixed;transform:translate(-50%,-100%);pointer-events:none}
 #enterTags div[hidden],.bare #enterTags,.sheet #enterTags,.mixing #enterTags{display:none}
 #exitTag[hidden],.bare #exitTag,.sheet #exitTag,.mixing #exitTag{display:none}
 #roomT{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);margin:0;padding:9px 18px;border-radius:12px;background:var(--paper);color:var(--ink);white-space:nowrap}
