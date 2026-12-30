@@ -267,3 +267,13 @@ body:not(.rest) #sheet>div button{min-width:120px}
 @media(max-width:700px){.zbtn.rest #note{translate:0 -108px}}
 @media(orientation:landscape) and (max-height:500px){#sheet>div{grid-template-columns:repeat(7,1fr)}}
 .zoned #zoneBtn{margin-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+
+/* 낚시 게이지 */
+#reel{display:block!important;margin-top:10px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+#reel[hidden]{display:none!important}
+#track{position:relative;height:38px;border-radius:19px;background:#1d4f6b;overflow:hidden}
+#zone{position:absolute;top:0;bottom:0;background:#4fbf6a}
+#mark{position:absolute;top:3px;bottom:3px;width:10px;margin-left:-5px;border-radius:5px;background:#fff}
+#prog{height:8px;margin-top:6px;border-radius:4px;background:#0002;overflow:hidden}
+#prog i{display:block;height:100%;width:0;background:#4fbf6a}
+#fishP:empty{display:none}

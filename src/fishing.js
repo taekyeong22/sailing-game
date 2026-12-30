@@ -1,4 +1,4 @@
-// 낚시: 던지고 기다리다가 입질이 오면 당긴다. 화면과 무관한 상태만 다룬다.
+// 낚시: 던지고 기다리다가 입질이 오면 게이지를 맞춰 낚아 올린다. 화면과 무관한 상태만 다룬다.
 const Fishing = (() => {
   // 이름, 흔한 정도, 가장 작은 크기, 가장 큰 크기(cm)
   const FISH = [
@@ -16,24 +16,27 @@ const Fishing = (() => {
     문어: ['#d8605a', 'octo'], 꽃게: ['#d9542f', 'crab'], 해마: ['#f0a93c', 'horse'], 해파리: ['#b9a0e0', 'jelly'], 가오리: ['#8b93a0', 'ray'], 참치: ['#2f567f', 'n', 'band'],
     개복치: ['#9aa6b5', 'sun'], 고래상어: ['#46607d', 'shark', 'dot'],
   };
-  const BITE = 1.6; // 입질 뒤 당길 수 있는 시간(초)
+  const NEED = 3, TIME = 12, ZONE = 0.34; // 초록 칸에 머물 시간, 낚아 올릴 수 있는 시간(초), 초록 칸 너비
 
   const pick = rnd => {
     let r = rnd() * FISH.reduce((s, f) => s + f[1], 0);
     const [name, , lo, hi] = FISH.find(f => (r -= f[1]) < 0) || FISH[0];
     return { name, size: Math.round(lo + rnd() * (hi - lo)) };
   };
-  // 상태: wait → bite → (당기면) caught, 놓치면 missed
+  // 상태: wait → bite → (초록 칸에 NEED 초 머물면) caught, 시간이 다 되면 missed
+  // pos 는 막대의 표시(0~1). 누르고 있으면 올라가고 떼면 내려간다.
   const create = (rnd = Math.random) => {
-    const s = { state: 'wait', left: 3 + rnd() * 6, fish: null };
-    s.tick = dt => {
-      if (s.state !== 'wait' && s.state !== 'bite') return s.state;
+    const s = { state: 'wait', left: 3 + rnd() * 6, fish: null, pos: 0.1, vel: 0, held: 0, zone: 0.25 + rnd() * 0.4 };
+    s.inside = () => s.pos >= s.zone && s.pos <= s.zone + ZONE;
+    s.tick = (dt, hold) => {
+      if (s.state === 'wait') { s.left -= dt; if (s.left <= 0) { s.state = 'bite'; s.left = TIME; } return s.state; }
+      if (s.state !== 'bite') return s.state;
       s.left -= dt;
-      if (s.left <= 0) { if (s.state === 'wait') { s.state = 'bite'; s.left = BITE; } else s.state = 'missed'; }
-      return s.state;
-    };
-    s.pull = () => {
-      if (s.state === 'bite') { s.state = 'caught'; s.fish = pick(rnd); } else if (s.state === 'wait') s.state = 'early';
+      s.vel = (s.vel + (hold ? 2.2 : -1.8) * dt) * Math.exp(-3 * dt);
+      s.pos += s.vel * dt;
+      if (s.pos <= 0 || s.pos >= 1) { s.pos = Math.min(1, Math.max(0, s.pos)); s.vel = 0; }
+      s.held = s.inside() ? s.held + dt : 0;
+      if (s.held >= NEED - 1e-9) { s.state = 'caught'; s.fish = pick(rnd); } else if (s.left <= 0) s.state = 'missed';
       return s.state;
     };
     return s;
@@ -42,6 +45,6 @@ const Fishing = (() => {
     const old = book[fish.name] || { n: 0, best: 0 };
     return { ...book, [fish.name]: { n: old.n + 1, best: Math.max(old.best, fish.size) } };
   };
-  return { FISH, LOOK, BITE, pick, create, record };
+  return { FISH, LOOK, NEED, TIME, ZONE, pick, create, record };
 })();
 if (typeof module !== 'undefined') module.exports = Fishing;

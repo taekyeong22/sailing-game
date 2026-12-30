@@ -49,6 +49,7 @@ const Bag = (() => {
       for (const n of names) { const c = count(s.bag.fish && s.bag.fish[n]); if (c) bag.fish[n] = c; }
       bag.gem = bag.gem.map((_, i) => count(s.bag.gem && s.bag.gem[i]));
       bag.local = bag.local.map((_, i) => count(s.bag.local && s.bag.local[i]));
+      bag.rare = bag.rare.map((_, i) => count(s.bag.rare && s.bag.rare[i]));
       for (const [i, t] of Object.entries(s.grow || {})) if (+i >= 0 && +i < GEMS && Number.isFinite(t)) grow[i] = Math.min(t, now + GROW_MAX);
       // 시계를 앞당겼다 되돌려도 30분보다 오래 기다리지 않는다
       for (const [i, t] of Object.entries(s.back || {})) if (+i >= 0 && +i < GEMS && Number.isFinite(t)) back[i] = Math.min(t, now + MAX);
@@ -58,7 +59,14 @@ const Bag = (() => {
     }
     return { bag, back, grow, ...shop(s) };
   };
-  const empty = () => ({ fish: {}, gem: none(), local: none() });
+  const empty = () => ({ fish: {}, gem: none(), local: none(), rare: none() });
+  // 한 섬 주민에게 REPAY 번 선물할 때마다 그 섬의 반짝 특산물을 답례로 받는다
+  const REPAY = 3;
+  const repay = (bag, given, i) => {
+    const n = count(given[i]) + 1, back = n % REPAY === 0;
+    return { given: { ...given, [i]: n }, back, bag: back ? { ...bag, rare: bag.rare.map((c, k) => (k === i ? c + 1 : c)) } : bag };
+  };
+  const gifts = s => { const out = {}; for (const [i, n] of Object.entries((s && s.given) || {})) if (+i >= 0 && +i < GEMS && count(n)) out[i] = count(n); return out; };
   const total = (bag, kind) => Object.values(bag[kind]).reduce((a, b) => a + b, 0);
   const addFish = (bag, name) => ({ ...bag, fish: { ...bag.fish, [name]: (bag.fish[name] || 0) + 1 } });
   // 하나를 꺼낸다. 없으면 null.
@@ -97,6 +105,6 @@ const Bag = (() => {
     if (key === '낡은 장화') return '장화라니… 화분으로 써야겠어요. 고마워요 😄';
     return `싱싱한 ${key}${ne(key)}! 오늘 저녁은 든든하겠어요. 고마워요 💛`;
   };
-  return { MIN, MAX, GROW_MIN, GROW_MAX, gather, ITEMS, item, price, sell, buy, toggle, load, empty, total, addFish, give, ready, pick, thanks };
+  return { MIN, MAX, GROW_MIN, GROW_MAX, gather, ITEMS, item, price, sell, buy, toggle, load, empty, total, addFish, give, ready, pick, thanks, REPAY, repay, gifts };
 })();
 if (typeof module !== 'undefined') module.exports = Bag;

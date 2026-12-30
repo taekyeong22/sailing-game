@@ -80,3 +80,15 @@ test('섬이 16곳이던 저장의 보물은 그대로이고 새 섬 자리는 �
   const { bag } = Bag.load({ bag: { fish: {}, gem: [1, 2, ...Array(14).fill(0)] } }, ctx());
   assert.deepStrictEqual([bag.gem[0], bag.gem[1], bag.gem[16], bag.gem[23], bag.gem.length], [1, 2, 0, 0, 24]);
 });
+
+test('한 섬에 세 번 선물할 때마다 반짝 특산물을 답례로 받고, 저장에서 되읽는다', () => {
+  let s = { bag: Bag.empty(), given: {} };
+  const backs = [];
+  for (let k = 0; k < 6; k++) { s = Bag.repay(s.bag, s.given, 2); backs.push(s.back); }
+  assert.deepStrictEqual(backs, [false, false, true, false, false, true]);
+  assert.strictEqual(s.bag.rare[2], 2);
+  assert.strictEqual(Bag.repay(s.bag, s.given, 3).back, false); // 섬마다 따로 센다
+  assert.strictEqual(Bag.load({ bag: s.bag }, { fish: {}, gem: [], names: [], now: 0 }).bag.rare[2], 2);
+  assert.deepStrictEqual(Bag.gifts({ given: { 2: 6, 99: 1, x: 2 } }), { 2: 6 });
+  assert.strictEqual(Bag.load({ bag: { fish: {} } }, { fish: {}, gem: [], names: [], now: 0 }).bag.rare.length, 24); // 예전 저장
+});

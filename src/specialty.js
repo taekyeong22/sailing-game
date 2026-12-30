@@ -40,15 +40,28 @@ const Specialty = (() => {
   };
 
   // 주머니에 보일 그림: 모형을 작은 화면에 한 번만 그려 둔다. 못 그리면 빈 그림.
-  let pics = null;
+  // 답례로 받는 반짝 특산물: 금 쟁반에 올리고 리본과 별을 단다
+  const rare = i => {
+    const T = THREE, g = new T.Group(), body = model(i);
+    const L = (c, e = 0) => new T.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: e });
+    const add = (geo, m, x, y, z, rz = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; g.add(o); return o; };
+    body.position.y = 0.09; g.add(body);
+    add(new T.CylinderGeometry(0.52, 0.44, 0.09, 24), L(0xf2c14e, 0.35), 0, 0.045, 0);
+    for (const k of [-1, 1]) add(new T.ConeGeometry(0.12, 0.24, 8), L(0xd8303c, 0.2), k * 0.13, 0.07, 0.5, k * Math.PI / 2);
+    add(new T.SphereGeometry(0.07, 10, 8), L(0xd8303c, 0.2), 0, 0.07, 0.52);
+    for (const [x, y, s] of [[-0.46, 0.62, 0.11], [0.45, 0.74, 0.08], [0.3, 0.28, 0.06]]) add(new T.OctahedronGeometry(s), L(0xfff2a0, 0.9), x, y, 0.2).scale.set(0.6, 1.4, 0.6);
+    return g;
+  };
+  let pics = null, shiny = [];
+  const rareIcons = () => { icons(); return shiny; };
   const icons = () => {
     if (pics) return pics;
     const T = THREE; let r;
     try {
       r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
       r.setSize(112, 112);
-      const out = NAMES.map((_, i) => {
-        const sc = new T.Scene(), d = new T.DirectionalLight(0xffffff, 1.4), g = model(i);
+      const draw = make => NAMES.map((_, i) => {
+        const sc = new T.Scene(), d = new T.DirectionalLight(0xffffff, 1.4), g = make(i);
         d.position.set(1, 2, 2); sc.add(new T.HemisphereLight(0xffffff, 0x887766, 2.2), d, g);
         const box = new T.Box3().setFromObject(g), c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3()), h = Math.max(s.x, s.y, s.z) * 0.6;
         const cam = new T.OrthographicCamera(-h, h, h, -h, 0.1, 20);
@@ -57,7 +70,7 @@ const Specialty = (() => {
         dispose(g);
         return r.domElement.toDataURL();
       });
-      pics = out;
+      shiny = draw(rare); pics = draw(model);
     } catch { pics = []; } finally { if (r) { r.dispose(); r.forceContextLoss(); } }
     return pics;
   };
@@ -83,6 +96,6 @@ const Specialty = (() => {
     }
     return spare;
   };
-  return { NAMES, model, icons, dispose, straight, flat, spot };
+  return { NAMES, model, rare, rareIcons, icons, dispose, straight, flat, spot };
 })();
 if (typeof module !== 'undefined') module.exports = Specialty;

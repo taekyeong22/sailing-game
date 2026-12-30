@@ -8,12 +8,12 @@ const Gestures = (() => {
     20: ['grind', 'blow', 'lie'], 21: ['lie', 'knock', 'pick'], 22: ['read', 'pick', 'write'], 23: ['pour', 'peek', 'lie'],
   };
   // 지형지물 (Interact.SCENERY 순서)
-  const SCENERY = ['stretch', 'music', 'lid', 'wish', 'sniff', 'warm', 'listen', 'bow', 'snow', 'warm', 'pick', 'listen',
+  const SCENERY = ['stretch', 'music', 'lid', 'stack', 'sniff', 'warm', 'listen', 'bow', 'snow', 'warm', 'pick', 'listen',
     'dip', 'clap', 'dip', 'sweep', 'eat', 'scope', 'ring', 'dip', 'kite', 'lid', 'read', 'fan'];
   // 비밀 공간 (Interact.SECRET 순서)
   const SECRET = ['read', 'pet', 'pull', 'knock', 'peek', 'fan', 'pet', 'pet', 'hammer', 'wish', 'pick', 'dance',
     'lid', 'knock', 'dip', 'read', 'eat', 'wish', 'turn', 'lantern', 'bow', 'clap', 'read', 'lantern'];
-  const NAMES = ['rest', 'lie', 'drink', 'eat', 'warm', 'wish', 'peek', 'read', 'touch', 'turn', 'sniff', 'listen', 'water', 'dip', 'cheer', 'grill',
+  const NAMES = ['rest', 'lie', 'drink', 'eat', 'warm', 'wish', 'peek', 'read', 'touch', 'turn', 'sniff', 'listen', 'water', 'dip', 'cheer', 'grill', 'stack',
     'ring', 'pull', 'grind', 'lid', 'wipe', 'stir', 'wind', 'knock', 'pet', 'pick', 'drum', 'paint', 'sweep', 'knit', 'hammer', 'scope', 'shake', 'fan', 'music',
     'dance', 'bow', 'clap', 'stretch', 'bubbles', 'kite', 'steer', 'knead', 'pound', 'chop', 'plant', 'write', 'lantern', 'blow', 'snow', 'hang', 'carry', 'pour'];
 
@@ -54,6 +54,10 @@ const Gestures = (() => {
     } else if (name === 'wish') {
       const g = group(torso), stars = [[-0.5, 2.4, 0.4], [0.55, 2.6, 0.3], [0.1, 2.85, 0.4]].map(q => fx(put(g, new T.OctahedronGeometry(0.11), 0xfff2a0, ...q)));
       step = t => { set(L, -1.45, 0.72); set(R, -1.45, -0.72); torso.rotation.x = 0.2 + swing(t, 1.6) * 0.3; stars.forEach((s, i) => { s.rotation.y = t * 3; s.scale.setScalar(0.5 + swing(t + i * 0.7, 3)); }); };
+    } else if (name === 'stack') {
+      // 손에 돌을 들고 몸을 숙여 올려놓는다. 돌탑은 main.js 가 땅에 쌓는다
+      const h = hand(R, 1), stone = fx(put(h, new T.DodecahedronGeometry(0.17), 0x9d948a, 0, 0.02, 0)); // fx: 손에 든 채로 보여야 한다 stone.scale.y = 0.65;
+      step = t => { const u = (t % 1.4) / 1.4, down = Math.sin(Math.min(1, u / 0.8) * Math.PI / 2); stone.visible = u < 0.8; set(R, -0.5 - down * 0.75, -0.12); set(L, -0.35 - down * 0.35, 0.2); torso.rotation.x = 0.12 + down * 0.5; };
     } else if (name === 'peek') {
       step = t => { set(R, -2.55, -0.5); set(L, -0.9, 0.3); torso.rotation.x = 0.22 + swing(t, 1.5) * 0.2; torso.rotation.y = Math.sin(t * 0.9) * 0.25; };
     } else if (name === 'read') {
