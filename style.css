@@ -227,6 +227,7 @@ body:not(.rest) #sheet>div button{min-width:120px}
 #bagGrid button:disabled{opacity:1;cursor:default}
 #bagGrid button[aria-pressed=true]{border-color:#b9540f;background:#ffe9c8}
 #bagGrid svg{width:56px;max-width:100%;height:44px}
+#bagGrid img{width:56px;max-width:100%;height:44px;object-fit:contain}
 #bagGrid i{font-style:normal;font-size:30px;line-height:44px}
 #bag h2 small{font:700 15px sans-serif;color:#b9540f;margin-left:4px}
 #bagGrid button[aria-pressed=false]:disabled{cursor:default}

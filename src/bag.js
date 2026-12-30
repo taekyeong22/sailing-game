@@ -1,6 +1,6 @@
-// 주머니: 가진 물고기와 보물의 갯수, 선물, 주운 보물이 다시 생기는 시간
+// 주머니: 가진 물고기, 보물, 섬 특산물의 갯수, 선물, 주운 것이 다시 생기는 시간
 const Bag = (() => {
-  const GEMS = 24, MIN = 10 * 60e3, MAX = 30 * 60e3;
+  const GEMS = 24, MIN = 10 * 60e3, MAX = 30 * 60e3, GROW_MIN = 5 * 60e3, GROW_MAX = 20 * 60e3;
   // 배에서 파는 물건. ship: 상인선 0, 해적선 1, 어선 2, 꽃배 3, 서커스배 4. 같은 slot 은 하나만 착용한다.
   const ITEMS = [
     ['scarf', '비단 목도리', '🧣', 0, 'neck', 60, '뱃사공'], ['lantern', '청사초롱', '🏮', 0, 'light', 80, '배'], ['bell', '방울 목걸이', '🔔', 0, 'petNeck', 50, '동물'],
@@ -12,8 +12,9 @@ const Bag = (() => {
   const item = id => ITEMS.find(o => o.id === id);
   const FISH_PRICE = { 고등어: 5, 전갱이: 4, 우럭: 6, 광어: 9, 오징어: 8, 삼치: 12, 참돔: 16, 복어: 18, '낡은 장화': 1, 멸치: 2, 갈치: 11, 도다리: 10, 농어: 12, 방어: 18, 연어: 18,
     문어: 15, 꽃게: 9, 해마: 30, 해파리: 12, 가오리: 24, 참치: 40, 개복치: 60, 고래상어: 150, '황금 잉어': 80 };
-  // 상인선은 보물을, 어선은 물고기를 1.5배로 산다
-  const price = (kind, key, ship) => Math.ceil((kind === 'gem' ? 30 : FISH_PRICE[key] || 3) * ((ship === 0 && kind === 'gem') || (ship === 2 && kind === 'fish') ? 1.5 : 1));
+  // 상인선은 보물을, 어선은 물고기를, 꽃배는 섬 특산물을 1.5배로 산다
+  const BEST = { gem: 0, fish: 2, local: 3 };
+  const price = (kind, key, ship) => Math.ceil((kind === 'gem' ? 30 : kind === 'local' ? 12 : FISH_PRICE[key] || 3) * (BEST[kind] === ship ? 1.5 : 1));
   // 하나를 판다
   const sell = (purse, kind, key, ship) => {
     const bag = give(purse.bag, kind, key);
@@ -36,29 +37,32 @@ const Bag = (() => {
     return { coin: count(s && s.coin), own, wear };
   };
   const count = v => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-  const later = (now, rnd) => now + MIN + Math.floor(rnd() * (MAX - MIN));
+  const later = (now, rnd, min = MIN, max = MAX) => now + min + Math.floor(rnd() * (max - min));
+  const none = () => Array(GEMS).fill(0);
   // 저장에서 읽는다. 주머니가 없던 저장은 지금까지 잡은 물고기와 주운 보물을 담아 준다.
   const load = (s, { fish, gem, names, now, rnd = Math.random }) => {
-    const bag = { fish: {}, gem: Array(GEMS).fill(0) }, back = {};
+    const bag = empty(), back = {}, grow = {};
     if (s && s.bag) {
       for (const n of names) { const c = count(s.bag.fish && s.bag.fish[n]); if (c) bag.fish[n] = c; }
       bag.gem = bag.gem.map((_, i) => count(s.bag.gem && s.bag.gem[i]));
+      bag.local = bag.local.map((_, i) => count(s.bag.local && s.bag.local[i]));
+      for (const [i, t] of Object.entries(s.grow || {})) if (+i >= 0 && +i < GEMS && Number.isFinite(t)) grow[i] = Math.min(t, now + GROW_MAX);
       // 시계를 앞당겼다 되돌려도 30분보다 오래 기다리지 않는다
       for (const [i, t] of Object.entries(s.back || {})) if (+i >= 0 && +i < GEMS && Number.isFinite(t)) back[i] = Math.min(t, now + MAX);
     } else {
       for (const [n, f] of Object.entries(fish)) if (count(f.n)) bag.fish[n] = count(f.n);
       for (const i of gem) { bag.gem[i] = 1; back[i] = later(now, rnd); }
     }
-    return { bag, back, ...shop(s) };
+    return { bag, back, grow, ...shop(s) };
   };
-  const empty = () => ({ fish: {}, gem: Array(GEMS).fill(0) });
+  const empty = () => ({ fish: {}, gem: none(), local: none() });
   const total = (bag, kind) => Object.values(bag[kind]).reduce((a, b) => a + b, 0);
   const addFish = (bag, name) => ({ ...bag, fish: { ...bag.fish, [name]: (bag.fish[name] || 0) + 1 } });
   // 하나를 꺼낸다. 없으면 null.
   const give = (bag, kind, key) => {
     const left = (bag[kind][key] || 0) - 1;
     if (left < 0) return null;
-    if (kind === 'gem') return { ...bag, gem: bag.gem.map((c, i) => (i === +key ? left : c)) };
+    if (kind !== 'fish') return { ...bag, [kind]: bag[kind].map((c, i) => (i === +key ? left : c)) };
     const fish = { ...bag.fish };
     if (left) fish[key] = left; else delete fish[key];
     return { ...bag, fish };
@@ -67,6 +71,11 @@ const Bag = (() => {
   const ready = (back, i, now) => !(back[i] > now);
   const pick = (bag, back, i, now, rnd = Math.random) => (ready(back, i, now)
     ? { bag: { ...bag, gem: bag.gem.map((c, k) => (k === i ? c + 1 : c)) }, back: { ...back, [i]: later(now, rnd) } }
+    : null);
+
+  // 특산물을 줍는다. 다시 생기기 전이면 null.
+  const gather = (bag, grow, i, now, rnd = Math.random) => (ready(grow, i, now)
+    ? { bag: { ...bag, local: bag.local.map((c, k) => (k === i ? c + 1 : c)) }, grow: { ...grow, [i]: later(now, rnd, GROW_MIN, GROW_MAX) } }
     : null);
 
   // 선물을 받은 주민의 인사
@@ -78,12 +87,13 @@ const Bag = (() => {
     '별사탕 병이라니! 하나씩 아껴 먹을게요.', '별 조각은 머리맡에 두고 잘래요.', '금 태엽이네요. 멈춘 시계를 고칠 수 있겠어요.', '온천 달걀, 아직 따끈해요.',
     '바람개비를 문 앞에 꽂아 둘게요.', '산호 빛이 참 고와요.', '마법 책이라니, 밤새 읽게 생겼어요.', '연꽃 등불로 마당이 환해지겠어요.',
   ];
-  const thanks = (kind, key) => {
+  const ne = word => { const c = word.charCodeAt(word.length - 1) - 0xac00; return c >= 0 && c % 28 ? '이네' : '네'; };
+  const thanks = (kind, key, name) => {
+    if (kind === 'local') return `이 귀한 ${name}! 고마워요, 소중히 받을게요 💛`;
     if (kind === 'gem') return `${GEM_THANKS[key]} 고마워요 💛`;
     if (key === '낡은 장화') return '장화라니… 화분으로 써야겠어요. 고마워요 😄';
-    const last = key.charCodeAt(key.length - 1) - 0xac00, end = last >= 0 && last % 28 ? '이네' : '네';
-    return `싱싱한 ${key}${end}! 오늘 저녁은 든든하겠어요. 고마워요 💛`;
+    return `싱싱한 ${key}${ne(key)}! 오늘 저녁은 든든하겠어요. 고마워요 💛`;
   };
-  return { MIN, MAX, ITEMS, item, price, sell, buy, toggle, load, empty, total, addFish, give, ready, pick, thanks };
+  return { MIN, MAX, GROW_MIN, GROW_MAX, gather, ITEMS, item, price, sell, buy, toggle, load, empty, total, addFish, give, ready, pick, thanks };
 })();
 if (typeof module !== 'undefined') module.exports = Bag;
