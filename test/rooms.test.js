@@ -37,3 +37,25 @@ test('문 앞에 있을 때만 가장 가까운 집을 고른다', () => {
   assert.strictEqual(Rooms.doorAt(doors, { x: 20, z: 0 }), -1);
   assert.strictEqual(Rooms.doorAt([], { x: 0, z: 0 }), -1);
 });
+
+const climbs = () => Object.entries(Rooms.PLAN).flatMap(([i, p]) => p.spots.filter(s => s.climb).map(s => [+i, s]));
+
+test('등대섬, 솔섬, 도서관섬의 위쪽은 계단이나 사다리로 올라간다', () => {
+  assert.deepStrictEqual(climbs().map(([i]) => i), [0, 1, 22]);
+});
+
+test('계단 앞까지 걸어갈 수 있고, 올라가는 길은 끊기거나 내려가지 않고 누를 곳 곁에서 끝난다', () => {
+  for (const [i, s] of climbs()) {
+    const can = (x, z) => Rooms.canStand(i, x, z), from = { x: s.from[0], z: s.from[1] };
+    assert.ok(can(from.x, from.z), `${i} 앞`);
+    const way = Rooms.path(Rooms.START, from, can), end = way[way.length - 1];
+    assert.ok(Math.hypot(end.x - from.x, end.z - from.z) < 1, `${i} 길`);
+    let prev = [from.x, 0, from.z];
+    for (const q of s.climb) {
+      assert.ok(q[1] >= prev[1], `${i} 높이`);
+      assert.ok(Math.hypot(q[0] - prev[0], q[2] - prev[2]) < 1.5 && q[1] - prev[1] <= 2.01, `${i} 간격 ${q}`);
+      prev = q;
+    }
+    assert.ok(Math.hypot(prev[0] - s.at[0], prev[1] - s.at[1], prev[2] - s.at[2]) < 2, `${i} 끝`);
+  }
+});

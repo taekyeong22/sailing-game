@@ -570,9 +570,33 @@
   const walkAlong = (to, then) => { inside.to = to; inside.then = then; };
   const lootSpot = () => (inside.walk ? Newlands.LOOTS[inside.i - Newlands.BASE] : [Secrets.LOOT.x, inside.i === 6 ? 1 : 1.75, Secrets.LOOT.z]);
   const roomSay = (text, at, h) => { inside.speak = 4; inside.speakAt = at; inside.speakH = h; $('say').innerHTML = text; $('say').hidden = false; };
+  // 계단과 사다리: s 는 아래에서부터 온 거리. up 이 아니면 내려오는 중이고, 다 내려오면 after 를 한다.
+  const span = (pts, n) => Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1], pts[n][2] - pts[n - 1][2]);
+  const startClimb = spot => { const p = inside.me.position; inside.climb = { spot, pts: [[p.x, p.y, p.z], ...spot.climb], s: 0, up: true, after: null }; };
+  const climbStep = dt => {
+    const c = inside.climb, me = inside.me, total = c.pts.slice(1).reduce((sum, _, n) => sum + span(c.pts, n + 1), 0);
+    c.s = clamp(c.s + (c.up ? 1 : -1) * 2.4 * dt, 0, total);
+    let n = 1, left = c.s;
+    while (n < c.pts.length - 1 && left > span(c.pts, n)) left -= span(c.pts, n++);
+    const a = c.pts[n - 1], b = c.pts[n], t = Math.min(1, left / (span(c.pts, n) || 1));
+    me.position.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+    const flat = Math.hypot(b[0] - a[0], b[2] - a[2]), ladder = flat < 0.3, way = c.up ? 1 : -1;
+    me.rotation.y = ladder ? c.spot.face : Math.atan2((b[0] - a[0]) * way, (b[2] - a[2]) * way);
+    inside.phase += dt * 9;
+    // 사다리에서는 무릎을 번갈아 올리고, 계단에서는 걷는다
+    const k = Math.sin(inside.phase), legs = me.children[0].children;
+    legs[2].rotation.x = ladder ? -Math.max(0, k) * 0.9 : k * 0.6; legs[3].rotation.x = ladder ? -Math.max(0, -k) * 0.9 : -k * 0.6;
+    if (c.up && c.s >= total) { inside.climb = null; legs[2].rotation.x = legs[3].rotation.x = 0; use(c.spot); inside.used.pts = c.pts; }
+    else if (!c.up && c.s <= 0) { inside.climb = null; legs[2].rotation.x = legs[3].rotation.x = 0; if (c.after) c.after(); }
+  };
   const getUp = () => {
+    if (inside.climb) { inside.climb.up = false; inside.climb.after = null; return; }
     const u = inside.used; if (!u) return;
-    inside.used = null; Interact.pose(inside.me, 'stand'); inside.me.position.set(u.back.x, u.back.y, u.back.z);
+    inside.used = null; Interact.pose(inside.me, 'stand');
+    if (u.pts) { // 올라간 길을 따라 걸어 내려온다
+      const end = u.pts[u.pts.length - 1]; inside.me.position.set(end[0], end[1], end[2]);
+      inside.climb = { spot: u.spot, pts: u.pts, s: u.pts.slice(1).reduce((sum, _, n) => sum + span(u.pts, n + 1), 0), up: false, after: null };
+    } else inside.me.position.set(u.back.x, u.back.y, u.back.z);
     const part = inside.parts[u.spot.fx]; if (part) { part.rotation.copy(inside.base[u.spot.fx]); part.scale.setScalar(1); }
   };
   const use = spot => {
@@ -582,7 +606,7 @@
     Interact.pose(me, spot.pose); inside.used = { spot, back, t: 0 };
     roomSay(spot.say, me.position, spot.pose === 'lie' ? 1.4 : 2.7); Sound.pickup();
   };
-  const goSpot = spot => (inside.walk ? walkAlong(inside.walk.stops[spot.s], () => use(spot)) : walkTo({ x: spot.from[0], z: spot.from[1] }, () => use(spot)));
+  const goSpot = spot => (inside.walk ? walkAlong(inside.walk.stops[spot.s], () => use(spot)) : walkTo({ x: spot.from[0], z: spot.from[1] }, () => (spot.climb ? startClimb(spot) : use(spot))));
   // 누를 수 있는 것: 주인, 발판, 보물, 가구
   const roomTargets = () => {
     const list = [], add = (p, h, reach, run, spot) => { const q = screenAt(p, h, roomCam); list.push({ x: q.x, y: q.y, reach, run, spot }); };
@@ -600,17 +624,31 @@
   };
   const roomTap = (x, y) => {
     const hit = Interact.pick(roomTargets(), x, y), was = inside.used;
+    const high = inside.climb ? inside.climb.spot : was && was.pts ? was.spot : null;
+    const floorAt = () => {
+      const ray = new T.Raycaster(), p = new T.Vector3();
+      ray.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), roomCam);
+      return ray.ray.intersectPlane(floorPlane, p) ? p : null;
+    };
+    // 내려오는 중에 올라가던 곳을 다시 누르면 도로 올라간다
+    if (high && inside.climb && !inside.climb.up && hit && hit.spot === high) { inside.climb.up = true; inside.climb.after = null; return; }
     getUp(); inside.then = null; inside.way = []; inside.to = inside.at;
+    // 위에 있으면 먼저 내려온 다음에 누른 일을 한다 (올라간 곳을 다시 누르면 내려오기만).
+    // 그 사이에 화면이 돌아가도 되게, 누른 것은 지금 정해 둔다.
+    if (high) {
+      const p = hit ? null : floorAt();
+      inside.climb.after = hit ? (hit.spot === high ? null : hit.run) : p && (() => walkTo(p, null));
+      return;
+    }
     if (hit) { if (!was || was.spot !== hit.spot) hit.run(); return; }
-    const ray = new T.Raycaster(), p = new T.Vector3();
     if (inside.walk) { // 누른 곳에서 화면상 가장 가까운 길의 점으로
       let best = -1, near = Math.min(innerWidth, innerHeight) * 0.2;
       inside.walk.points.forEach((q, n) => { const c = screenAt(q, 0, roomCam), d = Math.hypot(c.x - x, c.y - y); if (d < near) { near = d; best = n; } });
       if (!was && best >= 0) walkAlong(best, null);
       return;
     }
-    ray.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), roomCam);
-    if (!was && ray.ray.intersectPlane(floorPlane, p)) walkTo(p, null);
+    const p = floorAt();
+    if (!was && p) walkTo(p, null);
   };
   // 가구의 움직임
   const roomFx = dt => {
@@ -651,7 +689,7 @@
     } else if (f || r) { // 방향키: 막힌 쪽으로는 가지 않는다
       getUp(); inside.way = []; inside.then = null;
       const k = step / Math.hypot(r, f), x = p.x + r * k, z = p.z - f * k;
-      if (roomStand(x, z)) go(x, z); else if (r && roomStand(x, p.z)) go(x, p.z); else if (f && roomStand(p.x, z)) go(p.x, z);
+      if (inside.climb) { /* 다 내려온 뒤에 움직인다 */ } else if (roomStand(x, z)) go(x, z); else if (r && roomStand(x, p.z)) go(x, p.z); else if (f && roomStand(p.x, z)) go(p.x, z);
     }
     while (inside.way.length && step > 1e-4) {
       const n = inside.way[0], d = Math.hypot(n.x - p.x, n.z - p.z);
@@ -660,6 +698,7 @@
     if (moving) inside.phase += dt * 9;
     const s = moving ? Math.sin(inside.phase) * 0.6 : 0;
     me.children[0].children[2].rotation.x = s; me.children[0].children[3].rotation.x = -s;
+    if (inside.climb) { climbStep(dt); if (!inside) return; }
     if (inside.then && !inside.way.length && (!inside.walk || inside.at === inside.to)) {
       // 길이 막혀 닿지 못했으면 아무것도 하지 않는다
       const then = inside.then; inside.then = null;
@@ -676,7 +715,7 @@
       if (Math.hypot(b.x - q.x, b.z - q.z) > 0.01) pal.rotation.y = Math.atan2(b.x - q.x, b.z - q.z);
       q.set(b.x, b.y + (moving ? Math.abs(Math.sin(clock * 11)) * 0.08 : 0), b.z);
     } else if (pal) {
-      const q = pal.position, d = Math.hypot(p.x - q.x, p.z - q.z);
+      const q = pal.position, d = inside.climb || (inside.used && inside.used.pts) ? 0 : Math.hypot(p.x - q.x, p.z - q.z); // 위에 있으면 아래에서 기다린다
       let hop = 0;
       if (d > 1.5) {
         const n = Rest.walk(q, p, dt, roomStand, 3);
@@ -1052,7 +1091,7 @@
   };
   // 키보드: E 는 가까이 있는 것을 누른 것과 같다
   const useNear = () => {
-    if (inside) { const u = inside.used; getUp(); if (u) return; const p = inside.me.position, d = sp => Math.hypot(sp.from[0] - p.x, sp.from[1] - p.z), [lx, , lz] = inside.secret ? lootSpot() : [0, 0, 0], best = [...roomSpots()].sort((a, b) => d(a) - d(b))[0];
+    if (inside) { const u = inside.used || inside.climb; getUp(); if (u) return; const p = inside.me.position, d = sp => Math.hypot(sp.from[0] - p.x, sp.from[1] - p.z), [lx, , lz] = inside.secret ? lootSpot() : [0, 0, 0], best = [...roomSpots()].sort((a, b) => d(a) - d(b))[0];
       if (inside.secret && Bag.ready(st.back, inside.i, Date.now()) && (inside.walk ? inside.at === inside.walk.points.length - 1 : Math.hypot(lx - p.x, lz - p.z) < 2)) pickUp(); else if (d(best) < 1.6) goSpot(best); return; }
     if (!shore || angler) return;
     if (camp.perched) { camp.unperch(); pressed(); return; }
