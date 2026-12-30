@@ -873,7 +873,8 @@
   const sail2 = (dt, amp) => {
     const dist = other ? Math.hypot(other.x - boat.x, other.z - boat.z) : 0;
     const busy = !!(speaker && speaker.ship) || (pouch.open && mode === 'shop');
-    const ev = sea2.tick(dt, { sea: playing && !shore && !inside, busy, dist });
+    // 낚시 중에는 배를 눌러도 인사할 수 없어서 새 배를 부르지 않는다
+    const ev = angler && !other ? null : sea2.tick(dt, { sea: playing && !shore && !inside, busy, dist });
     if (ev === 'spawn') spawnShip(); else if (ev === 'leave') unship();
     if (!other) return;
     // 가까이 가면 멈춰 기다리고, 떠날 때는 뱃머리를 돌려 멀어진다
