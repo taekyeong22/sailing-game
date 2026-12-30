@@ -24,6 +24,7 @@ const Houses = (() => {
     else if (wall === 'log') { for (let j = 0; j < 6; j++) { cyl(wc, 0.24, 0.24, 3.8, 0, base + 0.24 + j * 0.44, 1.35, 8, 0, Math.PI / 2); cyl(wc, 0.24, 0.24, 3.8, 0, base + 0.24 + j * 0.44, -1.35, 8, 0, Math.PI / 2); } box(wc, 3.3, H, 2.6, 0, base + H / 2, 0); }
     else box(wc, 3.6, H, 2.9, 0, base + H / 2, 0);
     const front = wall === 'round' ? 1.98 : wall === 'log' ? 1.62 : 1.47, top = base + H;
+    g.userData.door = [-0.5, base + 1.75, front + 0.1]; // 문 바로 위
     box(0x5a3a22, 0.95, 1.6, 0.1, -0.5, base + 0.8, front); box(0xffe2a0, 0.8, 0.8, 0.1, 0.95, base + 1.5, front); box(0x5a3a22, 0.08, 0.8, 0.12, 0.95, base + 1.5, front); box(0x5a3a22, 0.8, 0.08, 0.12, 0.95, base + 1.5, front);
     const gable = (c, rise = 1.5) => { const s = Math.atan2(rise, 2.1), len = Math.hypot(2.1, rise) + 0.3; for (const sg of [-1, 1]) box(c, len, 0.22, 3.7, sg * 1.05, top + rise / 2, 0, 0, -sg * s); const tri = new T.Shape(); tri.moveTo(-1.8, 0); tri.lineTo(1.8, 0); tri.lineTo(0, rise - 0.15); for (const z of [1.4, -1.4]) add(g, new T.ShapeGeometry(tri), new T.MeshLambertMaterial({ color: wc, side: T.DoubleSide }), 0, top, z); };
     if (roof === 'gable') gable(rc);
@@ -70,11 +71,13 @@ const Houses = (() => {
       ...trunks.map(t => ({ x: t[0], z: t[2], r: t[3] })), ...rocks.map(t => ({ x: t[0], z: t[2], r: Math.max(t[3], t[5]) })),
       ...G.children.slice(from).filter(o => o.isGroup || o.isMesh).map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r || (o.isGroup ? 5 : 2) })),
     ];
-    fronts.set(s.i, spots(s, n, World.ground, World.inland, blocked).map(p => {
+    fronts.set(s.i, spots(s, n, World.smoothGround, World.inland, blocked).map(p => {
+      p.y = World.ground(s, p.x, p.z);
       // 문은 물가 쪽을 본다
       const g = make(s.i), turn = Math.atan2(p.x - s.x, p.z - s.z);
       g.position.set(p.x, p.y - 0.15, p.z); g.rotation.y = turn; g.userData.r = 2.8; G.add(g);
-      return { x: p.x + Math.sin(turn) * 3.6, z: p.z + Math.cos(turn) * 3.6 };
+      const [u, up, v] = g.userData.door, c = Math.cos(turn), n = Math.sin(turn);
+      return { x: p.x + n * 3.6, z: p.z + c * 3.6, tag: { x: p.x + u * c + v * n, y: p.y - 0.15 + up, z: p.z - u * n + v * c } };
     }));
   };
   return { KIND, make, place, spots, doors };

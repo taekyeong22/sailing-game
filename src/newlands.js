@@ -86,6 +86,7 @@ const Newlands = (() => {
     else if (roof === 'shell') { k.C(wc, 1.8, 2, 2.2, 0, 1.1, 0, 14); for (let j = 0; j < 9; j++) k.S(j % 2 ? rc : 0xffd0c0, 0.75, Math.sin(j * PI / 8 - PI / 2) * 1.5, 2.3 + Math.cos(j * PI / 8 - PI / 2) * 1.1, 0, 0.55, 1.5, 2.2); }
     else { k.B(wc, 3.6, 2.6, 2.9, 0, 1.3, 0); const sl = Math.atan2(1.5, 2.1); for (const s of [-1, 1]) k.B(rc, 2.85, 0.24, 3.7, s * 1.05, 3.35, 0, 0, -s * sl); if (roof === 'tile') k.B(0x2a2f38, 0.4, 0.3, 3.9, 0, 4.15, 0); k.K(wc, 2.1, 1.4, 0, 3.2, 0, 4, 0); }
     const f = roof === 'dome' || roof === 'shell' ? -1.98 : -1.47;
+    out.userData.door = [-0.5, 1.75, 0.1 - f]; // 문 바로 위
     k.B(0x5a3a22, 0.95, 1.6, 0.1, 0.5, 0.8, f); k.B(0xffe2a0, 0.8, 0.8, 0.1, -0.95, 1.5, f);
     if (i === 0) { for (let j = 0; j < 8; j++) k.S([0xe8334a, 0x8ad0b0, 0xffd84a][j % 3], 0.18, -1.6 + j * 0.46, 2.55, f - 0.1); cane(k, 1.9, 0, f, 0.45); cane(k, -2.3, 0, f, 0.45); }
     if (i === 2) clock(k, 0, 3.2, -1.75, 0.55);

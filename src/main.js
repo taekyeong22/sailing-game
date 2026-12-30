@@ -682,9 +682,9 @@
     for (const o of inside.made) o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (o !== inside.host) m.material.dispose(); } });
     glints.begin(); glints.end(); inside = null; $('roomT').hidden = true; $('exitTag').hidden = true; document.body.classList.remove('indoor');
   };
-  // 발판 앞의 `나가기` 표시. 다가갔을 때만 보인다. 뱃사공을 가리지 않게 문 아래에 두고, 화면 밖으로는 나가지 않는다
+  // `나가기` 표시는 문틀 바로 위에 둔다. 다가갔을 때만 보이고, 화면 밖으로는 나가지 않는다
   const placeExit = () => {
-    const at = inside.exit, q = screenAt({ x: at.x, y: at.y || 0, z: at.z + 1.3 }, 0, roomCam), e = $('exitTag');
+    const at = inside.exit, q = screenAt({ x: at.x, y: (at.y || 0) + 2.6, z: at.z + 0.4 }, 0, roomCam), e = $('exitTag');
     const p = inside.me.position; e.hidden = Math.hypot(p.x - at.x, p.z - at.z) > 2.5; e.style.left = `${clamp(q.x, 56, innerWidth - 56)}px`; e.style.top = `${clamp(q.y, 70, innerHeight - 40)}px`;
   };
   const pickUp = () => {
@@ -1234,7 +1234,7 @@
     return hit ? Math.max(y, hit.point.y) : y;
   };
   // 섬의 문: 주민의 집과 빈 초가집
-  const doorsOf = i => [...Houses.doors(i).map((d, k) => ({ x: d.x, z: d.z, door: { k } })), ...Huts.doors(i).map(d => ({ ...d, door: { hut: d.hut } }))];
+  const doorsOf = i => [...Houses.doors(i).map((d, k) => ({ ...d, door: { k } })), ...Huts.doors(i).map(d => ({ ...d, door: { hut: d.hut } }))];
   const localStep = () => {
     if (!shore) { dropLocal(); barren = -1; for (const k in spots) delete spots[k]; return; }
     const i = camp.island.i;
@@ -1308,11 +1308,12 @@
   const entries = () => {
     const i = camp.island.i, ground = (x, z) => World.ground(camp.island, x, z);
     const list = doorsOf(i).map(d => {
-      const h = houseAt(d), x = lerp(h.x, d.x, 0.8), z = lerp(h.z, d.z, 0.8);
-      return { kind: 'house', x, y: ground(x, z) + 2.9, z, door: d, to: d.door };
+      // 초가집 문은 집 가운데에서 2.1 앞, 높이 2. 주민의 집은 지을 때 문 자리를 알려 준다
+      const h = houseAt(d), at = d.tag || { x: lerp(h.x, d.x, 2.1 / 4.4), y: ground(h.x, h.z) + 2.05, z: lerp(h.z, d.z, 2.1 / 4.4) };
+      return { kind: 'house', ...at, door: d, to: d.door };
     });
     const m = Secrets.door(i);
-    if (m) list.push({ kind: 'mouth', x: m.x, y: ground(m.x, m.z) + 2.6, z: m.z, door: m, to: { secret: true } });
+    if (m) list.push({ kind: 'mouth', x: m.hx, y: ground(m.hx, m.hz) + 1.75, z: m.hz, door: m, to: { secret: true } }); // 입구 구멍 바로 위
     // 다가갔을 때만
     return list.filter(e => Math.hypot(e.door.x - camp.position.x, e.door.z - camp.position.z) < 7);
   };

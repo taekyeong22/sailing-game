@@ -98,12 +98,12 @@ const Scenery = (() => {
     const soft = [...trunks.map(t => ({ x: t[0], z: t[2] })), ...rocks.map(t => ({ x: t[0], z: t[2] }))];
     let best = null, score = Infinity;
     for (let k = 0; k < 600; k++) {
-      const a = s.i * 2.1 + k * 2.399, d = s.r * (0.18 + (k % 17) * 0.038), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, y = World.ground(s, x, z);
+      const a = s.i * 2.1 + k * 2.399, d = s.r * (0.18 + (k % 17) * 0.038), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, y = (World.smoothGround || World.ground)(s, x, z);
       if (World.inland(s, x, z) < 0.15 || y < 1.3) continue;
       if (s.kind === 'falls' && Math.abs(x - s.x) < 16 && z < s.z) continue;
       if (hard.some(o => Math.hypot(o.x - x, o.z - z) < o.r + R * 0.8)) continue;
       let rough = 0;
-      for (let j = 0; j < 8; j++) { const h = World.ground(s, x + Math.cos(j * 0.785) * R, z + Math.sin(j * 0.785) * R); rough = Math.max(rough, Math.abs(h - y)); if (h < 0.8) rough += 10; }
+      for (let j = 0; j < 8; j++) { const h = (World.smoothGround || World.ground)(s, x + Math.cos(j * 0.785) * R, z + Math.sin(j * 0.785) * R); rough = Math.max(rough, Math.abs(h - y)); if (h < 0.8) rough += 10; }
       const v = rough * 6 + soft.filter(o => Math.hypot(o.x - x, o.z - z) < R).length;
       if (v < score) { score = v; best = { x, z, a: Math.atan2(x - s.x, z - s.z) }; }
     }

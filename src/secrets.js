@@ -354,14 +354,15 @@ const Secrets = (() => {
     ];
     // 섬 가운데 건물(등대, 피라미드)과 겹치지 않게
     if (s.kind === 'light') blocked.push({ x: s.x, z: s.z, r: 8 });
-    const spots = Houses.spots(s, 60, World.ground, World.inland, blocked).map(p => {
+    const spots = Houses.spots(s, 60, World.smoothGround, World.inland, blocked).map(p => {
+      p.y = World.ground(s, p.x, p.z);
       const turn = Math.atan2(p.x - s.x, p.z - s.z);
       return { p, turn, front: { x: p.x + Math.sin(turn) * 3.2, z: p.z + Math.cos(turn) * 3.2 } };
     });
     // 언덕이 겹치지 않고 입구 앞이 트인 곳을 고른다
     const parts = mounds(s.i), height = (x, z) => World.ground(s, x, z);
     let best = null, least = Infinity;
-    for (const q of spots) { const v = fit(q.p.x, q.p.z, q.turn, parts, blocked, height); if (v < least) { least = v; best = q; } if (!v) break; }
+    for (const q of spots) { const v = fit(q.p.x, q.p.z, q.turn, parts, blocked, (x, z) => World.smoothGround(s, x, z)); if (v < least) { least = v; best = q; } if (!v) break; }
     if (!best) return;
     const g = mouth(s.i);
     // 비탈에 놓는 돌은 따로 두고 나머지는 합친다. live 는 섬 지형과 합치지 말라는 표시.
@@ -380,7 +381,7 @@ const Secrets = (() => {
     const site = sites.get(s.i);
     if (!site) return;
     const { blocked, spots, parts, height, best, mark, solid } = site, all = [...blocked, ...solid(G.children.slice(mark))];
-    const scored = spots.map(q => ({ q, v: q === best ? -1 : fit(q.p.x, q.p.z, q.turn, parts, all, height) })).sort((a, b) => a.v - b.v);
+    const scored = spots.map(q => ({ q, v: q === best ? -1 : fit(q.p.x, q.p.z, q.turn, parts, all, (x, z) => World.smoothGround(s, x, z)) })).sort((a, b) => a.v - b.v);
     const list = [best];
     // 좋은 자리가 모자라는 섬은 조금 덜 트인 곳까지 쓴다
     for (const limit of [6, 30]) {

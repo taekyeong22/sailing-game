@@ -75,7 +75,7 @@ const World = (() => {
     const wob = 1 + 0.14 * Math.sin(a * 3 + s.seed) + 0.08 * Math.sin(a * 5 + s.seed * 2);
     return 1 - Math.hypot(dx, dz) / (s.r * wob);
   };
-  const ground = (s, x, z) => {
+  const smoothGround = (s, x, z) => {
     if (s.shape) {
       const [e, k] = s.shape((x - s.x) / s.r, (z - s.z) / s.r);
       // 물가는 완만하게 올라간다
@@ -87,6 +87,32 @@ const World = (() => {
     let y = 1.9 * smooth(0, 0.22, e) + s.h * smooth(0.12, 1, e) * (0.85 + 0.3 * n);
     if (s.kind === 'volcano') y -= 26 * smooth(0.84, 1, e);
     return y;
+  };
+  // 화면의 땅은 각진 삼각형이라 매끈한 높이(smoothGround)와 어긋난다. 걷고 놓을 때는 그려진 면의 높이(ground)를 쓴다.
+  const grid = s => (s.shape ? [44, 120] : [22, 56]);
+  const vertex = (s, i, j) => { const [N, M] = grid(s), r = s.r * 1.45 * i / N, a = (j + (i % 2) * 0.5) / M * Math.PI * 2; return [s.x + Math.cos(a) * r, s.z + Math.sin(a) * r]; };
+  const heights = new Map();
+  const ground = (s, x, z) => {
+    const [N, M] = grid(s), ri = Math.hypot(x - s.x, z - s.z) / (s.r * 1.45 / N);
+    if (ri >= N - 1) return smoothGround(s, x, z);
+    if (!heights.has(s)) heights.set(s, new Map());
+    const map = heights.get(s), turn = (Math.atan2(z - s.z, x - s.x) / (Math.PI * 2) + 1) % 1 * M;
+    const at = (i, j) => { j = (j + M) % M; const k = i * M + j; let p = map.get(k); if (!p) { const [px, pz] = vertex(s, i, j); map.set(k, p = [px, smoothGround(s, px, pz), pz]); } return p; };
+    const inside = (a, b, c) => {
+      const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+      if (Math.abs(d) < 1e-9) return null;
+      const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d, w = 1 - u - v;
+      return u > -1e-6 && v > -1e-6 && w > -1e-6 ? u * a[1] + v * b[1] + w * c[1] : null;
+    };
+    for (const di of [0, 1, -1]) {
+      const i = Math.floor(ri) + di;
+      if (i < 0 || i >= N) continue;
+      for (const dj of [0, -1, 1]) {
+        const j = Math.floor(turn) + dj, a = at(i, j), b = at(i, j + 1), c = at(i + 1, j), d = at(i + 1, j + 1);
+        for (const t of i % 2 ? [[a, b, d], [a, d, c]] : [[a, b, c], [b, d, c]]) { const y = inside(...t); if (y !== null) return y; }
+      }
+    }
+    return smoothGround(s, x, z);
   };
   const groundAt = (x, z) => {
     let y = -20;
@@ -448,7 +474,7 @@ const World = (() => {
   };
   const terrain = s => {
     const N = s.shape ? 44 : 22, M = s.shape ? 120 : 56, pos = [], col = [], P = (s.pal || PAL[s.kind] || PAL.base).map(C);
-    const pt = (i, j) => { const r = s.r * 1.45 * i / N, a = (j + (i % 2) * 0.5) / M * Math.PI * 2; const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; return [x, ground(s, x, z), z]; };
+    const pt = (i, j) => { const r = s.r * 1.45 * i / N, a = (j + (i % 2) * 0.5) / M * Math.PI * 2; const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; return [x, smoothGround(s, x, z), z]; };
     const tri = (a, b, c) => {
       const y = (a[1] + b[1] + c[1]) / 3, span = Math.max(a[1], b[1], c[1]) - Math.min(a[1], b[1], c[1]);
       const k = y < 1.7 ? 0 : span > (s.kind === 'pine' ? 6 : 4.6) ? 3 : y < 2 + s.h * 0.45 ? 1 : 2, q = P[k].clone().multiplyScalar(0.93 + rnd() * 0.14);
@@ -598,12 +624,12 @@ const World = (() => {
         const cactus = lambert(0x4f8a55);
         // 비탈에서도 뜨지 않게, 경사면을 밑면 둘레의 가장 낮은 땅보다 아래까지 늘인다. r 은 늘인 밑면의 반지름.
         const PYRAMIDS = [[8, 4, 1], [-14, 12, 0.65]].map(([dx, dz, k]) => {
-          const x = s.x + dx, z = s.z + dz, y = ground(s, x, z);
+          const x = s.x + dx, z = s.z + dz, y = smoothGround(s, x, z);
           let deep = 0, r = 14 * k;
           for (let n = 0; n < 4; n++) {
             const half = r * 0.7071;
             let low = 0;
-            for (let i = -8; i <= 8; i++) for (const [ex, ez] of [[i, 8], [i, -8], [8, i], [-8, i]]) low = Math.min(low, ground(s, x + ex * half / 8, z + ez * half / 8) - y);
+            for (let i = -8; i <= 8; i++) for (const [ex, ez] of [[i, 8], [i, -8], [8, i], [-8, i]]) low = Math.min(low, smoothGround(s, x + ex * half / 8, z + ez * half / 8) - y);
             deep = Math.max(0, -low - 0.5 * k + 0.4);
             r = 14 * k * (1 + deep / (17 * k));
           }
@@ -615,10 +641,10 @@ const World = (() => {
         for (const { x, z, k, r, deep } of PYRAMIDS) {
           add(prop(x, z, s), new T.ConeGeometry(r, 17 * k + deep, 4), stone, 0, 8 * k - deep / 2, 0, m => { m.rotation.y = 0.78; });
           // 둥근 원 하나로 막으면 두 피라미드 사이 길까지 막힌다. 경사면이 땅 위로 올라온 곳만 작은 원으로 채운다.
-          const half = r * 0.7071, y = ground(s, x, z);
+          const half = r * 0.7071, y = smoothGround(s, x, z);
           for (let dx = -half; dx <= half; dx += 1.4) for (let dz = -half; dz <= half; dz += 1.4) {
             const face = y + 16.5 * k - Math.max(Math.abs(dx), Math.abs(dz)) / half * (17 * k + deep);
-            if (face > ground(s, x + dx, z + dz)) prop(x + dx, z + dz, s, 0, 1);
+            if (face > smoothGround(s, x + dx, z + dz)) prop(x + dx, z + dz, s, 0, 1);
           }
         }
       } else if (s.kind === 'mushroom') {
@@ -786,5 +812,5 @@ const World = (() => {
     return { e, night, sun, col };
   };
 
-  return { ISLANDS, BOTTLES, inland, ground, groundAt, skyU, seaU, seaHeight, makeSky, makeSea, makeIslands, makeBottles, makeGulls, makeDolphins, makeFlock, daylight, add, lambert };
+  return { ISLANDS, BOTTLES, inland, ground, smoothGround, groundAt, skyU, seaU, seaHeight, makeSky, makeSea, makeIslands, makeBottles, makeGulls, makeDolphins, makeFlock, daylight, add, lambert };
 })();
