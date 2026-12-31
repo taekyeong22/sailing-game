@@ -127,7 +127,7 @@
   const recenter = () => { pan.x = pan.y = 0; };
   // 바다에서 돛을 잡았는가
   const onSail = e => {
-    if (shore || angler || !playing || boat.sail < 0.05 || document.body.classList.contains('sheet')) return false;
+    if (shore || angler || !playing || document.body.classList.contains('sheet')) return null;
     ship.root.updateMatrixWorld(true); ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); aim2.setFromCamera(ndc, cam);
     return ship.hitSail(aim2, cam, e.clientX, e.clientY);
   };
@@ -139,8 +139,9 @@
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size > 1) { drag = tap = trimming = null; pinch = spread(); mid = middle(); return; }
     tap = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
-    // 돛 끝이 화면에서 끈 쪽으로 따라오도록, 보는 각도에 맞춰 방향을 정해 둔다
-    if (onSail(e)) { trimming = { id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now(), dir: Math.cos(yaw - ship.sailYaw) < 0 ? -1 : 1, moved: false }; drag = tap = null; return; }
+    // 돛을 잡으면: 위아래로 끌어 올리고 내리고, 좌우로 끌면 잡은 곳이 손가락을 따라온다
+    const grip = onSail(e);
+    if (grip) { trimming = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), grip, axis: null, moved: false }; drag = tap = null; return; }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
   // 섬에서 땅을 짧게 누르면 그곳으로 걸어간다
@@ -200,11 +201,18 @@
     if (inside) return; // 집 안에서는 화면을 돌리거나 확대하지 않는다
     if (fingers.size > 1) { const d = spread(), m = middle(); if (pinch > 0 && d > 0) closer(pinch / d, mid, m); pinch = d; mid = m; return; }
     if (trimming && trimming.id === e.pointerId) {
-      const dx = e.clientX - trimming.x;
-      if (!trimming.moved && Math.abs(dx) < 6) return;
-      if (boat.trim == null) { boat.trim = ship.sailYaw; if (!taught) { taught = true; note('돛을 잡았어요', '좌우로 끌어 바람에 맞추면 더 빨라져요. 톡 누르면 자동이에요.'); } }
-      boat.trim = clamp(boat.trim + dx * 0.008 * trimming.dir, -Sim.MAX_TRIM, Sim.MAX_TRIM);
-      trimming.x = e.clientX; trimming.moved = true; idle = 0; return;
+      if (!trimming.axis) { // 처음 움직인 방향으로 정한다
+        const ax = Math.abs(e.clientX - trimming.x0), ay = Math.abs(e.clientY - trimming.y0);
+        if (Math.max(ax, ay) < 8) return;
+        trimming.axis = ay > ax ? 'hoist' : 'turn'; trimming.moved = true;
+        if (trimming.axis === 'turn') {
+          trimming.sweep = ship.sweep(trimming.grip, cam); // 끄는 동안 방향이 뒤집히지 않게 한 번만 잰다
+          if (boat.trim == null) { boat.trim = ship.sailYaw; if (!taught) { taught = true; note('돛을 잡았어요', '볼록한 면을 파란 화살표 쪽으로 돌리면 더 빨라져요. 톡 누르면 자동이에요.'); } }
+        }
+      }
+      if (trimming.axis === 'turn') boat.trim = clamp(boat.trim + (e.clientX - trimming.x) / trimming.sweep, -Sim.MAX_TRIM, Sim.MAX_TRIM);
+      else boat.sail = clamp(boat.sail - (e.clientY - trimming.y) / (innerHeight * 0.3), 0, 1);
+      trimming.x = e.clientX; trimming.y = e.clientY; idle = 0; return;
     }
     if (!drag || e.pointerId !== drag.id) return; yaw = wrap(yaw - (e.clientX - drag.x) * 0.006); pitch = clamp(pitch + (e.clientY - drag.y) * 0.004, 0.06, 1.1); drag.x = e.clientX; drag.y = e.clientY; idle = 0; });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, e => { drag = null; release2(e); }));
@@ -315,7 +323,9 @@
     if (!angler) return;
     if (angler.state !== 'wait' && angler.state !== 'bite') castLine();
   };
-  $('pullBtn').onclick = pull; $('pullBtn').onkeydown = e => { if (e.repeat) e.preventDefault(); }; $('stopBtn').onclick = stopFishing;
+  $('pullBtn').onclick = pull; $('pullBtn').onkeydown = e => { if (e.repeat) e.preventDefault(); }; // 바다에서 낚시를 그만두면 돛은 내려져 있다
+  const quitFishing = () => { const sea = !shore && angler; stopFishing(); if (sea) note('돛은 손으로 움직여요', '돛대를 위로 끌어 올리세요.'); };
+  $('stopBtn').onclick = quitFishing;
 
   // ---------- 섬에서 쉬기 ----------
   const nearIsland = () => World.ISLANDS.find(s => World.inland(s, boat.x, boat.z) * s.r > -22);
@@ -375,7 +385,7 @@
   // 고르면 메뉴는 내려간다
   const act = (id, f) => { $(id).onclick = () => { openSheet(false); closePet(); if (id !== 'palsBtn') friends.stop(); if (id !== 'fireBtn' && id !== 'palsBtn') goal = null; f(); }; };
   // 켜진 행동을 다시 누르면 멈춘다
-  act('restFishBtn', () => { if (angler) stopFishing(); else startFishing(); pressed(); });
+  act('restFishBtn', () => { if (angler) quitFishing(); else startFishing(); pressed(); });
   for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { const on = camp.pose === p; stopFishing(); camp.set(on ? 'stand' : p); if (p === 'sit' && !on) faceWater(4); if (p === 'guitar' && !on) Sound.newSong(); pressed(); });
   act('cookBtn', () => openBag('cook'));
   act('fireBtn', () => { camp.toggleFire([...others().map(o => o.p), ...(local ? [local.g.position] : [])]); pressed(); });
@@ -1553,7 +1563,8 @@
 
   const begin = () => {
     playing = true; document.body.classList.add('play'); $('title').inert = true; Sound.start(); cv.focus?.();
-    if (!hasSave) { note('돛을 올렸습니다', '좌우로 키를 돌리고, 위아래로 돛을 조절하세요.'); note('바람 읽기', '나침반의 하늘색 화살이 바람입니다. 옆에서 받을 때 가장 빨라요.'); }
+    if (hasSave) note('돛은 손으로 움직여요', '돛이나 돛대를 위아래로 끌면 오르내려요.');
+    if (!hasSave) { note('돛은 손으로 움직여요', '돛이나 돛대를 위아래로 끌면 오르내리고, 좌우로 끌면 방향이 바뀌어요.'); note('바람 읽기', '나침반의 하늘색 화살이 바람입니다. 돛의 볼록한 면을 그쪽으로 돌리면 빨라져요.'); }
   };
   $('start').onclick = begin; if (hasSave) $('start').textContent = '이어서 항해하기';
   addEventListener('visibilitychange', () => { Sound.pause(document.hidden); letGo(); save(); }); addEventListener('pagehide', save);

@@ -67,16 +67,18 @@ const makeBoat = () => {
 
   let yaw = 0, puff = 0, hoist = 0;
   const update = (t, dt, b, wind, night) => {
-    const rel = Sim.wrap(wind.angle - b.heading), side = Math.sin(rel) >= 0 ? 1 : -1, off = Math.PI - Math.abs(rel);
+    const rel = Sim.wrap(wind.angle - b.heading), off = Math.PI - Math.abs(rel);
     const k = 1 - Math.exp(-dt * 2.2);
     const manual = b.trim != null, slack = manual && Sim.trimMatch(b.trim, rel) < 0.5;
     yaw += ((manual ? b.trim : Sim.idealTrim(rel)) - yaw) * (manual ? 1 - Math.exp(-dt * 12) : k);
-    puff += (side * wind.power * (slack ? 0.2 : !manual && off < 0.5 ? 0.12 : 1) - puff) * k;
+    const face = Math.sin(rel - yaw) >= 0 ? 1 : -1; // 돛의 어느 면이 바람을 받는가
+    puff += (face * wind.power * (slack ? 0.2 : !manual && off < 0.5 ? 0.12 : 1) - puff) * k;
     hoist += (b.sail - hoist) * (1 - Math.exp(-dt * 5));
     rig.rotation.y = yaw;
     const h = Math.max(0.05, hoist) * H, luff = slack || (!manual && off < 0.7) ? 0.22 : 0.05;
     const [out, inner] = looks[puff >= 0 ? 0 : 1]; cloth.material = out; back.material = inner;
-    const shape = (u, v) => puff * 1.6 * Math.sin(u * Math.PI) * (0.12 + 0.88 * Math.sin(v * Math.PI * 0.9)) * hoist + Math.sin(t * 7 + u * 9 + v * 4) * luff * u * hoist;
+    const full = manual && !slack ? 4 : 2.6; // 손으로 잘 맞추면 더 볼록해진다
+    const shape = (u, v) => puff * full * Math.sin(u * Math.PI) * (0.12 + 0.88 * Math.sin(v * Math.PI * 0.9)) * hoist + Math.sin(t * 7 + u * 9 + v * 4) * luff * u * hoist;
     const at = (u, v) => {
       const wide = 0.98 - 0.28 * v * v + 0.06 * Math.abs(Math.sin(v * Math.PI * 5)) * u;
       const y = BASE + v * h * (0.82 + 0.3 * u) - Math.sin(u * Math.PI) * 0.12 * hoist + u * 0.35 * hoist;
@@ -96,14 +98,23 @@ const makeBoat = () => {
   };
   // 광선이 돛에 닿는가. 옆에서 얇게 보일 때도 잡히도록 화면에서 pad 픽셀 안이면 잡은 것으로 친다.
   const dot = new T.Vector3();
+  const screen = (v, cam) => { v.project(cam); return v.z < 1 ? [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] : null; };
+  // 잡은 곳을 돛대 기준 좌표로 돌려준다. 못 잡았으면 null. 돛을 내렸을 때는 돛대를 잡아도 된다.
   const hitSail = (ray, cam, x, y, pad = 36) => {
     sg.computeBoundingSphere();
-    if (ray.intersectObjects([cloth, back]).length > 0) return true;
-    for (let i = 0; i < sp.count; i++) {
-      dot.fromBufferAttribute(sp, i).applyMatrix4(cloth.matrixWorld).project(cam);
-      if (dot.z < 1 && Math.hypot((dot.x + 1) / 2 * innerWidth - x, (1 - dot.y) / 2 * innerHeight - y) < pad) return true;
-    }
-    return false;
+    const hit = ray.intersectObjects([cloth, back])[0];
+    if (hit) return rig.worldToLocal(hit.point.clone());
+    const near = v => { const s = screen(v, cam); return s && Math.hypot(s[0] - x, s[1] - y) < pad; };
+    for (let i = 0; i < sp.count; i++) if (near(dot.fromBufferAttribute(sp, i).applyMatrix4(cloth.matrixWorld))) return new T.Vector3().fromBufferAttribute(sp, i);
+    for (let h = BASE - 0.6; h <= BASE + H; h += 0.5) if (near(dot.set(0, h, 0).applyMatrix4(rig.matrixWorld))) return new T.Vector3(0, h, -2);
+    return null;
+  };
+  // 잡은 높이의 뒤쪽 자락이 돛을 1라디안 돌릴 때 화면에서 가로로 움직이는 픽셀. 자락이 끈 쪽으로 따라오게 쓴다.
+  const sweep = (p, cam) => {
+    // 어디를 잡아도 같은 방향으로 돌도록, 부푼 정도와 앞뒤 자락을 따지지 않고 늘 뒤쪽 자락으로 잰다
+    const at = th => screen(new T.Vector3(-3 * Math.sin(th), p.y, -3 * Math.cos(th)).add(rig.position).applyMatrix4(root.matrixWorld), cam);
+    const th = rig.rotation.y, a = at(th - 0.05), b = at(th + 0.05), j = a && b ? (b[0] - a[0]) / 0.1 : 0;
+    return (j < 0 ? -1 : 1) * Math.max(Math.abs(j), 90);
   };
   // 갈매기가 앉는 자리: 돛 위의 가로대
   const perch = out => {
@@ -124,5 +135,5 @@ const makeBoat = () => {
     man.updateMatrixWorld(true);
     return man.localToWorld(new T.Vector3(0, 0.82, 0.78));
   };
-  return { root, update, hitSail, perch, hold, get sailYaw() { return yaw; }, crew: v => { man.visible = v; oar.visible = v; } };
+  return { root, update, hitSail, sweep, perch, hold, get sailYaw() { return yaw; }, crew: v => { man.visible = v; oar.visible = v; } };
 };

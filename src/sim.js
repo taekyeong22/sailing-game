@@ -35,11 +35,13 @@ const Sim = (() => {
 
   // 돛 방향(각). null이면 자동. 손으로 돌려 바람에 잘 맞추면 자동보다 빠르고, 맞바람도 거슬러 간다.
   const MAX_TRIM = 1.4;
-  const idealTrim = rel => (Math.sin(rel) >= 0 ? -1 : 1) * clamp((Math.PI - Math.abs(wrap(rel))) * 0.5, 0.16, MAX_TRIM);
-  // 바로 뒤바람에서는 어느 쪽으로 돌려도 같다
+  // 가장 좋은 각: 돛의 볼록한 면이 바람이 불어 가는 쪽(나침반의 파란 화살표)을 향할 때다
+  const idealTrim = rel => (Math.sin(rel) >= 0 ? 1 : -1) * clamp(Math.abs(wrap(rel)) - Math.PI / 2, -MAX_TRIM, MAX_TRIM);
+  // 바로 뒤바람과 바로 맞바람에서는 어느 쪽으로 돌려도 같다
   const trimMatch = (trim, rel) => {
     const best = idealTrim(rel), off = Math.abs(trim - best), other = Math.abs(trim + best);
-    return 1 - smooth(0.2, 0.75, lerp(Math.min(off, other), off, smooth(0.2, 0.6, Math.abs(wrap(rel)))));
+    const a = Math.abs(wrap(rel)), sided = smooth(0.2, 0.6, a) * (1 - smooth(Math.PI - 0.6, Math.PI - 0.2, a));
+    return 1 - smooth(0.2, 0.75, lerp(Math.min(off, other), off, sided));
   };
   const drive = (rel, trim) => {
     const auto = sailForce(rel);

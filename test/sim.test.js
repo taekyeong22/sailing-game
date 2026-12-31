@@ -17,9 +17,17 @@ test('돛을 내리면 나아가지 않는다', () => assert.ok(sail(0, { up: 0 
 test('오른쪽 키는 오른쪽(-x)으로 돈다', () => assert.ok(sail(0, { steer: 1 }, 1).x < 0));
 test('좌우 대칭이다', () => assert.ok(Math.abs(Sim.sailForce(1.2) - Sim.sailForce(-1.2)) < 1e-9));
 test('돛을 바람에 잘 맞추면 자동보다 빠르고, 어긋나면 느리다', () => {
-  const rel = 1.6, best = Sim.idealTrim(rel);
+  const rel = 0.8, best = Sim.idealTrim(rel);
   assert.ok(Sim.drive(rel, best) > Sim.drive(rel, null) * 1.2);
   assert.ok(Sim.drive(rel, -best) < Sim.drive(rel, null));
+});
+test('돛의 볼록한 면을 바람이 불어 가는 쪽으로 돌리면 가장 빠르다', () => {
+  // 돌린 각 θ 인 돛에서 바람이 미는 면의 방향은 (cosθ, -sinθ) 에 바람 쪽 부호를 붙인 것이다
+  for (const rel of [0.4, 1, 1.57, 2.2, 2.8, -0.4, -1, -2.2]) {
+    const th = Sim.idealTrim(rel), s = Math.sin(rel) >= 0 ? 1 : -1, face = Math.atan2(s * Math.cos(th), -s * Math.sin(th));
+    assert.ok(Math.abs(Sim.wrap(face - rel)) < 0.25, `${rel} ${face}`);
+    assert.strictEqual(Sim.trimMatch(th, rel), 1);
+  }
 });
 test('맞바람도 돛을 맞추면 앞으로 간다', () => {
   const trim = Sim.idealTrim(Math.PI);
