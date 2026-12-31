@@ -143,6 +143,8 @@ const SeaEvents = (() => {
       const byBoat = (x, z) => ({ x: boat.x + x * bc + z * bs, z: boat.z - x * bs + z * bc });
       parts.forEach((p, i) => {
         const o = p.o;
+        // 배에 받혀 밀려나고 까딱거린다
+        if (p.hit !== undefined) { p.hit += ctxDt; const d = Math.exp(-ctxDt * 1.4), x = spots[i].x + p.vx * ctxDt, z = spots[i].z + p.vz * ctxDt; if (open(x, z)) { spots[i].x = x; spots[i].z = z; } p.vx *= d; p.vz *= d; }
         if (id === 'fish' || id === 'dolphin') {
           const w = byBoat(p.x, p.z), q = ((t * (id === 'fish' ? 0.7 : 0.45) + p.off) % 1) / 0.55, up = q < 1;
           o.position.set(w.x, water(w.x, w.z) + (up ? Math.sin(q * Math.PI) * p.high * k - 0.5 : -3), w.z);
@@ -177,16 +179,29 @@ const SeaEvents = (() => {
           o.position.set(s.x, y, s.z); o.scale.setScalar(p.size);
           o.rotation.set(id === 'crate' ? Math.sin(t * 1.4) * 0.08 : 0, at.heading + (id === 'whale' ? -side * 1.9 : id === 'turtle' ? -side * 1.5 : id === 'penguin' ? Math.PI - side * 0.5 : side * 0.5), id === 'crate' ? Math.sin(t * 1.1) * 0.08 : 0);
           o.visible = open(s.x, s.z);
+          p.solid = o.visible && k > 0.6;
+          if (p.hit !== undefined) { const w = Math.exp(-p.hit * 1.6) * Math.sin(p.hit * 12); if (id === 'whale') o.position.y -= Math.exp(-p.hit) * Math.sin(Math.min(Math.PI, p.hit * 2)) * 1.2; else { o.rotation.z += w * 0.45; o.rotation.x = w * 0.25; o.position.y += Math.abs(w) * 0.5; } if (id === 'turtle') { p.yaw = (p.yaw || 0) + p.spin * ctxDt * 2 * Math.exp(-p.hit * 2); o.rotation.y += p.yaw; } } // 돈 만큼은 남겨 두어 다시 받혀도 튀지 않는다
           mats.forEach(([m, full]) => { m.opacity = full * k; });
           if (p.foam) { p.foam.position.set(s.x, h, s.z); p.foam.visible = o.visible && k > 0.5; }
-          if (id === 'whale') o.children.forEach(c => { if (c.userData.spout) c.visible = k > 0.9 && age % 5 < 2.2; });
+          if (id === 'whale') o.children.forEach(c => { if (c.userData.spout) c.visible = k > 0.9 && (age % 5 < 2.2 || p.hit < 2.5); }); // 받히면 놀라서 물을 뿜는다
         }
       });
     };
     // 터치할 수 있는 것: 갈매기와 상자
     const target = id === 'gull' || id === 'crate' ? parts[0].o : null;
     let prev = null;
-    return { id, group: g, target, spots, update: c => { ctxDt = prev === null ? 0 : c.t - prev; prev = c.t; update(c); }, dispose: () => free(g) };
+    // 배가 부딪힐 수 있는 것: 원 모양 덩어리들. heading 은 고래처럼 긴 것에 쓴다
+    const SHAPE = { whale: [[-7.8, 1], [-5.5, 1.6], [-1.5, 3], [2, 3], [4, 1.5]], turtle: [[0.2, 1.3]], penguin: [[0, 2]], crate: [[0, 0.8]] };
+    const solids = () => !SHAPE[id] ? [] : parts.map((p, i) => p.solid && { i, x: spots[i].x, z: spots[i].z, heading: p.o.rotation.y, parts: SHAPE[id].map(([d, r]) => [d * p.size, r * p.size]) }).filter(Boolean);
+    // 밀어낸다. 고래는 너무 커서 밀리지 않는다
+    // 밀려난 자리가 섬에 가까우면 옮기지 않는다
+    const shift = (i, push, open) => { const x = spots[i].x + push.x, z = spots[i].z + push.z; if (!open || open(x, z)) { spots[i].x = x; spots[i].z = z; } };
+    const knock = (i, push, nx, nz, power, open) => {
+      const p = parts[i]; p.hit = 0; p.spin = Math.random() < 0.5 ? 1.2 : -1.2;
+      const v = id === 'whale' ? 0 : 2 + power * 5; p.vx = nx * v; p.vz = nz * v;
+      if (id !== 'whale') shift(i, push, open);
+    };
+    return { id, group: g, target, spots, solids, knock, shift, update: c => { ctxDt = prev === null ? 0 : c.t - prev; prev = c.t; update(c); }, dispose: () => free(g) };
   };
   return { LIST, GAP, DUR, plan, make };
 })();

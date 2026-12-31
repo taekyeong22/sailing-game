@@ -363,7 +363,7 @@
   const goAshore = () => {
     const s = nearIsland(); if (!s || shore) return;
     Secrets.shuffle(s.i); // 비밀 공간 입구는 내릴 때마다 자리가 바뀐다
-    stopFishing(); letGo(); openSheet(false); openMap(false); boat.speed = 0; boat.turn = 0; recenter(); cam.clearViewOffset();
+    stopFishing(); letGo(); openSheet(false); openMap(false); boat.speed = 0; boat.turn = 0; bump.stop(); recenter(); cam.clearViewOffset();
     // 연꽃섬은 꽃잎 섬의 좁은 길에 갇히지 않게 가운데 섬의 꽃잎 사이로 내린다
     let from = boat;
     if (s.kind === 'lotus') { const gap = 0.63 + Math.PI / 5, a = gap + Math.round((Math.atan2(boat.x - s.x, boat.z - s.z) - gap) / (Math.PI * 0.4)) * Math.PI * 0.4; from = { x: s.x + Math.sin(a) * s.r, z: s.z + Math.cos(a) * s.r }; }
@@ -1088,6 +1088,22 @@
     other.g.position.set(other.x, World.seaHeight(other.x, other.z, clock, amp) - 0.1, other.z);
     other.g.rotation.set(Math.sin(clock * 0.9) * 0.03, other.heading, Math.sin(clock * 0.7) * 0.04);
   };
+  // ---------- 부딪히기 ----------
+  const bump = Bump.create(), spray = Bump.makeSpray(scene);
+  const crash = dt => {
+    const roll = bump.step(boat, dt); spray.step(dt);
+    if (!playing || shore || inside || angler) return roll;
+    const touch = (solid, share, give) => {
+      const c = Bump.hit(boat, solid); if (!c) return;
+      const r = bump.resolve(boat, c, share); give(r, c);
+      if (!r.fresh) return;
+      spray.burst(c.x, World.seaHeight(c.x, c.z, clock, 1), c.z, r.power); Sound.thud(r.power); navigator.vibrate?.(40);
+    };
+    if (happen) for (const s of happen.solids()) {
+      touch(Bump.circles(s, s.heading, s.parts), happen.id === 'whale' ? 1 : 0.45, (r, c) => { if (r.fresh) happen.knock(s.i, r.push, -c.nx, -c.nz, r.power, open2); else if (happen.id !== 'whale') happen.shift(s.i, r.push, open2); });
+    }
+    return roll;
+  };
   // ---------- 바다 이벤트 ----------
   const sea3 = SeaEvents.plan(), seaAt = new T.Vector3();
   let happen = null;
@@ -1684,12 +1700,13 @@
     const far = Math.hypot(boat.x, boat.z);
     if (far > 1400) { const p = (far - 1400) * 0.4 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.', true); } } else if (far < 1000) warned = false;
 
+    const jolt = crash(dt);
     // 배를 파도에 얹기
     const sn = Math.sin(boat.heading), cs = Math.cos(boat.heading), H = (x, z) => World.seaHeight(boat.x + x * cs + z * sn, boat.z - x * sn + z * cs, clock, amp);
     const hb = H(0, 4), hs = H(0, -4), hl = H(1.7, 0), hr = H(-1.7, 0), rel = wrap(wind.angle - boat.heading);
     fwd.set(sn * 8, hb - hs, cs * 8).normalize(); rgt.set(cs * 3.4, (hl - hr) * 0.8, -sn * 3.4).normalize(); up.crossVectors(fwd, rgt).normalize(); rgt.crossVectors(up, fwd); mtx.makeBasis(rgt, up, fwd); quat.setFromRotationMatrix(mtx);
     const heel = calm ? 0 : -Math.sin(rel) * boat.sail * wind.power * 0.17 + boat.turn * boat.speed * 0.012;
-    ship.root.quaternion.copy(quat).multiply(tmp.quaternion.setFromAxisAngle(new T.Vector3(0, 0, 1), heel)); tmp.quaternion.identity();
+    ship.root.quaternion.copy(quat).multiply(tmp.quaternion.setFromAxisAngle(new T.Vector3(0, 0, 1), heel + jolt)); tmp.quaternion.identity();
     ship.root.position.set(boat.x, (hb + hs + H(0, 0) * 2) / 4 - 0.1, boat.z);
 
     // 빛

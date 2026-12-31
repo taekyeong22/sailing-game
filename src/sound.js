@@ -178,6 +178,14 @@ const Sound = (() => {
       if (v) { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setValueAtTime(0, ctx.currentTime); if (!IOS) ctx.suspend().catch(() => {}); }
       else { level(); wake(); }
     },
+    // 배가 무언가에 부딪히는 둔탁한 소리
+    thud(power = 0.5) {
+      if (!ctx || ctx.state !== 'running') return;
+      const n = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(130, n); o.frequency.exponentialRampToValueAtTime(45, n + 0.25);
+      g.gain.setValueAtTime(0.35 + power * 0.25, n); g.gain.exponentialRampToValueAtTime(0.001, n + 0.35);
+      o.connect(g).connect(seaBus); o.start(n); o.stop(n + 0.4); wave(0.6 + power * 0.4);
+    },
     pickup() { [4, 6, 8].forEach((i, k) => pluck(SCALE[i], k * 0.11, 0.1, 1.6)); },
     arrive() { [0, 2, 4, 5, 7].forEach((i, k) => pluck(SCALE[i], k * 0.17, 0.12, 3)); },
   };
