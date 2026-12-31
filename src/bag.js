@@ -11,6 +11,14 @@ const Bag = (() => {
     ['fruitHat', '과일 모자', '🍎', 5, 'hat', 60, '뱃사공'], ['fruitBasket', '과일 바구니', '🧺', 5, 'basket', 75, '배'], ['berryHat', '딸기 모자', '🍓', 5, 'petHat', 45, '동물'],
     ['teaHat', '찻잎 삿갓', '🍵', 6, 'hat', 50, '뱃사공'], ['chime', '풍경', '🎐', 6, 'chime', 65, '배'], ['leafNeck', '찻잎 목걸이', '🌿', 6, 'petNeck', 40, '동물'],
     ['featherHat', '깃털 모자', '🪶', 7, 'hat', 80, '뱃사공'], ['bunting', '종이 깃발 줄', '🎏', 7, 'bunting', 95, '배'], ['headset', '헤드폰', '🎧', 7, 'petEar', 55, '동물'],
+    ['cape', '비단 망토', '🧥', 0, 'back', 110, '뱃사공'], ['blueSail', '쪽빛 돛', '⛵', 0, 'sail', 130, '배'], ['vest', '비단 조끼', '🦺', 0, 'petBack', 65, '동물'],
+    ['bandana', '붉은 두건', '🟥', 1, 'hat', 45, '뱃사공'], ['cannon', '뱃머리 대포', '💣', 1, 'bow', 120, '배'], ['petPirate', '꼬마 해적 모자', '🏴', 1, 'petHat', 55, '동물'],
+    ['creel', '생선 지게', '🐟', 2, 'back', 55, '뱃사공'], ['traps', '통발과 유리 부표', '🦀', 2, 'cargo', 70, '배'], ['fishNeck', '물고기 목걸이', '🐠', 2, 'petNeck', 40, '동물'],
+    ['lei', '꽃 목걸이', '🌺', 3, 'neck', 50, '뱃사공'], ['pinkSail', '벚꽃 돛', '🌸', 3, 'sail', 130, '배'], ['wings', '나비 날개', '🦋', 3, 'petBack', 85, '동물'],
+    ['redNose', '빨간 코', '🔴', 4, 'face', 30, '뱃사공'], ['balloons', '풍선 다발', '🎈', 4, 'balloon', 75, '배'], ['ruff', '광대 목깃', '🤡', 4, 'petNeck', 45, '동물'],
+    ['melonBag', '수박 배낭', '🍉', 5, 'back', 70, '뱃사공'], ['palmPot', '야자 화분', '🌴', 5, 'pot', 80, '배'], ['bananaHat', '바나나 모자', '🍌', 5, 'petHat', 45, '동물'],
+    ['strawCoat', '도롱이', '🌾', 6, 'back', 65, '뱃사공'], ['teaTable', '찻상', '🫖', 6, 'cargo', 85, '배'], ['cupHat', '찻잔 모자', '☕', 6, 'petHat', 50, '동물'],
+    ['backGuitar', '등에 멘 기타', '🎸', 7, 'back', 100, '뱃사공'], ['drum', '큰북', '🥁', 7, 'pot', 90, '배'], ['starGlasses', '별 안경', '⭐', 7, 'petFace', 55, '동물'],
   ].map(([id, name, icon, ship, slot, price, who]) => ({ id, name, icon, ship, slot, price, who }));
   const item = id => ITEMS.find(o => o.id === id);
   const FISH_PRICE = { 고등어: 5, 전갱이: 4, 우럭: 6, 광어: 9, 오징어: 8, 삼치: 12, 참돔: 16, 복어: 18, '낡은 장화': 1, 멸치: 2, 갈치: 11, 도다리: 10, 농어: 12, 방어: 18, 연어: 18,

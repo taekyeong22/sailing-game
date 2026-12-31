@@ -145,8 +145,19 @@ const Ships = (() => {
     wreath: h => { ring(h, 0.3, 0.05, 0x4a8a3a, 0, -0.1, 0); for (let i = 0; i < 9; i++) ball(h, 0.09, [0xf06a8a, 0xffffff, 0xc58ae0, 0xffb040][i % 4], Math.cos(i * 0.698) * 0.3, -0.06, Math.sin(i * 0.698) * 0.3); },
     fruitHat: h => { cyl(h, 0.3, 0.62, 0.24, 0xd9b05a, 0, -0.06, 0); for (const [x, c] of [[-0.17, 0xe8334a], [0.02, 0xff8c1a], [0.19, 0x8a4ab0]]) ball(h, 0.14, c, x, 0.14, 0); ball(h, 0.07, 0x3a8a3a, 0, 0.3, 0); },
     teaHat: h => { cone(h, 0.66, 0.38, 0x6e8a3a, 0, 0.02, 0); ball(h, 0.08, 0xa8d060, 0, 0.24, 0); },
+    bandana: h => { add(h, new THREE.SphereGeometry(0.33, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xd02f2a, 0, -0.27, 0); ball(h, 0.09, 0xd02f2a, 0, -0.2, -0.33); for (const k of [1, -1]) cone(h, 0.07, 0.32, 0xd02f2a, k * 0.09, -0.34, -0.4, o => { o.rotation.z = k * 0.5; o.rotation.x = 0.5; }, 4); for (let i = 0; i < 5; i++) ball(h, 0.03, 0xf7f1e3, Math.cos(i * 1.26) * 0.23, -0.05, Math.sin(i * 1.26) * 0.23); },
     featherHat: h => { cyl(h, 0.46, 0.46, 0.07, 0x2a5aa0, 0, -0.08, 0); cyl(h, 0.24, 0.3, 0.34, 0x2a5aa0, 0, 0.12, 0); cone(h, 0.1, 0.7, 0xe83a3a, 0.2, 0.46, -0.08, o => { o.rotation.z = -0.5; }); },
     topHat: h => { cyl(h, 0.44, 0.44, 0.07, 0x1c1c28, 0, -0.08, 0); cyl(h, 0.27, 0.27, 0.55, 0x1c1c28, 0, 0.22, 0); cyl(h, 0.28, 0.28, 0.12, 0xc8382e, 0, 0.02, 0); },
+  };
+  // 몸에 걸치는 것. 원점은 삿갓 자리(몸 가운데는 약 1.1 아래)
+  const BODY = {
+    cape: b => { add(b, new THREE.CylinderGeometry(0.36, 0.66, 1.15, 16, 1, true, Math.PI * 0.55, Math.PI * 0.9), 0x8a2f6a, 0, -1.0, -0.04); ring(b, 0.3, 0.05, 0xf0c030, 0, -0.45, 0); ball(b, 0.08, 0xf0c030, 0, -0.47, 0.32); },
+    creel: b => { cyl(b, 0.34, 0.25, 0.7, 0xb8874e, 0, -1.0, -0.55); ring(b, 0.34, 0.045, 0x7a4a2a, 0, -0.65, -0.55); for (const [x, r] of [[-0.14, 0.4], [0.02, -0.1], [0.17, -0.45]]) { add(b, new THREE.SphereGeometry(0.1, 8, 6), 0x7fb0d0, x, -0.56, -0.55, o => { o.scale.y = 2.3; o.rotation.z = r; }); cone(b, 0.11, 0.18, 0x5a8aa8, x - Math.sin(r) * 0.28, -0.3, -0.55, o => { o.rotation.z = r + Math.PI; }, 4); } for (const k of [1, -1]) box(b, 0.07, 0.8, 0.05, 0x5e3820, k * 0.2, -0.85, 0.36); },
+    melonBag: b => { add(b, new THREE.SphereGeometry(0.4, 14, 10), 0x2f8a3a, 0, -1.0, -0.55); for (let i = 0; i < 7; i++) add(b, new THREE.TorusGeometry(0.4, 0.025, 5, 24), 0x1d5a28, 0, -1.0, -0.55, o => { o.rotation.y = i * Math.PI / 7; }); cyl(b, 0.03, 0.05, 0.14, 0x6b4526, 0, -0.56, -0.55); for (const k of [1, -1]) box(b, 0.08, 0.8, 0.05, 0xd8412f, k * 0.2, -0.85, 0.37); },
+    strawCoat: b => { for (const [y, r, c] of [[-0.62, 0.45, 0xd9b05a], [-0.88, 0.54, 0xc99a45], [-1.14, 0.62, 0xb8873a]]) { add(b, new THREE.CylinderGeometry(r * 0.72, r, 0.34, 18, 1, true, Math.PI * 0.3, Math.PI * 1.4), c, 0, y, 0); for (let i = 0; i < 15; i++) { const a = Math.PI * 0.3 + i * 0.1 * Math.PI; cone(b, 0.045, 0.2, c, Math.sin(a) * r, y - 0.24, Math.cos(a) * r, o => { o.rotation.x = Math.PI; }, 4); } } ring(b, 0.3, 0.05, 0x7a4a2a, 0, -0.45, 0); },
+    backGuitar: b => { const g = group(b, 0, -0.95, -0.52); g.rotation.z = 0.7; const disc = (r, y) => cyl(g, r, r, 0.16, 0xc8823c, 0, y, 0, o => { o.rotation.x = Math.PI / 2; }, 18); disc(0.36, -0.2); disc(0.27, 0.2); cyl(g, 0.11, 0.11, 0.18, 0x3a2414, 0, -0.04, 0, o => { o.rotation.x = Math.PI / 2; }); box(g, 0.11, 0.9, 0.08, 0x3a2414, 0, 0.8, 0); box(g, 0.2, 0.2, 0.09, 0x3a2414, 0, 1.3, 0); box(b, 0.09, 1.0, 0.05, 0x2a5aa0, 0, -0.95, 0.4, o => { o.rotation.z = 0.7; }); },
+    lei: b => { for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, f = Math.cos(a); ball(b, 0.1, [0xff5a8a, 0xffd030, 0xffffff, 0xff8c1a][i % 4], Math.sin(a) * 0.36, -0.52 - Math.max(0, f) * 0.24, f * 0.42); } },
+    redNose: b => { ball(b, 0.11, 0xe81c1c, 0, -0.34, 0.31); },
   };
   // 삿갓(반지름 0.68 원뿔)이 있는 사람 모두에게 입힌다
   const dressMan = (root, worn) => {
@@ -158,6 +169,13 @@ const Ships = (() => {
       m.visible = !hat;
       const lying = Math.abs(m.rotation.x) > 0.1, mark = g => { g.userData.deco = 'man'; return g; };
       if (hat) { const h = mark(group(m.parent, m.position.x, m.position.y, m.position.z)); h.rotation.copy(m.rotation); HATS[hat](h); }
+      for (const id of worn) {
+        const make = BODY[id]; if (!make) continue;
+        const b = mark(group(m.parent, m.position.x, m.position.y - (lying ? 0.14 : 0), m.position.z - (lying ? 0.14 : 0)));
+        if (lying) { if (id !== 'lei' && id !== 'redNose') continue; b.rotation.x = -Math.PI / 2; }
+        const loose = new THREE.Group(); make(loose); b.add(bake(loose)); // 한 덩어리로 구워 가볍게
+        loose.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+      }
       if (worn.includes('scarf')) {
         const n = mark(group(m.parent, m.position.x, m.position.y - (lying ? 0.14 : 0.6), m.position.z + (lying ? 0.38 : 0)));
         if (lying) n.rotation.x = Math.PI / 2;
@@ -169,9 +187,10 @@ const Ships = (() => {
   const dressBoat = (root, worn) => {
     clear(root.children.filter(o => o.userData.deco === 'boat'));
     const { cloth, flag, skins } = root.userData, has = id => worn.includes(id);
-    const tone = has('rainbowSail') ? ['#e83a3a', '#ff9030', '#ffd030', '#4ac060', '#2aa0e0', '#8a5ad0'] : ['#dd742d', '#d46c27'];
+    const dyed = has('blueSail') ? [['#2f6fb8', '#285f9f'], 0x123a66] : has('pinkSail') ? [['#ffb7c9', '#f7a3b9'], 0x8a4a5c] : null;
+    const tone = has('rainbowSail') ? ['#e83a3a', '#ff9030', '#ffd030', '#4ac060', '#2aa0e0', '#8a5ad0'] : dyed ? dyed[0] : ['#dd742d', '#d46c27'];
     (skins || []).forEach((m, i) => { const inner = i === 1 || i === 2, rain = has('rainbowSail'); // 황토빛은 황포돛일 때만
-      m.emissive.set(rain ? 0x8a744c : 0x7a3410); m.emissiveIntensity = rain ? (inner ? 0.12 : 0.25) : (inner ? 0.55 : 0.42); });
+      m.emissive.set(rain ? 0x8a744c : dyed ? dyed[1] : 0x7a3410); m.emissiveIntensity = rain ? (inner ? 0.12 : 0.25) : (inner ? 0.55 : 0.42); });
     const col = cloth.geometry.attributes.color, per = cloth.geometry.parameters.widthSegments + 1;
     for (let i = 0; i < col.count; i++) { const c = new THREE.Color(tone[has('rainbowSail') ? Math.min(tone.length - 1, Math.floor((i % per) / per * tone.length)) : Math.floor(i / per) % 2 ? 1 : 0]); col.setXYZ(i, c.r, c.g, c.b); }
     col.needsUpdate = true;
@@ -185,6 +204,12 @@ const Ships = (() => {
     if (has('fruitBasket')) for (let i = 0; i < 4; i++) { const x = at(i, 1.85), z = -2 + Math.floor(i / 2) * 2.4; cyl(g, 0.3, 0.22, 0.3, 0xb8874e, x, 1.35, z); [0xff8c1a, 0xe8334a, 0xffd030].forEach((c, k) => ball(g, 0.15, c, x + (k - 1) * 0.13, 1.58, z + (k % 2) * 0.1)); }
     if (has('chime')) for (const z of [-1.4, -0.25, 1.8]) for (const k of [1, -1]) { cyl(g, 0.02, 0.02, 0.5, 0x39414a, k * 1.95, 1.8, z, null, 4); cyl(g, 0.12, 0.17, 0.22, 0x5aa8a0, k * 1.95, 1.5, z); box(g, 0.02, 0.3, 0.16, 0xf7f1e3, k * 1.95, 1.2, z); }
     if (has('bunting')) for (const k of [1, -1]) for (let i = 0; i < 16; i++) cone(g, 0.16, 0.34, [0xe83a3a, 0xffd030, 0x2aa0e0, 0x4ac060][i % 4], k * (2.02 - 0.055 * (-3.4 + i * 0.45 + 0.3) ** 2), 1.15, -3.4 + i * 0.45, o => { o.rotation.x = Math.PI; }, 3);
+    if (has('cannon')) { cyl(g, 0.24, 0.33, 1.5, 0x2a2a30, 0, 1.95, 3.45, o => { o.rotation.x = Math.PI / 2 - 0.12; }, 14); ring(g, 0.24, 0.06, 0x8a8a96, 0, 2.04, 4.19, 0); for (const k of [1, -1]) cyl(g, 0.36, 0.36, 0.14, 0x7a4a2a, k * 0.4, 1.6, 3.3, o => { o.rotation.z = Math.PI / 2; }); box(g, 0.66, 0.55, 0.9, 0x5e3820, 0, 1.4, 3.3); for (const [x, z] of [[-0.75, 3.1], [-0.95, 2.75]]) ball(g, 0.2, 0x2a2a30, x, 0.95, z); }
+    if (has('traps')) { for (const [x, y, z] of [[-1.05, 0.95, -1.5], [-1.0, 1.5, -1.6]]) { for (const dz of [-0.4, 0, 0.4]) ring(g, 0.33, 0.035, 0x8a6a3a, x, y, z + dz, 0); for (let i = 0; i < 8; i++) cyl(g, 0.025, 0.025, 0.85, 0xb8874e, x + Math.cos(i * 0.785) * 0.33, y + Math.sin(i * 0.785) * 0.33, z, o => { o.rotation.x = Math.PI / 2; }, 4); } for (const [x, y, z, c] of [[1.15, 0.95, -1.3, 0x3ab0b0], [1.2, 0.9, -1.9, 0x4a8ad0], [1.0, 1.3, -1.6, 0x6ad0a0]]) { ball(g, 0.3, c, x, y, z); ring(g, 0.3, 0.03, 0x8a6a3a, x, y, z); ring(g, 0.3, 0.03, 0x8a6a3a, x, y, z, 0); } }
+    if (has('teaTable')) { const t = group(g, 0, 0, -0.9); box(t, 1.3, 0.1, 0.9, 0x7a4a2a, -0.55, 1.0, -0.7); for (const x of [-1.1, 0]) for (const z of [-1.05, -0.35]) box(t, 0.1, 0.5, 0.1, 0x5e3820, x, 0.72, z); ball(t, 0.2, 0x5a9a9a, -0.7, 1.24, -0.7); ball(t, 0.06, 0x5a9a9a, -0.7, 1.47, -0.7); cyl(t, 0.03, 0.06, 0.28, 0x5a9a9a, -0.45, 1.3, -0.7, o => { o.rotation.z = -0.9; }, 6); for (const z of [-0.95, -0.45]) cyl(t, 0.1, 0.07, 0.13, 0xf7f1e3, -0.15, 1.12, z); for (const x of [-1.0]) cyl(t, 0.16, 0.16, 0.06, 0xf7f1e3, x, 1.08, -0.4); for (let i = 0; i < 3; i++) ball(t, 0.06, [0xf06a8a, 0x8fae6a, 0xf7f1e3][i], -1.08 + i * 0.09, 1.15, -0.4); box(t, 0.6, 0.12, 0.6, 0xc8382e, 0.55, 0.62, -0.7); }
+    if (has('palmPot')) { const p = group(g, 0, 0, 0.2); cyl(p, 0.34, 0.24, 0.55, 0xc8643c, 1.05, 0.95, 0.1); for (let i = 0; i < 5; i++) cyl(p, 0.08, 0.1, 0.34, 0x8a6a3a, 1.05 + i * 0.025, 1.3 + i * 0.3, 0.1); for (let i = 0; i < 7; i++) { const a = i * 0.898; add(p, new THREE.SphereGeometry(0.2, 8, 6), i % 2 ? 0x3a9a3a : 0x55b044, 1.16 + Math.cos(a) * 0.45, 2.72, 0.1 + Math.sin(a) * 0.45, o => { o.scale.set(2.9, 0.3, 1); o.rotation.y = -a; o.rotation.z = -0.35; }); } for (let i = 0; i < 3; i++) ball(p, 0.13, 0x7a4a2a, 1.16 + Math.cos(i * 2.1) * 0.14, 2.55, 0.1 + Math.sin(i * 2.1) * 0.14); }
+    if (has('drum')) { const d = group(g, 0, 0, 0.45); cyl(d, 0.6, 0.6, 0.75, 0xc8382e, 0.95, 1.15, -0.2, null, 18); for (const y of [1.52, 0.78]) { cyl(d, 0.63, 0.63, 0.08, 0xf0c040, 0.95, y, -0.2, null, 18); } cyl(d, 0.55, 0.55, 0.06, 0xf4ead4, 0.95, 1.57, -0.2, null, 18); for (let i = 0; i < 10; i++) box(d, 0.035, 0.75, 0.035, 0xf7f1e3, 0.95 + Math.cos(i * 0.628) * 0.61, 1.15, -0.2 + Math.sin(i * 0.628) * 0.61, o => { o.rotation.z = i % 2 ? 0.35 : -0.35; }); for (const k of [1, -1]) { cyl(d, 0.03, 0.03, 0.8, 0xc99159, 0.95 + k * 0.1, 1.65, -0.2, o => { o.rotation.set(Math.PI / 2, 0, k * 0.5); }, 5); } }
+    if (has('balloons')) [0xe83a3a, 0x2aa0e0, 0xffd030, 0x4ac060, 0xf06ab0].forEach((c, i) => { const x = 1.6 + Math.cos(i * 1.7) * 0.5, y = 3.4 + (i % 3) * 0.45, z = -3.4 + Math.sin(i * 1.7) * 0.5; add(g, new THREE.SphereGeometry(0.36, 14, 10), c, x, y, z, o => { o.scale.y = 1.25; }); const dx = x - 1.5, dy = y - 0.45 - 1.3, dz = z + 3.4, len = Math.hypot(dx, dy, dz); add(g, new THREE.CylinderGeometry(0.012, 0.012, len, 3), 0xf7f1e3, 1.5 + dx / 2, 1.3 + dy / 2, -3.4 + dz / 2, o => { o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize()); }); });
     if (g.children.length) { const b = bake(g); b.userData.deco = 'boat'; root.add(b); }
   };
   // 동물마다 [머리 위 높이, 머리 앞뒤, 목 높이, 목 앞뒤, 눈 높이, 눈 앞뒤, 눈 간격, 목 굵기]
@@ -202,6 +227,14 @@ const Ships = (() => {
     if (has('headset')) { const hy = kind === 6 ? top + 0.35 : top; ring(g, dx + 0.17, 0.035, 0x2a2a30, 0, hy - 0.25, hz, 0); for (const k of [1, -1]) ball(g, 0.11, 0xe83a3a, k * (dx + 0.17), hy - 0.25, hz); }
     if (has('clownHat')) { cone(g, 0.17, 0.42, 0xffd030, 0, top + 0.17, hz); ball(g, 0.075, 0xe83a3a, 0, top + 0.41, hz); }
     if (has('bell')) { ring(g, nr, 0.045, 0xc8382e, 0, ny, nz); ball(g, 0.1, 0xf0c030, 0, ny - 0.07, nz + nr); }
+    if (has('vest')) { const by = ny - 0.14, bz = nz - 0.2; add(g, new THREE.CylinderGeometry(nr + 0.08, nr + 0.14, 0.3, 16, 1, true), 0x8a2f6a, 0, by, bz); ring(g, nr + 0.08, 0.025, 0xf0c030, 0, by + 0.15, bz); ring(g, nr + 0.14, 0.025, 0xf0c030, 0, by - 0.15, bz); for (const k of [0, 1]) ball(g, 0.035, 0xf0c030, 0, by + 0.06 - k * 0.11, bz + nr + 0.12); }
+    if (has('wings')) for (const k of [1, -1]) { for (const [r, x, y, c] of [[0.24, 0.3, 0.14, 0xff9ac0], [0.17, 0.24, -0.16, 0x9ad0ff]]) { add(g, new THREE.CircleGeometry(r, 16), c, k * (x + nr * 0.4), ny + y, nz - 0.36, o => { o.rotation.y = k * 0.5; o.rotation.z = k * 0.4; o.scale.x = 1.2; }); ball(g, 0.045, 0xffffff, k * (x + nr * 0.4 + 0.07), ny + y + 0.03, nz - 0.34); } }
+    if (has('petPirate')) { cyl(g, 0.2, 0.23, 0.07, 0x1c1c20, 0, top + 0.02, hz); cyl(g, 0.11, 0.15, 0.17, 0x1c1c20, 0, top + 0.13, hz); ball(g, 0.045, 0xf2eee0, 0, top + 0.12, hz + 0.14); cone(g, 0.04, 0.3, 0xd02f2a, 0.12, top + 0.28, hz, o => { o.rotation.z = -0.5; }); }
+    if (has('bananaHat')) for (let i = 0; i < 3; i++) add(g, new THREE.TorusGeometry(0.16, 0.05, 6, 10, Math.PI * 0.8), 0xffd838, -0.06 + i * 0.06, top + 0.02 + i * 0.01, hz, o => { o.rotation.set(0, -0.5 + i * 0.5, 0.3); });
+    if (has('cupHat')) { cyl(g, 0.24, 0.24, 0.04, 0xf7f1e3, 0, top + 0.01, hz); cyl(g, 0.16, 0.11, 0.22, 0xf7f1e3, 0, top + 0.14, hz); cyl(g, 0.14, 0.14, 0.02, 0xa8682a, 0, top + 0.255, hz); add(g, new THREE.TorusGeometry(0.07, 0.022, 6, 12), 0xf7f1e3, 0.19, top + 0.14, hz); ring(g, 0.15, 0.015, 0x2a5aa0, 0, top + 0.17, hz); }
+    if (has('fishNeck')) { ring(g, nr, 0.025, 0x8a6a3a, 0, ny, nz); add(g, new THREE.SphereGeometry(0.13, 10, 8), 0x3ab0e0, 0, ny - 0.12, nz + nr + 0.04, o => { o.scale.set(1.6, 1, 0.6); }); cone(g, 0.11, 0.16, 0x2a80b0, -0.27, ny - 0.12, nz + nr + 0.04, o => { o.rotation.z = -Math.PI / 2; }, 4); ball(g, 0.03, 0x1c1c20, 0.11, ny - 0.09, nz + nr + 0.12); }
+    if (has('ruff')) for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; add(g, new THREE.SphereGeometry(0.09, 8, 6), i % 2 ? 0xf7f1e3 : 0xe83a3a, Math.sin(a) * (nr + 0.05), ny, nz + Math.cos(a) * (nr + 0.05), o => { o.scale.y = 0.55; }); }
+    if (has('starGlasses')) { for (const k of [1, -1]) { for (let i = 0; i < 5; i++) cone(g, 0.04, 0.11, 0xffc820, k * dx + Math.sin(i * 1.257) * 0.09, ey + Math.cos(i * 1.257) * 0.09, ez + 0.06, o => { o.rotation.z = -i * 1.257; }, 4); ring(g, 0.07, 0.022, 0xffc820, k * dx, ey, ez + 0.06, 0); } box(g, dx, 0.025, 0.025, 0xffc820, 0, ey, ez + 0.06); }
     if (has('ribbon')) { for (const k of [1, -1]) cone(g, 0.11, 0.22, 0xe8305a, k * 0.12, ny, nz + nr, o => { o.rotation.z = k * Math.PI / 2; }); ball(g, 0.06, 0xe8305a, 0, ny, nz + nr); }
     if (has('eyepatch')) { ball(g, 0.085, 0x1c1c20, dx, ey, ez + 0.03); box(g, dx * 2 + 0.14, 0.03, 0.03, 0x1c1c20, 0, ey + 0.07, ez, o => { o.rotation.z = 0.25; }); }
     if (has('goggles')) { for (const k of [1, -1]) ring(g, 0.085, 0.028, 0x2aa0c0, k * dx, ey, ez + 0.05, 0); box(g, dx, 0.03, 0.03, 0x2aa0c0, 0, ey, ez + 0.05); }

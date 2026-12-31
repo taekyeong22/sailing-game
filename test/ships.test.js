@@ -32,9 +32,9 @@ test('섬에 내리면 배가 없어지고 시간이 흐르지 않는다', () =>
   assert.strictEqual(f.ship, null);
 });
 
-test('배 8척이 모두 나타나고, 배마다 파는 물건이 3가지다', () => {
+test('배 8척이 모두 나타나고, 배마다 파는 물건이 6가지다', () => {
   const Bag = require('../src/bag.js'), seen = new Set();
   for (let i = 0; i < 8; i++) { const f = Ships.plan(() => (i + 0.5) / 8); f.tick(61, sea); seen.add(f.ship.kind); }
-  for (let k = 0; k < 8; k++) assert.strictEqual(Bag.ITEMS.filter(o => o.ship === k).length, 3);
+  for (let k = 0; k < 8; k++) assert.strictEqual(Bag.ITEMS.filter(o => o.ship === k).length, 6);
   assert.strictEqual(seen.size, 8);
 });
