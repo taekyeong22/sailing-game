@@ -224,7 +224,7 @@ const Ships = (() => {
     const has = id => worn.includes(id), [top, hz, ny, nz, ey, ez, dx, nr] = HEAD[kind], g = group(pet);
     if (has('berryHat')) { cone(g, 0.19, 0.3, 0xe8334a, 0, top + 0.12, hz); ball(g, 0.19, 0xe8334a, 0, top, hz); ball(g, 0.06, 0x3a8a3a, 0, top + 0.3, hz); }
     if (has('leafNeck')) { ring(g, nr, 0.035, 0x55752c, 0, ny, nz); for (const k of [-1, 0, 1]) cone(g, 0.07, 0.2, 0x7ac043, k * 0.11, ny - 0.11, nz + nr, o => { o.rotation.x = Math.PI; }); }
-    if (has('headset')) { const hy = kind === 6 ? top + 0.35 : top; ring(g, dx + 0.17, 0.035, 0x2a2a30, 0, hy - 0.25, hz, 0); for (const k of [1, -1]) ball(g, 0.11, 0xe83a3a, k * (dx + 0.17), hy - 0.25, hz); }
+    if (has('headset')) { const hy = kind === 6 ? top + 0.35 : kind === 7 ? top + 0.08 : top; ring(g, dx + 0.17, 0.035, 0x2a2a30, 0, hy - 0.25, hz, 0); for (const k of [1, -1]) ball(g, 0.11, 0xe83a3a, k * (dx + 0.17), hy - 0.25, hz); }
     if (has('clownHat')) { cone(g, 0.17, 0.42, 0xffd030, 0, top + 0.17, hz); ball(g, 0.075, 0xe83a3a, 0, top + 0.41, hz); }
     if (has('bell')) { ring(g, nr, 0.045, 0xc8382e, 0, ny, nz); ball(g, 0.1, 0xf0c030, 0, ny - 0.07, nz + nr); }
     if (has('vest')) { const by = ny - 0.14, bz = nz - 0.2; add(g, new THREE.CylinderGeometry(nr + 0.08, nr + 0.14, 0.3, 16, 1, true), 0x8a2f6a, 0, by, bz); ring(g, nr + 0.08, 0.025, 0xf0c030, 0, by + 0.15, bz); ring(g, nr + 0.14, 0.025, 0xf0c030, 0, by - 0.15, bz); for (const k of [0, 1]) ball(g, 0.035, 0xf0c030, 0, by + 0.06 - k * 0.11, bz + nr + 0.12); }
