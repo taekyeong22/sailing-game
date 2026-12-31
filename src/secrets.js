@@ -85,6 +85,8 @@ const Secrets = (() => {
     const O = (c, r, t, x, y, z, rx = 0, ry = 0, arc = 6.283) => add(at, new T.TorusGeometry(r, t, 8, 24, arc), L(c), x, y, z, m => m.rotation.set(rx, ry, 0));
     const G = (c, x, y, z, r, o = 1) => add(at, new T.SphereGeometry(r, 12, 9), new T.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o >= 1 }), x, y, z);
     const water = (c, r, x, z) => C(c, r, r, 0.06, x, 0.03, z, 24);
+    // 움직이는 것은 따로 묶는다 (합치지 않는다)
+    const part = (tag, x, y, z, fn) => { const p = new T.Group(); p.position.set(x, y, z); p.userData.tag = tag; at.add(p); const was = at; at = p; fn(p); at = was; return p; };
     // 뒤와 왼쪽을 두르는 곡선 위의 자리
     const rim = (n, r, f) => { for (let k = 0; k < n; k++) { const a = Math.PI * 0.62 + k / (n - 1) * Math.PI * 1.22; f(Math.sin(a) * r, Math.cos(a) * r, a, k); } };
     const rocks = (c1, c2, tips) => { rim(26, 6, (x, z, a, k) => { for (let j = 0; j < 3; j++) R(j % 2 ? c2 : c1, x, 0.7 + j * 1.25, z, 1.1 + rnd(k + j) * 0.5, 1 + rnd(k * 2 + j) * 0.6, 1.1, k * 3 + j); }); if (tips) for (let k = 0; k < 9; k++) K(c2, 0.25 + rnd(k) * 0.2, 1 + rnd(k + 3), -4.4 + k * 1.1, 4.1 - rnd(k + 5) * 0.4, -4.9, 6, 0, Math.PI); };
@@ -108,12 +110,12 @@ const Secrets = (() => {
       () => { // 우물 아래: 둥근 돌벽, 물, 두레박
         for (let j = 0; j < 6; j++) rim(22, 5.8, (x, z, a, k) => B((k + j) % 2 ? 0x6e7a70 : 0x5a665e, 1.15, 0.6, 0.6, x, 0.3 + j * 0.64, z, a));
         water(0x2f7f9a, 2.6, -2.2, 0); for (const r of [0.7, 1.4, 2.1]) O(0x9fdcee, r, 0.025, -2.2, 0.08, 0, Math.PI / 2);
-        C(0xd9c08a, 0.04, 0.04, 4, -1.6, 4, -2.2); C(0x8a5a34, 0.55, 0.42, 0.8, -1.6, 1.8, -2.2); O(0x333333, 0.53, 0.05, -1.6, 2.05, -2.2, Math.PI / 2);
+        part('bucket', -1.6, 0, -2.2, () => { C(0xd9c08a, 0.04, 0.04, 4, 0, 4, 0); C(0x8a5a34, 0.55, 0.42, 0.8, 0, 1.8, 0); O(0x333333, 0.53, 0.05, 0, 2.05, 0, Math.PI / 2); });
         for (let k = 0; k < 18; k++) S(0x4f8a4a, 0.22, -5 + rnd(k) * 2, 0.5 + rnd(k + 1) * 3, -2 - rnd(k + 2) * 2.5, 1, 0.6, 1);
         for (let k = 0; k < 9; k++) G(0xffd34d, 0.6 + rnd(k) * 2.6, 0.08, 1.2 + rnd(k + 3) * 1.6, 0.1); },
       () => { rocks(0x716a60, 0x857d70, true); pebbles(0x857d70); // 바위틈 동굴: 돌문과 옛 상자
         for (const x of [-2.6, -0.4]) B(0x9a9284, 0.7, 3.2, 0.7, x, 1.6, -3.8); B(0x9a9284, 3.2, 0.6, 0.8, -1.5, 3.4, -3.8); B(0x3a2a1a, 1.5, 2.9, 0.2, -1.5, 1.45, -3.9); G(0xf2c14e, -1.15, 1.4, -3.75, 0.13);
-        B(0x6b4a2a, 1.4, 0.8, 0.9, 3.4, 0.4, -1.6, -0.4); B(0xb89a50, 1.46, 0.14, 0.96, 3.4, 0.8, -1.6, -0.4); for (const [x, z] of [[-4, 0.5], [3.8, 1]]) { C(0x6b4a2a, 0.08, 0.08, 1.4, x, 0.7, z); G(0xffa030, x, 1.55, z, 0.22); G(0xffa030, x, 1.55, z, 0.6, 0.18); } },
+        B(0x6b4a2a, 1.4, 0.8, 0.9, 3.4, 0.4, -1.6, -0.4); part('chest', 3.4, 0.8, -1.6, p => { p.rotation.y = -0.4; part('boxLid', 0, 0, -0.48, () => { B(0xb89a50, 1.46, 0.14, 0.96, 0, 0, 0.48); B(0x6b4a2a, 0.2, 0.18, 0.1, 0, -0.02, 0.98); }); }); for (const [x, z] of [[-4, 0.5], [3.8, 1]]) { C(0x6b4a2a, 0.08, 0.08, 1.4, x, 0.7, z); G(0xffa030, x, 1.55, z, 0.22); G(0xffa030, x, 1.55, z, 0.6, 0.18); } },
       () => { // 덩굴 뒤 정원: 꽃 울타리, 연못, 덩굴 아치
         rim(30, 6, (x, z, a, k) => { S(k % 2 ? 0x3f8a3a : 0x4f9e44, 0.9, x, 0.8, z, 1, 1.15, 1); if (k % 2) S(0x4f9e44, 0.65, x, 2, z); S([0xf25f7a, 0xfff2a8, 0xb98ae0, 0xffffff][k % 4], 0.2, x * 0.88, 1 + rnd(k), z * 0.88); });
         water(0x57b8d8, 1.7, -2.4, -0.6); for (const [x, z] of [[-3, -0.2], [-2, -1.2], [-1.8, 0.2]]) { C(0x3f8a3a, 0.35, 0.35, 0.05, x, 0.09, z); S(0xf29bb2, 0.14, x, 0.2, z); }
@@ -136,7 +138,7 @@ const Secrets = (() => {
         for (const [x, z] of [[-0.2, -2.2], [0.4, -3], [-0.1, -2.8]]) S(0xf4f0e4, 0.38, x, 0.55, z, 1, 1.3, 1); tufts(0x6f9a4a, 18);
         for (const [x, y, z] of [[-3, 4, -5], [2, 5, -6], [5, 3.4, -3]]) for (const k of [-1, 1]) B(0xffffff, 0.8, 0.08, 0.25, x + k * 0.36, y, z, 0, k * 0.35); clouds(); },
       () => { rocks(0x5f8fb4, 0x7fb0d0, true); pebbles(0x7fb0d0);
-        [-4.2, -3.4, -2.2, 3.8, 3, -4.4, 4.4, 0, -0.8, 4.6, -4.8, 2.4].forEach((x, k) => add(at, new T.ConeGeometry(0.3 + rnd(k) * 0.25, 1.2 + rnd(k + 1) * 1.8, 6), new T.MeshLambertMaterial({ color: 0xbfe8ff, emissive: 0x1a4a6a, transparent: true, opacity: 0.85 }), x, 0.8, [-1, -3, -4, -2.6, -4, 1, -0.6, -4.6, -4.4, 1.2, -0.2, -4.2][k], m => { m.rotation.z = (rnd(k + 4) - 0.5) * 0.4; })); water(0x7fc0e0, 1.8, -2.4, 0.4); },
+        [-4.2, -3.4, -2.2, 3.8, 3, -4.4, 4.4, 0, -0.8, 4.6, -4.8, 2.4].forEach((x, k) => { const c = add(at, new T.ConeGeometry(0.3 + rnd(k) * 0.25, 1.2 + rnd(k + 1) * 1.8, 6), new T.MeshLambertMaterial({ color: 0xbfe8ff, emissive: 0x1a4a6a, transparent: true, opacity: 0.85 }), x, 0.8, [-1, -3, -4, -2.6, -4, 1, -0.6, -4.6, -4.4, 1.2, -0.2, -4.2][k], m => { m.rotation.z = (rnd(k + 4) - 0.5) * 0.4; }); if (k) return; const p = part('crystal', x, 0, -1, () => {}); p.add(c); c.position.set(0, 0.8, 0); }); water(0x7fc0e0, 1.8, -2.4, 0.4); },
       () => { // 숲속 빈터: 대나무 울타리, 석등, 평상
         rim(54, 5.6, (x, z, a, k) => { const r = 1 + (k % 3) * 0.08, h = 3.6 + rnd(k) * 2; C(k % 2 ? 0x8fae4a : 0x6f9438, 0.13, 0.15, h, x * r, h / 2, z * r, 7); for (let j = 1; j < h; j += 1) C(0x55752c, 0.17, 0.17, 0.07, x * r, j, z * r, 7); if (k % 3 === 0) for (const s of [-1, 1]) S(0x7fb04a, 0.3, x * r + s * 0.4, h - 0.2, z * r, 1.6, 0.25, 0.6); });
         for (let k = 0; k < 6; k++) C(0xb8b4a4, 0.5, 0.55, 0.1, -0.8 + Math.sin(k) * 0.5, 0.05, 3.8 - k * 1.1, 9);
@@ -154,7 +156,11 @@ const Secrets = (() => {
       () => { // 모래 속 유적: 사암 벽, 기둥, 흘러내리는 모래
         bricks(0xcfa15c, 0xbd8f4e, 4); for (const [x, z, h] of [[-3.8, -1.6, 3.6], [-1.6, -4, 4.4], [2.4, -4, 2.4], [4, -1.2, 1.2]]) { C(0xe0bd7a, 0.45, 0.5, h, x, h / 2, z, 10); C(0xb8874e, 0.65, 0.65, 0.25, x, h, z, 10); C(0xb8874e, 0.65, 0.65, 0.25, x, 0.12, z, 10); }
         for (const [x, z] of [[-4.6, 0.8], [3.8, -2.8]]) K(0xeacb88, 1.5, 1.1, x, 0.55, z, 14); add(at, new T.CylinderGeometry(0.1, 0.18, 4, 8), new T.MeshBasicMaterial({ color: 0xf2d89a }), -4.6, 2.8, 0.8);
-        C(0xc4823f, 0.3, 0.5, 1, 2.8, 0.5, 1.6); C(0x2a7f8a, 0.55, 0.55, 0.1, 2.8, 0.55, 1.6); B(0xb8874e, 2, 1.5, 0.15, 0.3, 2.2, -5.6); for (let k = 0; k < 5; k++) G(0x2a7f8a, -0.3 + k * 0.3, 2.2 + (k % 2) * 0.3, -5.45, 0.1); },
+        part('pot', 2.8, 0, 1.6, p => {
+          const jar = new T.Mesh(new T.LatheGeometry([[0, 0], [0.34, 0], [0.56, 0.3], [0.64, 0.66], [0.5, 1.02], [0.3, 1.18], [0.3, 1.32], [0.42, 1.38], [0.3, 1.4], [0.24, 1.3]].map(([x, y]) => new T.Vector2(x, y)), 18), new T.MeshLambertMaterial({ color: 0xc4703a, side: T.DoubleSide })); p.add(jar);
+          O(0x2a7f8a, 0.62, 0.05, 0, 0.66, 0, Math.PI / 2); O(0xf2d89a, 0.56, 0.035, 0, 0.9, 0, Math.PI / 2); for (const s of [-1, 1]) O(0xc4703a, 0.2, 0.06, s * 0.5, 1.02, 0);
+          part('potLid', 0, 1.42, 0, () => { C(0x9a5630, 0.4, 0.44, 0.12, 0, 0, 0, 18); S(0x2a7f8a, 0.13, 0, 0.14, 0); });
+        }); B(0xb8874e, 2, 1.5, 0.15, 0.3, 2.2, -5.6); for (let k = 0; k < 5; k++) G(0x2a7f8a, -0.3 + k * 0.3, 2.2 + (k % 2) * 0.3, -5.45, 0.1); },
       () => { // 빛나는 버섯 굴: 큰 버섯과 빛나는 포자
         rocks(0x2a2445, 0x362e58, false);
         [[-4, -1.6, 1.5, 0x5fffd0], [-2.4, -4, 2.1, 0xb48aff], [3.6, -3, 1.7, 0x6fd8ff], [4.2, 0, 0.9, 0xff8ad8], [-4.4, 1.4, 0.7, 0x6fd8ff], [0.4, -4.4, 0.9, 0x5fffd0], [3, 2.4, 0.5, 0xb48aff]].forEach(([x, z, s, c]) => { C(0xd8d0f0, 0.18 * s, 0.3 * s, 1.6 * s, x, 0.8 * s, z); add(at, new T.SphereGeometry(s, 16, 8, 0, 6.283, 0, 1.57), new T.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.55 }), x, 1.5 * s, z, m => m.scale.y = 0.65); G(c, x, 1.7 * s, z, s * 1.3, 0.12); });
