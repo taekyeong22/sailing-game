@@ -63,7 +63,20 @@ const SeaEvents = (() => {
   const jelly = () => { const g = new T.Group(); for (let i = 0; i < 9; i++) { const x = Math.cos(i * 2.4) * (0.8 + (i % 4)), z = Math.sin(i * 2.4) * (0.8 + (i % 3) * 1.3), s = 0.6 + (i % 3) * 0.2, c = [0x7ae8ff, 0xd0a0ff, 0xff9ad0][i % 3];
       const h = lit(g, new T.SphereGeometry(0.5 * s, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), c, x, 0.2, z, 0.9); lit(g, new T.RingGeometry(0.55 * s, 1.1 * s, 20), c, x, 0.18, z, 0.22).rotation.x = -Math.PI / 2; for (let k = 0; k < 4; k++) lit(g, new T.CylinderGeometry(0.02, 0.02, 0.5 * s, 4), c, x + (k - 1.5) * 0.18 * s, 0.05, z, 0.7); } return g; };
   const star = () => { const g = new T.Group(); for (const [dx, dy, s] of [[0, 0, 1], [-20, 9, 0.6]]) { lit(g, new T.OctahedronGeometry(0.9 * s), 0xfff8d0, dx, dy, 0); for (let i = 1; i < 16; i++) lit(g, new T.SphereGeometry(0.45 * s * (1 - i / 17), 6, 4), 0xfff0b0, dx + i * 0.8, dy + i * 0.38, 0, 1 - i / 17); } return g; };
-  const lanterns = () => { const g = new T.Group(); for (let i = 0; i < 16; i++) { const x = Math.cos(i * 2.4) * (2 + (i % 5) * 2.4), y = 1 + (i * 1.7) % 9, z = Math.sin(i * 2.4) * (3 + (i % 4) * 2); lit(g, new T.CylinderGeometry(0.36, 0.27, 0.6, 8), 0xffb050, x, y, z); lit(g, new T.SphereGeometry(0.75, 8, 6), 0xff8030, x, y, z, 0.18); } return g; };
+  // 풍등 200개가 배 둘레에 뜬다: 밝은 종이 몸통과 속불, 더해지는 빛무리, 반짝이. 빛무리와 반짝이는 세 무리가 번갈아 반짝인다
+  const lanterns = () => { const g = new T.Group();
+    const shine = (mesh, j) => { mesh.material.blending = T.AdditiveBlending; mesh.material.depthWrite = false; mesh.material.transparent = true; mesh.material.userData.twinkle = j; };
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 200; i++) {
+      // 줄지어 보이지 않게 방향, 거리, 높이, 크기를 모두 흩뿌린다
+      const a = rnd() * Math.PI * 2, r = 13 + rnd() * 52, x = Math.cos(a) * r, y = 1.5 + Math.pow(rnd(), 1.4) * 26, z = Math.sin(a) * r, j = Math.floor(rnd() * 3), s = 0.7 + Math.pow(rnd(), 2) * 1.5;
+      lit(g, new T.CylinderGeometry(0.4 * s, 0.29 * s, 0.66 * s, 8), [0xffc45a, 0xffb048, 0xffd878][j], x, y, z);
+      lit(g, new T.SphereGeometry(0.2 * s, 5, 4), 0xfffbe0, x, y - 0.26 * s, z);
+      shine(lit(g, new T.SphereGeometry(0.72 * s, 8, 6), [0xff9a30, 0xff8a28, 0xffaa38][j], x, y, z, 0.34), j);
+      shine(lit(g, new T.SphereGeometry(1.35 * s, 8, 6), [0xff7018, 0xff6010, 0xff8020][j], x, y, z, 0.12), j);
+      const star = lit(g, new T.OctahedronGeometry(0.3 * s), [0xfff6b8, 0xfff0a0, 0xfffad0][j], x + (rnd() - 0.5) * 2.4, y + (rnd() - 0.3) * 1.8, z, 0.95); star.scale.set(0.35, 1.6, 0.35); shine(star, j);
+    }
+    return g; };
 
   // 나타날 때와 사라질 때 0~1
   const ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
@@ -114,7 +127,7 @@ const SeaEvents = (() => {
     if (id === 'crate') { const p = piece(crate(), side * 9 * Math.max(wide, 0.65), 16 + lead * 1.5, { size: 1.6 }); foam(p, 2);
       for (let i = 0; i < 3; i++) lit(p.o, new T.OctahedronGeometry(0.11), 0xfff2a0, (i - 1) * 0.5, 1.5 + (i % 2) * 0.35, 0); }
     if (id === 'whale') foam(piece(whale(), side * 24 * wide, 40 + lead, { size: 1.25 }), 8);
-    if (id === 'lantern') piece(lanterns(), side * 12 * wide, 26 + lead, { size: 1.5 });
+    if (id === 'lantern') { follow = true; piece(lanterns(), 0, 0, { size: 1 }); }
     if (id === 'rainbow') { follow = true; const p = piece(rainbow(), 0, 120, { size: wide }); p.o.scale.setScalar(Math.max(wide, 0.7)); }
     if (id === 'star') { follow = true; piece(star(), 6 * side * wide, 90, { size: 1 }); }
     // 배를 따라다니지 않는 것은 생긴 자리를 기준으로 둔다
@@ -145,6 +158,10 @@ const SeaEvents = (() => {
           o.position.set(seat.x + side * gone * 14 * bc, seat.y + gone * 8, seat.z - side * gone * 14 * bs);
           o.rotation.set(0, boat.heading + (gone > 0.05 ? -side * Math.PI / 2 * (age < dur / 2 ? 1 : -1) : 1.9), 0); o.scale.setScalar(p.size);
           o.children.forEach(c => { if (c.userData.wing) { c.rotation.z = gone > 0.05 ? c.userData.wing * (1.1 + Math.sin(t * 16) * 0.8) : 0; c.position.x = c.userData.wing * (gone > 0.05 ? 0.42 : 0.22); } });
+        } else if (id === 'lantern') {
+          // 배를 따라 떠가며 천천히 돌고 올라간다
+          o.position.set(boat.x, water(boat.x, boat.z) + age * 0.25 - (1 - k) * 2, boat.z); o.rotation.set(0, at.heading + age * 0.015, 0); o.scale.setScalar(p.size);
+          mats.forEach(([m, full]) => { const j = m.userData.twinkle; m.opacity = full * k * (j === undefined ? 1 : 0.68 + 0.32 * Math.sin(t * 3.2 + j * 2.1)); });
         } else if (id === 'rainbow' || id === 'star') {
           // 하늘의 것은 뱃머리를 돌려도 처음 보인 방향에 남는다
           const x = boat.x + p.x * cs + p.z * sn, z = boat.z - p.x * sn + p.z * cs;
@@ -157,12 +174,11 @@ const SeaEvents = (() => {
           if (id === 'turtle' || id === 'penguin') { const v = id === 'turtle' ? 1.2 : 0.6; s.x -= cs * side * v * ctxDt; s.z += sn * side * v * ctxDt; } // 천천히 가로질러 지나간다
           const h = water(s.x, s.z), sink = (1 - k) * (id === 'whale' ? 5 : 3);
           let y = h + (id === 'whale' ? 1 : id === 'penguin' ? 0.1 : id === 'crate' ? 0.1 : 0.15) - sink;
-          if (id === 'lantern') y = h + 0.3 + age * 0.45 - (1 - k) * 2;
           o.position.set(s.x, y, s.z); o.scale.setScalar(p.size);
           o.rotation.set(id === 'crate' ? Math.sin(t * 1.4) * 0.08 : 0, at.heading + (id === 'whale' ? -side * 1.9 : id === 'turtle' ? -side * 1.5 : id === 'penguin' ? Math.PI - side * 0.5 : side * 0.5), id === 'crate' ? Math.sin(t * 1.1) * 0.08 : 0);
           o.visible = open(s.x, s.z);
           mats.forEach(([m, full]) => { m.opacity = full * k; });
-          if (p.foam) { p.foam.position.set(s.x, h, s.z); p.foam.visible = o.visible && k > 0.5 && id !== 'lantern'; }
+          if (p.foam) { p.foam.position.set(s.x, h, s.z); p.foam.visible = o.visible && k > 0.5; }
           if (id === 'whale') o.children.forEach(c => { if (c.userData.spout) c.visible = k > 0.9 && age % 5 < 2.2; });
         }
       });
