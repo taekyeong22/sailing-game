@@ -904,6 +904,7 @@
       const rest = inside.used && inside.used.spot.pose;
       const o = Animals.move(pal, walking ? 'walk' : rest === 'lie' ? 'sleep' : rest === 'sit' ? 'sit' : 'idle', clock, clock * 11, dt);
       pal.rotation.x = o.rx; pal.rotation.z = o.rz; pal.position.y = base + o.y;
+      Animals.settle(pal, () => base);
     };
     if (pal && inside.walk) { // 길 위에서는 뒤를 따라온다
       const q = pal.position, b = inside.walk.points[Math.max(0, inside.at - 6)];

@@ -125,10 +125,10 @@ const Animals = (() => {
         const k = Math.sign(p.x || 1) * Math.sign(p.z || 1), s = Math.sin(o.step) * k * o.walk, front = p.z > 0;
         m.position.z += s * 0.15; m.position.y += Math.max(0, s) * 0.1; m.quaternion.premultiply(E(-s * 0.4, 0, 0));
         // 엎드리면 앞다리는 앞으로 뻗고, 뒷다리는 몸 밑에 접는다
-        m.scale.y *= 1 - 0.55 * o.tuck; m.position.z += (front ? 0.24 : -0.02) * o.tuck; m.position.y += 0.06 * o.tuck;
+        m.scale.y *= 1 - 0.55 * o.tuck; m.position.z += (u.kind === 'deer' ? (front ? 0.06 : 0.04) : front ? 0.24 : -0.02) * o.tuck; m.position.y += 0.06 * o.tuck;
         if (front && shape === 'four') m.quaternion.premultiply(E(Math.PI / 2 * o.tuck + 0.34 * o.sit, 0, 0));
-        // 앉으면 뒷다리를 눕혀 엉덩이를 붙인다
-        else if (!front && shape === 'four') { m.scale.y *= 1 - 0.5 * o.sit; m.quaternion.premultiply(E(Math.PI / 2 * o.sit, 0, 0)); m.position.z += 0.16 * o.sit; m.position.y += 0.06 * o.sit; }
+        // 앉으면 뒷다리를 눕혀 엉덩이를 붙인다. 다리가 긴 사슴은 잘 때도 눕힌다.
+        else if (!front && shape === 'four') { m.scale.y *= 1 - 0.5 * o.sit; m.quaternion.premultiply(E(Math.PI / 2 * (o.sit + (u.kind === 'deer' ? o.tuck : 0)), 0, 0)); m.position.z += 0.16 * o.sit; m.position.y += 0.06 * o.sit; }
         continue;
       }
       const [cy, cz] = cut(u.kind), head = p.y > cy && p.z > cz;
@@ -141,6 +141,55 @@ const Animals = (() => {
     g.scale.set(SIZE * o.sxz, SIZE * o.sy, SIZE * o.sxz);
     g.rotation.x = o.rx; g.rotation.z = o.rz;
     return { ...o, y: o.y + (BED[u.kind] || 0) * o.tuck };
+  };
+
+  // 어떤 몸짓에서도 땅에 묻히지 않게: 몸의 점 가운데 바닥보다 가장 깊이 들어간 만큼 올린다
+  const hulls = new WeakMap();
+  const hull = geo => {
+    let h = hulls.get(geo);
+    if (!h) {
+      const p = geo.attributes.position, seen = new Set(); h = [];
+      for (let n = 0; n < p.count; n++) {
+        const v = [p.getX(n), p.getY(n), p.getZ(n)], key = v.map(x => x.toFixed(3)).join();
+        if (!seen.has(key)) { seen.add(key); h.push(v); }
+      }
+      hulls.set(geo, h);
+    }
+    return h;
+  };
+  // local 이면 흔들리는 배처럼 부모를 기준으로 잰다. 몸은 통째로, 땅에 닿는 다리는 다리만 올린다.
+  const settle = (g, floor, local) => {
+    const v = new THREE.Vector3(), legs = new Set((g.userData.legs || []).map(l => l.m));
+    for (const m of legs) { // 지난 장면에 올린 만큼은 되돌린다
+      const u = m.userData.up;
+      if (u && m.position.y === u.y) m.position.y -= u.by;
+      delete m.userData.up;
+    }
+    const back = local ? new THREE.Matrix4() : null;
+    const depth = (m, top) => {
+      let d = 0;
+      for (const [x, y, z] of hull(m.geometry)) {
+        v.set(x, y, z).applyMatrix4(m.matrixWorld);
+        if (back) v.applyMatrix4(back);
+        if (v.y < top) d = Math.max(d, floor(v.x, v.z) - v.y);
+      }
+      return d;
+    };
+    const look = () => { g.updateWorldMatrix(true, true); if (back) back.copy(g.parent.matrixWorld).invert(); };
+    look();
+    // 구르거나 뒤집힌 동안에는 다리도 몸과 함께 올린다. 기우는 동안 툭 튀지 않게 서서히 바꾼다.
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion).y, w = Math.max(0, Math.min(1, (up - 0.75) / 0.15));
+    let body = 0, feet = 0;
+    const top = g.position.y + 0.8;
+    g.traverse(m => { if (!m.isMesh) return; if (legs.has(m)) feet = Math.max(feet, depth(m, top)); else body = Math.max(body, depth(m, top)); });
+    const both = Math.max(body, feet), deep = both + (body - both) * w;
+    g.position.y += deep;
+    look();
+    for (const m of w > 0 ? legs : []) {
+      const d = depth(m, g.position.y + 0.8);
+      if (d > 1e-3) { const by = d / g.scale.y; m.position.y += by; m.userData.up = { y: m.position.y, by }; }
+    }
+    return deep;
   };
 
   // ---------- 섬에 사는 동물의 각자 행동 ----------
@@ -455,10 +504,11 @@ const Animals = (() => {
           const gx = wild.position.x - m.x, gz = wild.position.z - m.z, gap = Math.hypot(gx, gz);
           if (gap < 1.3) { const ux = gap ? gx / gap : 1, uz = gap ? gz / gap : 0, x = m.x + ux * 1.3, z = m.z + uz * 1.3; if (camp.canStand(x, z)) { wild.position.x = x; wild.position.z = z; } }
           roam(t, dt);
+          settle(wild, ground);
         }
         zs.forEach(z => { z.visible = false; });
         if (!pal) return;
-        if (act && !aboard) { drive(dt); return; }
+        if (act && !aboard) { drive(dt); settle(pal, ground); return; }
         if (aboard) {
           if (act) { act.t += dt; if (act.t >= act.dur) stop(); }
           // 낚시할 때는 찌가 있는 뱃전 쪽을 본다
@@ -466,6 +516,7 @@ const Animals = (() => {
           const o = move(pal, fishing ? 'sit' : 'idle', t, 0, dt);
           pal.position.y = 0.85 + o.y + (act ? Math.abs(Math.sin(t * 8)) * 0.16 : 0);
           pal.rotation.x = o.rx; pal.rotation.z = act ? Math.sin(t * 9) * 0.14 : o.rz;
+          settle(pal, () => 0.85, true);
           return;
         }
         const m = camp.position, p = pal.position, soft = r => 1 - Math.exp(-dt * r);
@@ -499,6 +550,7 @@ const Animals = (() => {
         pal.rotation.y = turn(pal.rotation.y, want, soft(9));
         pal.rotation.x = o.rx; pal.rotation.z = o.rz;
         p.y = y + o.y;
+        settle(pal, ground);
         if (what === 'sleep' && !walking) zs.forEach((z, i) => { const k = (t * 0.35 + i / 3) % 1; z.visible = true; z.position.set(p.x + Math.sin(k * 5 + i) * 0.2, y + 0.8 + k * 1.4, p.z); z.scale.setScalar(0.25 + k * 0.35); z.material.opacity = Math.sin(k * Math.PI); });
       },
     };
@@ -521,6 +573,6 @@ const Animals = (() => {
     return pics;
   };
 
-  return { LIST, eul, turn, gait, pace, clean, mode, slot, body, pose, fade, move, HABIT, habit, make, create, pictures };
+  return { LIST, eul, turn, gait, pace, clean, mode, slot, body, pose, fade, move, HABIT, habit, settle, make, create, pictures };
 })();
 if (typeof module !== 'undefined') module.exports = Animals;
