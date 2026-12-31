@@ -317,10 +317,13 @@ const Villagers = (() => {
           p.y = ground(p.x, p.z);
           const s = moving ? Math.sin(f.phase) * 0.55 : 0;
           legs[0].rotation.x = s; legs[1].rotation.x = -s; arms[0].rotation.x = -s;
-          // 손 흔들기
-          f.wave += ((waving ? 1 : 0) - f.wave) * (1 - Math.exp(-dt * 8));
-          arms[1].rotation.x = s * (1 - f.wave);
-          arms[1].rotation.z = f.wave * (2.2 + Math.sin(t * 9 + f.k) * 0.35);
+          // 반길 때는 만세를 하고 폴짝폴짝 뛴다. 말을 거는 동안은 서서 듣는다.
+          f.wave += ((f.greet > 0 && f.hold <= 0 ? 1 : 0) - f.wave) * (1 - Math.exp(-dt * 8));
+          const hop = Math.abs(Math.sin(t * 7 + f.k * 1.3)) * f.wave, up = f.wave * (2.6 + Math.sin(t * 14 + f.k) * 0.2);
+          p.y += hop * 0.7;
+          arms[0].rotation.x = -s * (1 - f.wave); arms[1].rotation.x = s * (1 - f.wave);
+          arms[0].rotation.z = -up; arms[1].rotation.z = up;
+          legs[0].rotation.z = -hop * 0.25; legs[1].rotation.z = hop * 0.25;
           if (f.act === 'umbrella') { arms[1].rotation.x = -1.5; arms[1].rotation.z = 0; }
         }
       },

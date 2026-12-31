@@ -168,10 +168,12 @@ const Ships = (() => {
   // 내 배: cloth(돛), flag(깃발)는 boat.js 가 알려 준다
   const dressBoat = (root, worn) => {
     clear(root.children.filter(o => o.userData.deco === 'boat'));
-    const { cloth, flag } = root.userData, has = id => worn.includes(id);
-    const tone = has('rainbowSail') ? ['#e83a3a', '#ff9030', '#ffd030', '#4ac060', '#2aa0e0', '#8a5ad0'] : ['#f3e6c8', '#e9d8b2'];
+    const { cloth, flag, skins } = root.userData, has = id => worn.includes(id);
+    const tone = has('rainbowSail') ? ['#e83a3a', '#ff9030', '#ffd030', '#4ac060', '#2aa0e0', '#8a5ad0'] : ['#dd742d', '#d46c27'];
+    (skins || []).forEach((m, i) => { const inner = i === 1 || i === 2, rain = has('rainbowSail'); // 황토빛은 황포돛일 때만
+      m.emissive.set(rain ? 0x8a744c : 0x7a3410); m.emissiveIntensity = rain ? (inner ? 0.12 : 0.25) : (inner ? 0.55 : 0.42); });
     const col = cloth.geometry.attributes.color, per = cloth.geometry.parameters.widthSegments + 1;
-    for (let i = 0; i < col.count; i++) { const c = new THREE.Color(tone[has('rainbowSail') ? Math.min(tone.length - 1, Math.floor((i % per) / per * tone.length)) : Math.floor(i / per) % 2 ? 0 : 1]); col.setXYZ(i, c.r, c.g, c.b); }
+    for (let i = 0; i < col.count; i++) { const c = new THREE.Color(tone[has('rainbowSail') ? Math.min(tone.length - 1, Math.floor((i % per) / per * tone.length)) : Math.floor(i / per) % 2 ? 1 : 0]); col.setXYZ(i, c.r, c.g, c.b); }
     col.needsUpdate = true;
     clear(flag.children.slice());
     flag.material.color.set(has('skullFlag') ? 0x1c1c20 : 0xd8412f);
