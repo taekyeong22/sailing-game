@@ -55,9 +55,11 @@ const makeBoat = () => {
   const cream = lambert(0xf4ead4, { flatShading: false }), skin = lambert(0xe0a878, { flatShading: false });
   add(man, new T.CylinderGeometry(0.3, 0.46, 1.1, 10), cream, 0, 0.55, 0); add(man, new T.CylinderGeometry(0.36, 0.37, 0.16, 10), lambert(0x2f5f8a), 0, 0.62, 0);
   add(man, new T.SphereGeometry(0.29, 12, 10), skin, 0, 1.34, 0); add(man, new T.ConeGeometry(0.68, 0.42, 14), lambert(0xe2bd68), 0, 1.66, 0);
-  const arms = [0.38, -0.3].map(x => add(man, new T.CylinderGeometry(0.09, 0.09, 0.85, 6), cream, x, 0.72, -0.3, m => { m.rotation.x = 1; }));
+  // 노를 잡을 때는 뱃고물을 보고 선다. 그래야 등에 멘 것이 등 쪽에 온다
+  const arms = [-0.38, 0.3].map(x => add(man, new T.CylinderGeometry(0.09, 0.09, 0.85, 6), cream, x, 0.98, 0.34, m => { m.rotation.x = -1.49; })); // 손이 노 손잡이 끝에 닿는 자리
+  man.rotation.y = Math.PI;
   const oar = new T.Group(); oar.position.set(0, 1.5, -4.2); root.add(oar);
-  add(oar, new T.CylinderGeometry(0.06, 0.06, 4.6, 6), pale, 0, -0.5, -0.8, m => { m.rotation.x = 0.95; }); add(oar, new T.BoxGeometry(0.1, 1.5, 0.6), dark, 0, -1.7, -2.4, m => { m.rotation.x = 0.95 - Math.PI / 2 + 1.57; });
+  add(oar, new T.CylinderGeometry(0.06, 0.06, 4.05, 6), pale, 0, -0.66, -1.02, m => { m.rotation.x = 0.95; }); add(oar, new T.BoxGeometry(0.1, 1.5, 0.6), dark, 0, -1.7, -2.4, m => { m.rotation.x = 0.95 - Math.PI / 2 + 1.57; });
   for (const [x, z, r] of [[0.75, 1.5, 0.42], [-0.6, 1.3, 0.5], [0.05, 2.9, 0.34]]) { add(root, new T.SphereGeometry(r, 10, 8), lambert(0x6e3f2a, { flatShading: false }), x, 0.72 + r * 0.8, z); add(root, new T.CylinderGeometry(r * 0.5, r * 0.55, 0.14, 10), dark, x, 0.72 + r * 1.65, z); }
   const lamp = new T.MeshLambertMaterial({ color: 0xf0c070, emissive: 0xff9c35, emissiveIntensity: 0.1 });
   add(root, new T.CylinderGeometry(0.05, 0.05, 1.3, 6), dark, 0, 2.5, 4.3); add(root, new T.SphereGeometry(0.28, 10, 8), lamp, 0, 3.05, 4.6);
@@ -93,7 +95,7 @@ const makeBoat = () => {
     flag.rotation.y = rel - Math.PI / 2;
     for (let i = 0; i < fp.count; i++) { fp.setX(i, fx[i]); fp.setZ(i, Math.sin(t * 9 - fx[i] * 5) * 0.16 * fx[i]); }
     fp.needsUpdate = true;
-    oar.rotation.y = b.turn * 0.9; if (!rod) man.rotation.y = b.turn * 0.5;
+    oar.rotation.y = b.turn * 0.9; if (!rod) man.rotation.y = Math.PI + b.turn * 0.5;
     light.intensity = night * (55 + Math.sin(t * 9) * 3); lamp.emissiveIntensity = 0.1 + night * 1.8;
   };
   // 광선이 돛에 닿는가. 옆에서 얇게 보일 때도 잡히도록 화면에서 pad 픽셀 안이면 잡은 것으로 친다.
@@ -127,7 +129,7 @@ const makeBoat = () => {
   let rod = false;
   const grip = new T.Vector3();
   const hold = to => {
-    if (!to) { if (rod) { rod = false; oar.visible = man.visible; arms.forEach((m, i) => { m.position.set(i ? -0.3 : 0.38, 0.72, -0.3); m.rotation.set(1, 0, 0); }); } return null; }
+    if (!to) { if (rod) { rod = false; oar.visible = man.visible; arms.forEach((m, i) => { m.position.set(i ? 0.3 : -0.38, 0.98, 0.34); m.rotation.set(-1.49, 0, 0); }); } return null; }
     rod = true; oar.visible = false; root.updateMatrixWorld(true);
     const p = root.worldToLocal(grip.copy(to));
     man.rotation.y = Math.atan2(p.x - man.position.x, p.z - man.position.z);
