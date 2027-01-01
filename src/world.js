@@ -126,10 +126,10 @@ const World = (() => {
     [-600, -260, '[보물지도: 연기] 늘 연기 모자를 쓴 어른의 발치를 파게.'],
     [420, 560, '[보물지도: 종소리] 하루 종일 시간만 외치는 키다리가 지키고 있다네.'],
     [-330, 1330, '[보물지도: 비] 하늘에서 쏟아지는데 그치지 않는 비, 그 소리를 따라가게.'],
-    [1330, 760, '[보물지도: 발자국] 발자국은 금방 지워지고, 물보다 모래가 많은 곳.'],
+    [1330, 760, '[보물지도: 그림자] 뾰족한 돌산 둘이 모래 위에 그림자를 드리우는 곳.'],
     [-1250, -330, '[보물지도: 거인] 팔은 넷인데 한 걸음도 못 걷는 거인의 그늘.'],
     [390, -1180, '[보물지도: 침묵] 만 명의 이야기가 있어도 조용한 집을 찾게.'],
-    [-1230, 640, '[보물지도: 별] 별이 땅에 박혀 낮에도 반짝이는 곳.'],
+    [-1230, 640, '[보물지도: 노래] 돌 속에서 빛이 자라고, 두드리면 돌이 노래하는 곳.'],
     [1450, -1050, '[보물지도: 숨결] 섬인 줄 알았더니 숨을 쉬더라. 그 등 위를 파게.'],
   ].map(([x, z, text, series = null, part = 0], i) => ({ x, z, text, series, part, i }));
 
@@ -787,12 +787,18 @@ const World = (() => {
   const beamGeo = new T.CylinderGeometry(1.1, 0.6, 26, 12, 8, true);
   { const y = beamGeo.attributes.position, c = []; for (let i = 0; i < y.count; i++) { const k = (0.5 - y.getY(i) / 26) ** 1.6; c.push(k, k, k); } beamGeo.setAttribute('color', new T.Float32BufferAttribute(c, 3)); }
   const makeBottles = () => BOTTLES.map(b => {
-    const g = new T.Group(), glass = lambert(0x5fc9a8, { transparent: true, opacity: 0.8, emissive: 0x1f7a62, emissiveIntensity: 0.6 });
+    const map = b.text.startsWith('[보물'); // 보물지도 병은 줍기 전에도 알아본다
+    const g = new T.Group(), glass = lambert(map ? 0xf2c14e : 0x5fc9a8, { transparent: true, opacity: map ? 0.65 : 0.8, emissive: map ? 0x9a6a10 : 0x1f7a62, emissiveIntensity: 0.6 });
     const tilt = new T.Group(); tilt.rotation.z = 0.5; g.add(tilt);
     add(tilt, new T.CylinderGeometry(0.5, 0.5, 1.5, 10), glass, 0, 0.4, 0); add(tilt, new T.CylinderGeometry(0.18, 0.45, 0.5, 10), glass, 0, 1.4, 0);
     add(tilt, new T.CylinderGeometry(0.18, 0.18, 0.5, 10), glass, 0, 1.8, 0); add(tilt, new T.CylinderGeometry(0.2, 0.17, 0.3, 8), lambert(0xb07a45), 0, 2.15, 0);
     add(tilt, new T.CylinderGeometry(0.2, 0.2, 1.1, 8), lambert(0xfff3d6, { emissive: 0xfff3d6, emissiveIntensity: 0.3 }), 0, 0.4, 0);
-    const beam = add(g, beamGeo, new T.MeshBasicMaterial({ color: 0xffe9a0, vertexColors: true, fog: false, transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }), 0, 13, 0);
+    if (map) {
+      const red = lambert(0xc0342b, { emissive: 0xc0342b, emissiveIntensity: 0.5 });
+      add(tilt, new T.CylinderGeometry(0.22, 0.22, 0.16, 10), red, 0, 0.4, 0); add(tilt, new T.TorusGeometry(0.22, 0.06, 8, 16), red, 0, 1.72, 0, m => { m.rotation.x = Math.PI / 2; });
+      for (const k of [1, -1]) add(tilt, new T.BoxGeometry(0.1, 0.55, 0.06), red, k * 0.22, 1.42, 0.2, m => { m.rotation.z = k * 0.35; });
+    }
+    const beam = add(g, beamGeo, new T.MeshBasicMaterial({ color: map ? 0xffa050 : 0xffe9a0, vertexColors: true, fog: false, transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }), 0, 13, 0);
     b.mesh = g; b.beam = beam; g.position.set(b.x, 0, b.z);
     return b;
   });

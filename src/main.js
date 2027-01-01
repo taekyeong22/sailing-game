@@ -398,6 +398,8 @@
     if (!again) { st.visit.push(s.i); save(); }
     note(greet ? `${s.name} 사람들이 반겨줘요` : `${s.name}에 내렸어요`, st.pals.includes(s.i) ? '땅을 누르면 걸어가요. 배를 누르면 다시 탑니다.' : `이 섬에는 ${Animals.LIST[s.i][1]} 친구가 살아요. 배를 누르면 다시 탑니다.`);
   };
+  // 모닥불이 덮지 않을 자리: 특산물과 X 표시
+  const placed = () => [local, mark].filter(Boolean).map(o => o.g.position);
   const goAboard = () => {
     goOut(); endAct(); dropTower(); closePet(); goal = null; letGo(); stopFishing(); openSheet(false); openMap(false); hush(); friends.leave(); folk.leave(); $('meet').hidden = true; document.body.classList.remove('meeting'); camp.leave(); recenter(); shore = null; ship.crew(true); yaw = 0; pitch = 0.27; snap = true;
     $('restT').textContent = '항해 메뉴'; $('restFishBtn').textContent = '낚시하기'; document.body.classList.remove('rest');
@@ -409,7 +411,7 @@
   act('restFishBtn', () => { if (angler) quitFishing(); else startFishing(); pressed(); });
   for (const [id, p] of [['sitBtn', 'sit'], ['lieBtn', 'lie'], ['guitarBtn', 'guitar']]) act(id, () => { const on = camp.pose === p; stopFishing(); camp.set(on ? 'stand' : p); if (p === 'sit' && !on) faceWater(4); if (p === 'guitar' && !on) Sound.newSong(); pressed(); });
   act('cookBtn', () => openBag('cook'));
-  act('fireBtn', () => { camp.toggleFire([...others().map(o => o.p), ...(local ? [local.g.position] : [])]); pressed(); });
+  act('fireBtn', () => { camp.toggleFire([...others().map(o => o.p), ...placed()]); pressed(); });
 
   // ---------- 구워 먹기 ----------
   let cook = null;
@@ -417,10 +419,10 @@
   const startCook = (kind, key) => {
     if (!shore || inside) return;
     stopFishing(); friends.stop(); endAct(); camp.set('stand');
-    if (!camp.fire) camp.toggleFire([...others().map(o => o.p), ...(local ? [local.g.position] : [])]);
+    if (!camp.fire) camp.toggleFire([...others().map(o => o.p), ...placed()]);
     const f = camp.firePosition;
     // 멀리 피워 둔 불은 곁에 다시 피운다
-    if (Math.hypot(f.x - camp.position.x, f.z - camp.position.z) > 10) { const near = [...others().map(o => o.p), ...(local ? [local.g.position] : [])]; camp.toggleFire(near); camp.toggleFire(near); pressed(); }
+    if (Math.hypot(f.x - camp.position.x, f.z - camp.position.z) > 10) { const near = [...others().map(o => o.p), ...placed()]; camp.toggleFire(near); camp.toggleFire(near); pressed(); }
     go(Interact.approach(f, camp.position, camp.canStand, 1.6), () => {
       if (!camp.fire) return;
       const m = camp.position;
@@ -560,7 +562,7 @@
     return talk.say(key, {
       i, first: hello && !met, again: hello && met, time: Weather.phase(new Date()).name, weather: aim.label, pet: st.pal,
       wear: hats.length ? hats[Math.floor(Math.random() * hats.length)].name : null,
-      bag: ['fish', 'gem', 'local', 'rare'].filter(t => Bag.total(st.bag, t)), ...more,
+      bag: ['fish', 'gem', 'local', 'rare', 'loot'].filter(t => Bag.total(st.bag, t)), ...more,
     });
   };
   const chat = f => {
@@ -1043,6 +1045,12 @@
   };
   $('bagBtn').onclick = () => { $('bagBtn').blur(); openBag('pouch'); };
   for (const b of $('bagTabs').children) b.onclick = () => { bagTab = b.dataset.t; chosen = null; shelfFull = false; drawBag(); };
+  // 보물지도 병을 주우면 낡은 지도가 펼쳐진다. 접기를 누를 때까지 둔다
+  const showMap = text => {
+    const [, title, riddle] = text.match(/^\[(.*?)\]\s*(.*)$/);
+    letGo(); $('tmapT').textContent = title.replace(': ', ' · '); $('tmapB').textContent = riddle; if (!$('tmap').open) $('tmap').showModal();
+  };
+  $('tmapX').onclick = () => $('tmap').close();
   const nameOf = (kind, key) => (kind === 'loot' ? Treasure.NAMES : Specialty.NAMES)[key];
   $('bagGive').onclick = () => {
     if (!chosen) return;
@@ -1341,25 +1349,25 @@
   // 걸어갈 수 있는 평평한 자리. 놓았던 자리(at)가 괜찮으면 그대로 쓴다. 없으면 null.
   const findSpot = (i, at, more) => {
     const away = [...doorsOf(i), Secrets.door(i), ...more].filter(Boolean), from = camp.position;
-    const ground = (x, z) => World.ground(camp.island, x, z), good = (x, z) => Specialty.flat(x, z, ground);
+    const ground = (x, z) => World.ground(camp.island, x, z), good = (x, z) => Specialty.flat(x, z, ground) && !World.lavaAt(camp.island, x, z);
     // 섬에 내릴 때마다 섬 전체에서 새 자리를 고른다. 돌아서라도 걸어갈 수 있는 곳이어야 한다.
-    const reach = q => { let p = { x: from.x, z: from.z }; for (let n = 0; n < 1200; n++) { const w = Rest.walk(p, q, 1 / 30, camp.canStand); if (!w.moving) break; p = { x: w.x, z: w.z, way: w.way }; } return Math.hypot(p.x - q.x, p.z - q.z) < 1; };
+    const reach = q => { let p = { x: from.x, z: from.z }; for (let n = 0; n < 1200; n++) { const w = Rest.walk(p, q, 1 / 30, camp.canStand); if (!w.moving) break; if (World.lavaAt(camp.island, w.x, w.z)) return false; p = { x: w.x, z: w.z, way: w.way }; } return Math.hypot(p.x - q.x, p.z - q.z) < 1; };
     if (!at || !camp.canStand(at.x, at.z) || away.some(p => Math.hypot(at.x - p.x, at.z - p.z) < 2.5)) at = Specialty.spot(camp.island, from, camp.canStand, away, Math.random, good, reach) || at;
     return at && camp.canStand(at.x, at.z) ? at : null;
   };
   // ---------- 보물지도: 묻힌 섬에 X 표시, 파면 상자가 솟는다 ----------
-  let mark = null; // {k: 보물, g: 모형, t0: 판 때}
+  let mark = null, lost = -1; // {k: 보물, g: 모형, t0: 판 때}, lost: 놓을 자리를 못 찾은 섬
   const dropMark = () => { if (mark) { mark.g.removeFromParent(); Specialty.dispose(mark.g); mark = null; } };
   const putMark = (k, g, x, z) => { g.position.set(x, surface(x, z, World.ground(camp.island, x, z)), z); scene.add(g); mark = { k, g, t0: 0 }; };
   const markStep = () => {
-    if (!shore) { dropMark(); return; }
+    if (!shore) { dropMark(); lost = -1; return; }
     if (mark) { if (mark.t0) { const u = clock - mark.t0, prize = mark.g.userData.prize; mark.g.scale.setScalar(Math.min(1, 0.3 + u * 1.4));
       // 보물은 뱃사공에게 가리지 않게 머리 위로 떠올라 돈다
       prize.position.y = 0.92 + Math.max(0, Math.min(1, u - 0.6)) * 2; prize.rotation.y = u * 1.5; prize.scale.setScalar(0.85 + Math.max(0, Math.min(1, u - 0.6)) * 0.35); if (clock - mark.t0 > 8) dropMark(); } return; }
     const i = camp.island.i, k = Treasure.buried(st.bot, st.dug, i);
-    if (k < 0 || camp.perched) return;
+    if (k < 0 || camp.perched || lost === i) return;
     const at = spots['x' + i] = findSpot(i, spots['x' + i], local ? [local.g.position] : []);
-    if (at) putMark(k, Treasure.cross(), at.x, at.z);
+    if (at) putMark(k, Treasure.cross(), at.x, at.z); else lost = i;
   };
   const dig = () => {
     if (!mark || mark.t0) return;
@@ -1764,7 +1772,7 @@
       if (!b.mesh.visible) continue;
       b.mesh.children[0].visible = Math.hypot(b.x - boat.x, b.z - boat.z) < 600; // 먼 병은 빛줄기만 그린다
       const y = World.seaHeight(b.x, b.z, clock, amp); b.mesh.position.y = y - 0.1; b.mesh.rotation.set(Math.sin(clock + b.i) * 0.2, clock * 0.3 + b.i, Math.cos(clock * 0.8 + b.i) * 0.2); b.beam.material.opacity = 0.16 + Math.sin(clock * 2 + b.i) * 0.06;
-      if (playing && Math.hypot(b.x - boat.x, b.z - boat.z) < 7.5) { b.mesh.visible = false; st.bot.push(b.i); note('병 속의 편지', b.text); Sound.pickup(); pop = 1; save(); }
+      if (playing && Math.hypot(b.x - boat.x, b.z - boat.z) < 7.5) { b.mesh.visible = false; st.bot.push(b.i); if (Treasure.MAPS.some(m => m[0] === b.i)) showMap(b.text); else note('병 속의 편지', b.text); Sound.pickup(); pop = 1; save(); }
     }
     if (playing && !st.done && st.isl.length === World.ISLANDS.length && st.bot.length === World.BOTTLES.length) { st.done = true; note('바다를 모두 만났습니다', '바다 위로 풍등이 떠오릅니다. 이제 마음껏 떠다니세요.'); Sound.arrive(); release(); save(); }
     if (lanterns) { const u = lanterns.userData, a = clock - u.t0; u.p.forEach(([x, z, y, v, o], i) => { tmp.position.set(x + Math.sin(a * 0.3 + o) * 4 + a * 0.6, y + a * v, z + Math.cos(a * 0.25 + o) * 4); tmp.updateMatrix(); lanterns.setMatrixAt(i, tmp.matrix); }); lanterns.instanceMatrix.needsUpdate = true; if (a > 170) { scene.remove(lanterns); lanterns = null; } }

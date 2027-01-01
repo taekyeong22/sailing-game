@@ -154,3 +154,9 @@ test('지도가 든 병은 보물지도라고 적혀 있다', () => {
   const text = require('fs').readFileSync(require('path').join(__dirname, '../src/world.js'), 'utf8');
   assert.strictEqual((text.match(/'\[보물지도/g) || []).length, Treasure.MAPS.length);
 });
+
+test('그림을 못 그리는 곳에서도 주머니의 그림 모음은 오류 없이 빈 목록이다', () => {
+  global.THREE = require('../vendor/three.min.js');
+  global.Specialty = require('../src/specialty.js');
+  for (const m of [global.Specialty, require('../src/keepsakes.js'), require('../src/treasure.js')]) assert.deepStrictEqual(m.icons(), []);
+});

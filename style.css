@@ -222,8 +222,8 @@ body:not(.rest) #sheet>div button{min-width:120px}
 #soundBtn svg{width:40px;height:40px}
 #bag{width:min(460px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:16px;border:0;border-radius:10px;background:var(--paper);color:var(--ink);overflow:auto;text-align:center}
 #bag h2{margin:0 0 8px;font-size:22px}
-#bagTabs{display:flex;gap:8px;justify-content:center}
-#bagTabs button{min-height:40px;padding:0 18px;background:#d9c9a0;color:var(--ink)}
+#bagTabs{display:flex;gap:5px;justify-content:center}
+#bagTabs button{min-height:40px;white-space:nowrap;padding:0 9px;background:#d9c9a0;color:var(--ink)}
 #bagTabs button[aria-pressed=true]{background:#0f4152;color:#fff8e8}
 #bagGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
 #bagGrid button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:86px;padding:6px 2px;background:#fff8e6;color:var(--ink);font-size:11px;box-shadow:none;border:2px solid transparent}
@@ -284,3 +284,12 @@ body:not(.rest) #sheet>div button{min-width:120px}
 #fxBox{display:grid;grid-template-columns:1fr 1fr;column-gap:8px;border:0;margin:0;padding:0}
 #mixer #fxBox label{min-height:36px;gap:7px;font-size:15px}
 #mixer #fxBox input{flex:none;width:20px;height:20px}
+
+/* 보물지도: 낡은 종이 */
+#tmap{width:min(340px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto;padding:18px 20px 20px;border:0;border-radius:10px 16px 8px 18px;text-align:center;color:#4a2a10;background:radial-gradient(circle at 30% 20%,#fbeec4,#ecd39a 70%,#d2ac68);box-shadow:inset 0 0 0 3px #a87a3c,0 12px 30px rgba(0,0,0,.45)}
+#tmap::backdrop{background:rgba(8,30,40,.45)}
+#tmap svg{width:100%;max-height:38vh}
+#tmap h2{margin:4px 0 8px;font-size:23px}
+#tmap p{margin:0 0 14px;font-size:18px;line-height:1.55;word-break:keep-all}
+#tmap button{min-height:44px;padding:0 22px;background:#7a4a22;color:#fbeec4}
+@media(max-width:360px){#bagTabs button{padding:0 5px;font-size:13px}}
