@@ -24,8 +24,8 @@ const Bag = (() => {
   const FISH_PRICE = { 고등어: 5, 전갱이: 4, 우럭: 6, 광어: 9, 오징어: 8, 삼치: 12, 참돔: 16, 복어: 18, '낡은 장화': 1, 멸치: 2, 갈치: 11, 도다리: 10, 농어: 12, 방어: 18, 연어: 18,
     문어: 15, 꽃게: 9, 해마: 30, 해파리: 12, 가오리: 24, 참치: 40, 개복치: 60, 고래상어: 150, '황금 잉어': 80 };
   // 상인선은 보물을, 어선은 물고기를, 꽃배는 섬 특산물을 1.5배로 산다
-  const BEST = { gem: 0, fish: 2, local: 3 };
-  const price = (kind, key, ship) => Math.ceil((kind === 'gem' ? 30 : kind === 'local' ? 12 : FISH_PRICE[key] || 3) * (BEST[kind] === ship ? 1.5 : 1));
+  const BEST = { gem: 0, fish: 2, local: 3, rare: 3 };
+  const price = (kind, key, ship) => Math.ceil((kind === 'gem' ? 30 : kind === 'local' ? 12 : kind === 'rare' ? 15 : FISH_PRICE[key] || 3) * (BEST[kind] === ship ? 1.5 : 1));
   // 하나를 판다
   const sell = (purse, kind, key, ship) => {
     const bag = give(purse.bag, kind, key);
@@ -65,10 +65,14 @@ const Bag = (() => {
       for (const [n, f] of Object.entries(fish)) if (count(f.n)) bag.fish[n] = count(f.n);
       for (const i of gem) { bag.gem[i] = 1; back[i] = later(now, rnd); }
     }
-    return { bag, back, grow, ...shop(s) };
+    return { bag, back, grow, ...shop(s), deco: shelf(s && s.deco, bag) };
   };
+  // 답례 선물은 배에 DECO 개까지 올린다. 가진 것만, 다 팔면 내려간다
+  const DECO = 3;
+  const shelf = (deco, bag) => [...new Set(Array.isArray(deco) ? deco : [])].filter(i => bag.rare[i] > 0).slice(0, DECO);
+  const decorate = (deco, bag, i) => (deco.includes(i) ? deco.filter(d => d !== i) : shelf([...deco, i], bag));
   const empty = () => ({ fish: {}, gem: none(), local: none(), rare: none() });
-  // 한 섬 주민에게 REPAY 번 선물할 때마다 그 섬의 반짝 특산물을 답례로 받는다
+  // 한 섬 주민에게 REPAY 번 선물할 때마다 그 섬의 답례 선물(bag.rare, keepsakes.js)을 받는다
   const REPAY = 3;
   const repay = (bag, given, i) => {
     const n = count(given[i]) + 1, back = n % REPAY === 0;
@@ -115,6 +119,6 @@ const Bag = (() => {
     if (key === '낡은 장화') return '장화라니… 화분으로 써야겠어요. 고마워요 😄';
     return `싱싱한 ${key}${ne(key)}! 오늘 저녁은 든든하겠어요. 고마워요 💛`;
   };
-  return { MIN, MAX, GROW_MIN, GROW_MAX, gather, ITEMS, item, price, sell, buy, toggle, load, empty, total, addFish, give, ready, pick, thanks, REPAY, repay, gifts };
+  return { MIN, MAX, GROW_MIN, GROW_MAX, gather, ITEMS, item, price, sell, buy, toggle, load, empty, total, addFish, give, ready, pick, thanks, REPAY, repay, gifts, DECO, shelf, decorate };
 })();
 if (typeof module !== 'undefined') module.exports = Bag;

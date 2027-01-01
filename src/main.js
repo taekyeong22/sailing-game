@@ -5,7 +5,7 @@
 
   // ---------- 저장 ----------
   const boat = { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 };
-  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), given: {}, back: {}, grow: {}, coin: 0, own: [], wear: [], bond: {}, giftAt: {}, vol: { ...Sound.BASE }, sound: true, fx: {}, done: false };
+  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), given: {}, back: {}, grow: {}, coin: 0, own: [], wear: [], deco: [], bond: {}, giftAt: {}, vol: { ...Sound.BASE }, sound: true, fx: {}, done: false };
   let hasSave = false;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -972,7 +972,7 @@
   // ---------- 주머니, 선물, 거래 ----------
   const pouch = $('bag');
   // mode: pouch(주머니) | gift(주민에게 선물) | shop(배와 거래)
-  let mode = 'pouch', bagTab = 'sell', chosen = null, taker = null, port = 0;
+  let mode = 'pouch', bagTab = 'sell', chosen = null, taker = null, port = 0, shelfFull = false;
   const TABS = { cook: [['fish', '물고기'], ['local', '특산물']], pouch: [['sell', '팔 것'], ['local', '특산물'], ['own', '산 것']], gift: [['fish', '물고기'], ['gem', '보물'], ['local', '특산물']], shop: [['sell', '팔기'], ['buy', '사기']], feed: [['fish', '물고기']] };
   const fishCells = () => Fishing.FISH.filter(([n]) => st.bag.fish[n]).map(([n]) => ({ kind: 'fish', key: n, name: n, svg: Journal.fishSvg(n), n: st.bag.fish[n] }));
   const gemCells = () => st.bag.gem.map((n, i) => ({ kind: 'gem', key: i, name: Secrets.ITEMS[i][0], svg: Secrets.icon(i), n })).filter(o => o.n);
@@ -983,10 +983,10 @@
   const bagItems = () => mode === 'cook' ? cookCells(bagTab) : mode === 'feed' ? fishCells().filter(o => o.key !== '낡은 장화') : bagTab === 'fish' ? fishCells() : bagTab === 'gem' ? gemCells() : bagTab === 'local' ? [...localCells(), ...(mode === 'pouch' ? rareCells() : [])]
     : bagTab === 'own' ? Bag.ITEMS.filter(o => st.own.includes(o.id)).map(o => ({ ...itemCell(o, st.wear.includes(o.id) ? '착용 중' : o.who), on: st.wear.includes(o.id) }))
     : bagTab === 'buy' ? Bag.ITEMS.filter(o => o.ship === port).map(o => ({ ...itemCell(o, st.own.includes(o.id) ? '샀어요' : `🐚 ${o.price}`), off: st.own.includes(o.id) }))
-    : [...fishCells(), ...gemCells(), ...localCells()].map(o => (mode === 'shop' ? { ...o, sub: `🐚 ${Bag.price(o.kind, o.key, port)}` } : o));
-  const rareCells = () => st.bag.rare.map((n, i) => ({ kind: 'rare', key: i, n })).filter(o => o.n).map(o => ({ ...o, name: `반짝 ${Specialty.NAMES[o.key]}`, svg: `<img src="${Specialty.rareIcons()[o.key] || ''}" alt="">` }));
+    : [...fishCells(), ...gemCells(), ...localCells(), ...rareCells()].map(o => (mode === 'shop' ? { ...o, sub: `🐚 ${Bag.price(o.kind, o.key, port)}${o.kind === 'rare' && st.deco.includes(o.key) ? ' · 장식 중' : ''}` } : o));
+  const rareCells = () => st.bag.rare.map((n, i) => ({ kind: 'rare', key: i, n })).filter(o => o.n).map(o => ({ ...o, name: Keepsakes.NAMES[o.key], svg: `<img src="${Keepsakes.icons()[o.key] || ''}" alt="">`, ...(mode === 'pouch' ? { on: st.deco.includes(o.key), sub: st.deco.includes(o.key) ? '장식 중' : '' } : {}) }));
   const goods = () => Bag.total(st.bag, 'fish') + Bag.total(st.bag, 'gem') + Bag.total(st.bag, 'local');
-  const count2 = t => t === 'own' ? st.own.length : t === 'buy' ? '' : t === 'sell' ? goods() : Bag.total(st.bag, t) + (t === 'local' && mode === 'pouch' ? Bag.total(st.bag, 'rare') : 0);
+  const count2 = t => t === 'own' ? st.own.length : t === 'buy' ? '' : t === 'sell' ? goods() + Bag.total(st.bag, 'rare') : Bag.total(st.bag, t) + (t === 'local' && mode === 'pouch' ? Bag.total(st.bag, 'rare') : 0);
   let drawn = null; // 그릴 때의 주머니와 동전
   const drawBag = () => {
     drawn = [st.bag, st.coin];
@@ -999,10 +999,10 @@
       b.innerHTML = o.svg; label.textContent = o.name; b.append(label);
       if (o.sub) { const t = document.createElement('span'); t.textContent = o.sub; b.append(t); }
       if (o.n) { const num = document.createElement('b'); num.textContent = o.n; b.append(num); }
-      const act = mode === 'cook' || mode === 'gift' || mode === 'feed' || mode === 'shop' || o.kind === 'item';
+      const act = mode === 'cook' || mode === 'gift' || mode === 'feed' || mode === 'shop' || o.kind === 'item' || (o.kind === 'rare' && bagTab === 'local');
       b.disabled = !act || !!o.off; b.setAttribute('aria-pressed', !!(o.on || chosen === `${o.kind}:${o.key}`));
       b.onclick = () => {
-        if (mode === 'pouch') { st.wear = Bag.toggle(st.own, st.wear, o.key); redress(); save(); }
+        if (mode === 'pouch') { if (o.kind === 'rare') { shelfFull = st.deco.length >= Bag.DECO && !st.deco.includes(o.key); st.deco = Bag.decorate(st.deco, st.bag, o.key); } else st.wear = Bag.toggle(st.own, st.wear, o.key); redress(); save(); }
         else chosen = `${o.kind}:${o.key}`;
         drawBag();
       };
@@ -1012,7 +1012,7 @@
     if (mode === 'cook') { tip = items.length ? '' : '구워 먹을 것이 없어요. 낚시하거나 특산물을 주워 보세요.'; if (pick) label = `${pick.name} 구워 먹기`; }
     else if (mode === 'feed') { tip = items.length ? '' : '줄 물고기가 없어요. 낚시해 보세요.'; if (pick) label = `${pick.name} 1마리 주기`; }
     else if (!items.length) tip = bagTab === 'own' ? '아직 산 것이 없어요. 바다에서 배를 만나 보세요.' : bagTab === 'gem' ? '아직 보물이 없어요. 비밀 공간을 찾아보세요.' : bagTab === 'local' ? '아직 특산물이 없어요. 섬에서 반짝이는 것을 찾아보세요.' : bagTab === 'fish' ? '아직 물고기가 없어요. 낚시해 보세요.' : '아직 팔 것이 없어요. 낚시하거나 보물을 찾아보세요.';
-    else if (mode === 'pouch') tip = bagTab === 'own' ? '누르면 착용하고, 다시 누르면 벗어요.' : '물고기, 보물, 특산물은 바다의 배에 팔거나 주민에게 선물해요.';
+    else if (mode === 'pouch') tip = bagTab === 'own' ? '누르면 착용하고, 다시 누르면 벗어요.' : bagTab === 'local' && shelfFull ? `배에는 ${Bag.DECO}개까지예요. 하나를 먼저 내려 주세요.` : bagTab === 'local' && Bag.total(st.bag, 'rare') ? `답례 선물은 누르면 배에 올리고, 다시 누르면 내려요. ${Bag.DECO}개까지예요.` : '물고기, 보물, 특산물은 바다의 배에 팔거나 주민에게 선물해요.';
     else if (mode === 'shop') {
       tip = bagTab === 'buy' ? '산 물건은 주머니의 산 것에서 착용해요.' : port === 0 ? '상인선은 보물을 후하게 쳐줘요.' : port === 2 ? '어선은 물고기를 후하게 쳐줘요.' : port === 3 ? '꽃배는 특산물을 후하게 쳐줘요.' : '';
       if (pick && pick.kind === 'item') { const o = Bag.item(pick.key); can = st.coin >= o.price; label = `${o.name} 사기 (−${o.price})`; if (!can) tip = `조개 동전이 ${o.price - st.coin}개 모자라요.`; }
@@ -1023,7 +1023,7 @@
   };
   const openBag = (m, extra) => {
     letGo(); openSheet(false); openMap(false); openMixer(false);
-    mode = m; chosen = null; taker = m === 'gift' ? extra : null; if (m === 'shop') port = extra;
+    mode = m; chosen = null; shelfFull = false; taker = m === 'gift' ? extra : null; if (m === 'shop') port = extra;
     bagTab = TABS[m][0][0];
     if (m === 'cook' && !cookCells('fish').length && cookCells('local').length) bagTab = 'local';
     if (m === 'gift') bagTab = (TABS[m].find(([t]) => Bag.total(st.bag, t)) || TABS[m][0])[0];
@@ -1037,17 +1037,17 @@
     sayButton('🎁 선물하기', () => openBag('gift', reply)); wait();
   };
   $('bagBtn').onclick = () => { $('bagBtn').blur(); openBag('pouch'); };
-  for (const b of $('bagTabs').children) b.onclick = () => { bagTab = b.dataset.t; chosen = null; drawBag(); };
+  for (const b of $('bagTabs').children) b.onclick = () => { bagTab = b.dataset.t; chosen = null; shelfFull = false; drawBag(); };
   $('bagGive').onclick = () => {
     if (!chosen) return;
-    const [kind, raw] = chosen.split(':'), key = kind === 'gem' || kind === 'local' ? +raw : raw;
+    const [kind, raw] = chosen.split(':'), key = kind === 'gem' || kind === 'local' || kind === 'rare' ? +raw : raw;
     if (mode === 'gift') {
       const next = Bag.give(st.bag, kind, key), reply = taker;
       if (!next || !reply) return;
       const i = camp.island.i, got = Bag.repay(next, st.given, i);
       st.bag = got.bag; st.given = got.given; save(); pouch.close(); Sound.pickup();
-      reply(got.back ? `${Bag.thanks(kind, key, Specialty.NAMES[key])} 늘 고마워서 준비했어요. 🎁 반짝 ${Specialty.NAMES[i]}, 받아 주세요!` : Bag.thanks(kind, key, Specialty.NAMES[key]));
-      if (got.back) { note(`반짝 ${Specialty.NAMES[i]}${Animals.eul(Specialty.NAMES[i])} 받았어요`, '주머니의 특산물에 담았어요.'); Sound.arrive(); }
+      reply(got.back ? `${Bag.thanks(kind, key, Specialty.NAMES[key])} 늘 고마워서 준비했어요. 🎁 ${Keepsakes.NAMES[i]}, 받아 주세요!` : Bag.thanks(kind, key, Specialty.NAMES[key]));
+      if (got.back) { note(`${Keepsakes.NAMES[i]}${Animals.eul(Keepsakes.NAMES[i])} 받았어요`, '주머니의 특산물에서 누르면 배에 장식해요.'); Sound.arrive(); }
       return;
     }
     if (mode === 'cook') { pouch.close(); startCook(kind, key); return; }
@@ -1059,6 +1059,7 @@
     const next = kind === 'item' ? Bag.buy(st, key) : Bag.sell(st, kind, key, port);
     if (!next) return;
     Object.assign(st, next);
+    if (kind === 'rare') { st.deco = Bag.shelf(st.deco, st.bag); redress(); } // 다 판 선물은 배에서 내린다
     if (kind === 'item' || !st.bag[kind][key]) chosen = null;
     save(); Sound.pickup(); drawBag();
   };
@@ -1070,7 +1071,7 @@
   const sea2 = Ships.plan();
   let other = null, dressed = null;
   // 꾸미기: 사람(배와 섬의 뱃사공), 내 배, 함께 다니는 동물
-  const redress = () => { Ships.dressBoat(ship.root, st.wear); Ships.dressMan(scene, st.wear); dressed = null; };
+  const redress = () => { Ships.dressBoat(ship.root, st.wear, st.deco); Ships.dressMan(scene, st.wear); dressed = null; };
   const redressPet = () => { const p = friends.pal; if (p && p !== dressed) Ships.dressPet(p, friends.palIndex, st.wear); dressed = p; };
   const unship = () => {
     if (!other) return;
@@ -1583,7 +1584,7 @@
   let sure = 0;
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
-    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.given = {}; st.bag = Bag.empty(); st.back = {}; st.grow = {}; st.coin = 0; st.own = []; st.wear = []; st.bond = {}; st.giftAt = {}; redress(); sea2.reset(); unship(); choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
+    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.given = {}; st.bag = Bag.empty(); st.back = {}; st.grow = {}; st.coin = 0; st.own = []; st.wear = []; st.deco = []; st.bond = {}; st.giftAt = {}; redress(); sea2.reset(); unship(); choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
     bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } save(); book.close();
   };
 

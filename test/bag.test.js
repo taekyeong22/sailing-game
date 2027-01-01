@@ -81,7 +81,7 @@ test('섬이 16곳이던 저장의 보물은 그대로이고 새 섬 자리는 �
   assert.deepStrictEqual([bag.gem[0], bag.gem[1], bag.gem[16], bag.gem[23], bag.gem.length], [1, 2, 0, 0, 32]);
 });
 
-test('한 섬에 세 번 선물할 때마다 반짝 특산물을 답례로 받고, 저장에서 되읽는다', () => {
+test('한 섬에 세 번 선물할 때마다 답례 선물을 받고, 저장에서 되읽는다', () => {
   let s = { bag: Bag.empty(), given: {} };
   const backs = [];
   for (let k = 0; k < 6; k++) { s = Bag.repay(s.bag, s.given, 2); backs.push(s.back); }
@@ -91,4 +91,33 @@ test('한 섬에 세 번 선물할 때마다 반짝 특산물을 답례로 받�
   assert.strictEqual(Bag.load({ bag: s.bag }, { fish: {}, gem: [], names: [], now: 0 }).bag.rare[2], 2);
   assert.deepStrictEqual(Bag.gifts({ given: { 2: 6, 99: 1, x: 2 } }), { 2: 6 });
   assert.strictEqual(Bag.load({ bag: { fish: {} } }, { fish: {}, gem: [], names: [], now: 0 }).bag.rare.length, 32); // 예전 저장
+});
+
+test('답례 선물은 특산물보다 조금 비싸게 팔고, 꽃배는 1.5배로 산다', () => {
+  assert.strictEqual(Bag.price('rare', 0, 0), 15);
+  assert.strictEqual(Bag.price('rare', 0, 3), 23);
+  const bag = { ...Bag.empty() };
+  bag.rare = bag.rare.map((_, i) => (i === 4 ? 1 : 0));
+  const sold = Bag.sell({ bag, coin: 0 }, 'rare', 4, 0);
+  assert.deepStrictEqual([sold.coin, sold.bag.rare[4]], [15, 0]);
+  assert.deepStrictEqual(Bag.shelf([4], sold.bag), []); // 다 팔면 배에서 내려간다
+});
+
+test('답례 선물은 가진 것만 배에 3개까지 올리고, 저장에서 되읽는다', () => {
+  const bag = Bag.empty();
+  bag.rare = bag.rare.map((_, i) => (i < 4 ? 1 : 0));
+  let deco = [];
+  for (const i of [0, 1, 2, 3, 9]) deco = Bag.decorate(deco, bag, i);
+  assert.deepStrictEqual(deco, [0, 1, 2]);
+  assert.deepStrictEqual(Bag.decorate(deco, bag, 1), [0, 2]);
+  const s = Bag.load({ bag, deco: [2, 2, 9, 'x', 0] }, { fish: {}, gem: [], names: [], now: 0 });
+  assert.deepStrictEqual(s.deco, [2, 0]);
+  assert.deepStrictEqual(Bag.load({ bag }, { fish: {}, gem: [], names: [], now: 0 }).deco, []); // 예전 저장
+});
+
+test('답례 선물은 섬마다 이름과 모형이 다르다', () => {
+  global.THREE = require('../vendor/three.min.js');
+  const Keepsakes = require('../src/keepsakes.js');
+  assert.strictEqual(new Set(Keepsakes.NAMES).size, 32);
+  for (let i = 0; i < 32; i++) assert.ok(Keepsakes.model(i).children.length, Keepsakes.NAMES[i]);
 });

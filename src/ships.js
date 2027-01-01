@@ -209,7 +209,7 @@ const Ships = (() => {
     }
   };
   // 내 배: cloth(돛), flag(깃발)는 boat.js 가 알려 준다
-  const dressBoat = (root, worn) => {
+  const dressBoat = (root, worn, deco = []) => {
     clear(root.children.filter(o => o.userData.deco === 'boat'));
     const { cloth, flag, skins } = root.userData, has = id => worn.includes(id);
     const dyed = has('blueSail') ? [['#2f6fb8', '#285f9f'], 0x123a66] : has('pinkSail') ? [['#ffb7c9', '#f7a3b9'], 0x8a4a5c] : null;
@@ -235,6 +235,8 @@ const Ships = (() => {
     if (has('palmPot')) { const p = group(g, 0, 0, 0.2); cyl(p, 0.34, 0.24, 0.55, 0xc8643c, 1.05, 0.95, 0.1); for (let i = 0; i < 5; i++) cyl(p, 0.08, 0.1, 0.34, 0x8a6a3a, 1.05 + i * 0.025, 1.3 + i * 0.3, 0.1); for (let i = 0; i < 7; i++) { const a = i * 0.898; add(p, new THREE.SphereGeometry(0.2, 8, 6), i % 2 ? 0x3a9a3a : 0x55b044, 1.16 + Math.cos(a) * 0.45, 2.72, 0.1 + Math.sin(a) * 0.45, o => { o.scale.set(2.9, 0.3, 1); o.rotation.y = -a; o.rotation.z = -0.35; }); } for (let i = 0; i < 3; i++) ball(p, 0.13, 0x7a4a2a, 1.16 + Math.cos(i * 2.1) * 0.14, 2.55, 0.1 + Math.sin(i * 2.1) * 0.14); }
     if (has('drum')) { const d = group(g, 0, 0, 0.45); cyl(d, 0.6, 0.6, 0.75, 0xc8382e, 0.95, 1.15, -0.2, null, 18); for (const y of [1.52, 0.78]) { cyl(d, 0.63, 0.63, 0.08, 0xf0c040, 0.95, y, -0.2, null, 18); } cyl(d, 0.55, 0.55, 0.06, 0xf4ead4, 0.95, 1.57, -0.2, null, 18); for (let i = 0; i < 10; i++) box(d, 0.035, 0.75, 0.035, 0xf7f1e3, 0.95 + Math.cos(i * 0.628) * 0.61, 1.15, -0.2 + Math.sin(i * 0.628) * 0.61, o => { o.rotation.z = i % 2 ? 0.35 : -0.35; }); for (const k of [1, -1]) { cyl(d, 0.03, 0.03, 0.8, 0xc99159, 0.95 + k * 0.1, 1.65, -0.2, o => { o.rotation.set(Math.PI / 2, 0, k * 0.5); }, 5); } }
     if (has('balloons')) [0xe83a3a, 0x2aa0e0, 0xffd030, 0x4ac060, 0xf06ab0].forEach((c, i) => { const x = 1.6 + Math.cos(i * 1.7) * 0.5, y = 3.4 + (i % 3) * 0.45, z = -3.4 + Math.sin(i * 1.7) * 0.5; add(g, new THREE.SphereGeometry(0.36, 14, 10), c, x, y, z, o => { o.scale.y = 1.25; }); const dx = x - 1.5, dy = y - 0.45 - 1.3, dz = z + 3.4, len = Math.hypot(dx, dy, dz); add(g, new THREE.CylinderGeometry(0.012, 0.012, len, 3), 0xf7f1e3, 1.5 + dx / 2, 1.3 + dy / 2, -3.4 + dz / 2, o => { o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize()); }); });
+    // 답례 선물: 가운데 판 위에, 뒤에서 보는 눈을 향해. 첫 것은 뱃사공에게 가리지 않게 옆자리부터
+    deco.forEach((i, n) => { const m = Keepsakes.model(i); m.scale.setScalar(0.95); m.position.set([1.15, -1.15, 0][n], 0.93, -0.72); m.rotation.y = Math.PI; g.add(m); });
     if (g.children.length) { const b = bake(g); b.userData.deco = 'boat'; root.add(b); }
   };
   // 동물마다 [머리 위 높이, 머리 앞뒤, 목 높이, 목 앞뒤, 눈 높이, 눈 앞뒤, 눈 간격, 목 굵기]
