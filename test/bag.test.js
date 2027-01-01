@@ -121,3 +121,36 @@ test('답례 선물은 섬마다 이름과 모형이 다르다', () => {
   assert.strictEqual(new Set(Keepsakes.NAMES).size, 32);
   for (let i = 0; i < 32; i++) assert.ok(Keepsakes.model(i).children.length, Keepsakes.NAMES[i]);
 });
+
+test('지도를 주운 섬에만 보물이 묻혀 있고, 파고 나면 없어진다', () => {
+  const Treasure = require('../src/treasure.js');
+  assert.deepStrictEqual([Treasure.NAMES.length, Treasure.MAPS.length, new Set(Treasure.MAPS.map(m => m[1])).size], [9, 9, 9]);
+  assert.strictEqual(Treasure.buried([], [], 5), -1); // 지도를 줍기 전
+  assert.strictEqual(Treasure.buried([91], [], 5), 1);
+  assert.strictEqual(Treasure.buried([91], [], 6), -1);
+  assert.strictEqual(Treasure.buried([91], [1], 5), -1);
+  assert.deepStrictEqual(Treasure.clean([1, 1, 99, 'x', 8]), [1, 8]);
+  global.THREE = require('../vendor/three.min.js');
+  for (let i = 0; i < 9; i++) assert.ok(Treasure.model(i).children.length && Treasure.chest(i).children.length, Treasure.NAMES[i]);
+  assert.ok(Treasure.cross().children.length);
+});
+
+test('지도의 보물은 40개(상인선 60개)에 팔고, 답례 선물과 합쳐 3개까지 전시한다', () => {
+  assert.deepStrictEqual([Bag.price('loot', 0, 1), Bag.price('loot', 0, 0)], [40, 60]);
+  const bag = Bag.empty();
+  bag.loot[2] = 1; bag.rare[0] = 1; bag.rare[1] = 1; bag.rare[3] = 1;
+  let deco = [];
+  for (const d of [34, 0, 1, 3]) deco = Bag.decorate(deco, bag, d);
+  assert.deepStrictEqual(deco, [34, 0, 1]);
+  const sold = Bag.sell({ bag, coin: 0 }, 'loot', 2, 1);
+  assert.deepStrictEqual([sold.coin, Bag.shelf(deco, sold.bag)], [40, [0, 1]]);
+  const s = Bag.load({ bag, deco }, { fish: {}, gem: [], names: [], now: 0 });
+  assert.deepStrictEqual([s.bag.loot[2], s.deco], [1, [34, 0, 1]]);
+  assert.strictEqual(Bag.load({ bag: { fish: {} } }, { fish: {}, gem: [], names: [], now: 0 }).bag.loot.length, 9); // 예전 저장
+});
+
+test('지도가 든 병은 보물지도라고 적혀 있다', () => {
+  const Treasure = require('../src/treasure.js');
+  const text = require('fs').readFileSync(require('path').join(__dirname, '../src/world.js'), 'utf8');
+  assert.strictEqual((text.match(/'\[보물지도/g) || []).length, Treasure.MAPS.length);
+});

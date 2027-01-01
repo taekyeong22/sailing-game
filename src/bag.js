@@ -1,6 +1,6 @@
 // 주머니: 가진 물고기, 보물, 섬 특산물의 갯수, 선물, 주운 것이 다시 생기는 시간
 const Bag = (() => {
-  const GEMS = 32, MIN = 10 * 60e3, MAX = 30 * 60e3, GROW_MIN = 5 * 60e3, GROW_MAX = 20 * 60e3;
+  const GEMS = 32, LOOTS = 9, MIN = 10 * 60e3, MAX = 30 * 60e3, GROW_MIN = 5 * 60e3, GROW_MAX = 20 * 60e3;
   // 배에서 파는 물건. ship: 상인선 0, 해적선 1, 어선 2, 꽃배 3, 서커스배 4, 과일배 5, 찻배 6, 악단배 7. 같은 slot 은 하나만 착용한다.
   const ITEMS = [
     ['scarf', '비단 목도리', '🧣', 0, 'neck', 60, '뱃사공'], ['lantern', '청사초롱', '🏮', 0, 'light', 80, '배'], ['bell', '방울 목걸이', '🔔', 0, 'petNeck', 50, '동물'],
@@ -24,8 +24,8 @@ const Bag = (() => {
   const FISH_PRICE = { 고등어: 5, 전갱이: 4, 우럭: 6, 광어: 9, 오징어: 8, 삼치: 12, 참돔: 16, 복어: 18, '낡은 장화': 1, 멸치: 2, 갈치: 11, 도다리: 10, 농어: 12, 방어: 18, 연어: 18,
     문어: 15, 꽃게: 9, 해마: 30, 해파리: 12, 가오리: 24, 참치: 40, 개복치: 60, 고래상어: 150, '황금 잉어': 80 };
   // 상인선은 보물을, 어선은 물고기를, 꽃배는 섬 특산물을 1.5배로 산다
-  const BEST = { gem: 0, fish: 2, local: 3, rare: 3 };
-  const price = (kind, key, ship) => Math.ceil((kind === 'gem' ? 30 : kind === 'local' ? 12 : kind === 'rare' ? 15 : FISH_PRICE[key] || 3) * (BEST[kind] === ship ? 1.5 : 1));
+  const BEST = { gem: 0, fish: 2, local: 3, rare: 3, loot: 0 };
+  const price = (kind, key, ship) => Math.ceil((kind === 'gem' ? 30 : kind === 'local' ? 12 : kind === 'rare' ? 15 : kind === 'loot' ? 40 : FISH_PRICE[key] || 3) * (BEST[kind] === ship ? 1.5 : 1));
   // 하나를 판다
   const sell = (purse, kind, key, ship) => {
     const bag = give(purse.bag, kind, key);
@@ -58,6 +58,7 @@ const Bag = (() => {
       bag.gem = bag.gem.map((_, i) => count(s.bag.gem && s.bag.gem[i]));
       bag.local = bag.local.map((_, i) => count(s.bag.local && s.bag.local[i]));
       bag.rare = bag.rare.map((_, i) => count(s.bag.rare && s.bag.rare[i]));
+      bag.loot = bag.loot.map((_, i) => count(s.bag.loot && s.bag.loot[i]));
       for (const [i, t] of Object.entries(s.grow || {})) if (+i >= 0 && +i < GEMS && Number.isFinite(t)) grow[i] = Math.min(t, now + GROW_MAX);
       // 시계를 앞당겼다 되돌려도 30분보다 오래 기다리지 않는다
       for (const [i, t] of Object.entries(s.back || {})) if (+i >= 0 && +i < GEMS && Number.isFinite(t)) back[i] = Math.min(t, now + MAX);
@@ -67,11 +68,12 @@ const Bag = (() => {
     }
     return { bag, back, grow, ...shop(s), deco: shelf(s && s.deco, bag) };
   };
-  // 답례 선물은 배에 DECO 개까지 올린다. 가진 것만, 다 팔면 내려간다
+  // 답례 선물과 지도의 보물은 배에 합쳐서 DECO 개까지 올린다. 가진 것만, 다 팔면 내려간다.
+  // 번호 0~31 은 답례 선물, GEMS 부터는 보물
   const DECO = 3;
-  const shelf = (deco, bag) => [...new Set(Array.isArray(deco) ? deco : [])].filter(i => bag.rare[i] > 0).slice(0, DECO);
+  const shelf = (deco, bag) => [...new Set(Array.isArray(deco) ? deco : [])].filter(i => (i >= GEMS ? bag.loot[i - GEMS] : bag.rare[i]) > 0).slice(0, DECO);
   const decorate = (deco, bag, i) => (deco.includes(i) ? deco.filter(d => d !== i) : shelf([...deco, i], bag));
-  const empty = () => ({ fish: {}, gem: none(), local: none(), rare: none() });
+  const empty = () => ({ fish: {}, gem: none(), local: none(), rare: none(), loot: Array(LOOTS).fill(0) }); // loot: 보물지도의 보물 (treasure.js)
   // 한 섬 주민에게 REPAY 번 선물할 때마다 그 섬의 답례 선물(bag.rare, keepsakes.js)을 받는다
   const REPAY = 3;
   const repay = (bag, given, i) => {
@@ -115,10 +117,11 @@ const Bag = (() => {
   const ne = word => { const c = word.charCodeAt(word.length - 1) - 0xac00; return c >= 0 && c % 28 ? '이네' : '네'; };
   const thanks = (kind, key, name) => {
     if (kind === 'local') return `이 귀한 ${name}! 고마워요, 소중히 받을게요 💛`;
+    if (kind === 'loot') return `이렇게 귀한 ${name}! 정말 받아도 돼요? 고마워요 💛`;
     if (kind === 'gem') return `${GEM_THANKS[key]} 고마워요 💛`;
     if (key === '낡은 장화') return '장화라니… 화분으로 써야겠어요. 고마워요 😄';
     return `싱싱한 ${key}${ne(key)}! 오늘 저녁은 든든하겠어요. 고마워요 💛`;
   };
-  return { MIN, MAX, GROW_MIN, GROW_MAX, gather, ITEMS, item, price, sell, buy, toggle, load, empty, total, addFish, give, ready, pick, thanks, REPAY, repay, gifts, DECO, shelf, decorate };
+  return { MIN, MAX, GROW_MIN, GROW_MAX, gather, ITEMS, item, price, sell, buy, toggle, load, empty, total, addFish, give, ready, pick, thanks, REPAY, repay, gifts, DECO, GEMS, shelf, decorate };
 })();
 if (typeof module !== 'undefined') module.exports = Bag;

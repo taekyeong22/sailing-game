@@ -6,9 +6,9 @@ global.Sim = require('../src/sim.js');
 global.Newlands = require('../src/newlands.js');
 const World = new Function(fs.readFileSync(`${__dirname}/../src/world.js`, 'utf8') + ';return World;')();
 
-test('섬 32곳과 유리병 91통', () => {
+test('섬 32곳과 유리병 99통', () => {
   assert.strictEqual(World.ISLANDS.length, 32);
-  assert.strictEqual(World.BOTTLES.length, 91);
+  assert.strictEqual(World.BOTTLES.length, 99);
   assert.strictEqual(new Set(World.ISLANDS.map(s => s.name)).size, 32);
 });
 test('섬끼리 겹치지 않고 바다 안에 있다', () => {

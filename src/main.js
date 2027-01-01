@@ -5,7 +5,7 @@
 
   // ---------- 저장 ----------
   const boat = { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 };
-  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), given: {}, back: {}, grow: {}, coin: 0, own: [], wear: [], deco: [], bond: {}, giftAt: {}, vol: { ...Sound.BASE }, sound: true, fx: {}, done: false };
+  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), given: {}, back: {}, grow: {}, coin: 0, own: [], wear: [], deco: [], dug: [], bond: {}, giftAt: {}, vol: { ...Sound.BASE }, sound: true, fx: {}, done: false };
   let hasSave = false;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -18,6 +18,7 @@
       Object.assign(st, Animals.clean(s.pals, s.pal));
       st.visit = Villagers.visited(s.visit, st.isl);
       st.gem = Secrets.clean(s.gem);
+      st.dug = Treasure.clean(s.dug);
       st.given = Bag.gifts(s);
       Object.assign(st, Bag.load(s, { fish: st.fish, gem: st.gem, names: Fishing.FISH.map(f => f[0]), now: Date.now() }));
       Object.assign(st, Play.load(s, Animals.LIST.length, Date.now()));
@@ -973,36 +974,40 @@
   const pouch = $('bag');
   // mode: pouch(주머니) | gift(주민에게 선물) | shop(배와 거래)
   let mode = 'pouch', bagTab = 'sell', chosen = null, taker = null, port = 0, shelfFull = false;
-  const TABS = { cook: [['fish', '물고기'], ['local', '특산물']], pouch: [['sell', '팔 것'], ['local', '특산물'], ['own', '산 것']], gift: [['fish', '물고기'], ['gem', '보물'], ['local', '특산물']], shop: [['sell', '팔기'], ['buy', '사기']], feed: [['fish', '물고기']] };
+  const TABS = { cook: [['fish', '물고기'], ['local', '특산물']], pouch: [['sell', '팔 것'], ['local', '특산물'], ['own', '산 것'], ['gem', '보물']], gift: [['fish', '물고기'], ['gem', '보물'], ['local', '특산물']], shop: [['sell', '팔기'], ['buy', '사기']], feed: [['fish', '물고기']] };
   const fishCells = () => Fishing.FISH.filter(([n]) => st.bag.fish[n]).map(([n]) => ({ kind: 'fish', key: n, name: n, svg: Journal.fishSvg(n), n: st.bag.fish[n] }));
   const gemCells = () => st.bag.gem.map((n, i) => ({ kind: 'gem', key: i, name: Secrets.ITEMS[i][0], svg: Secrets.icon(i), n })).filter(o => o.n);
   const localCells = () => st.bag.local.map((n, i) => ({ kind: 'local', key: i, n })).filter(o => o.n).map(o => ({ ...o, name: Specialty.NAMES[o.key], svg: `<img src="${Specialty.icons()[o.key] || ''}" alt="">` }));
+  // 지도의 보물. 주머니에서는 눌러서 배에 전시한다
+  const lootCells = () => st.bag.loot.map((n, i) => ({ kind: 'loot', key: i, n })).filter(o => o.n).map(o => ({ ...o, name: Treasure.NAMES[o.key], svg: `<img src="${Treasure.icons()[o.key] || ''}" alt="">`, ...(mode === 'pouch' ? { on: st.deco.includes(Bag.GEMS + o.key), sub: st.deco.includes(Bag.GEMS + o.key) ? '장식 중' : '' } : {}) }));
+  const total = t => Bag.total(st.bag, t) + (t === 'gem' ? Bag.total(st.bag, 'loot') : 0);
+  const shelfKey = (kind, key) => (kind === 'loot' ? Bag.GEMS + key : key);
   const itemCell = (o, sub) => ({ kind: 'item', key: o.id, name: o.name, svg: `<i>${o.icon}</i>`, sub });
   const RAW = [1, 6, 8, 15, 22]; // 구울 수 없는 특산물: 솔방울, 소라껍데기, 눈꽃빙수, 옛 동전, 양피지
   const cookCells = tab => tab === 'fish' ? fishCells().filter(o => o.key !== '낡은 장화') : localCells().filter(o => !RAW.includes(o.key));
-  const bagItems = () => mode === 'cook' ? cookCells(bagTab) : mode === 'feed' ? fishCells().filter(o => o.key !== '낡은 장화') : bagTab === 'fish' ? fishCells() : bagTab === 'gem' ? gemCells() : bagTab === 'local' ? [...localCells(), ...(mode === 'pouch' ? rareCells() : [])]
+  const bagItems = () => mode === 'cook' ? cookCells(bagTab) : mode === 'feed' ? fishCells().filter(o => o.key !== '낡은 장화') : bagTab === 'fish' ? fishCells() : bagTab === 'gem' ? [...(mode === 'pouch' ? [] : gemCells()), ...lootCells()] : bagTab === 'local' ? [...localCells(), ...(mode === 'pouch' ? rareCells() : [])]
     : bagTab === 'own' ? Bag.ITEMS.filter(o => st.own.includes(o.id)).map(o => ({ ...itemCell(o, st.wear.includes(o.id) ? '착용 중' : o.who), on: st.wear.includes(o.id) }))
     : bagTab === 'buy' ? Bag.ITEMS.filter(o => o.ship === port).map(o => ({ ...itemCell(o, st.own.includes(o.id) ? '샀어요' : `🐚 ${o.price}`), off: st.own.includes(o.id) }))
-    : [...fishCells(), ...gemCells(), ...localCells(), ...rareCells()].map(o => (mode === 'shop' ? { ...o, sub: `🐚 ${Bag.price(o.kind, o.key, port)}${o.kind === 'rare' && st.deco.includes(o.key) ? ' · 장식 중' : ''}` } : o));
+    : [...fishCells(), ...gemCells(), ...lootCells(), ...localCells(), ...rareCells()].map(o => (mode === 'shop' ? { ...o, sub: `🐚 ${Bag.price(o.kind, o.key, port)}${(o.kind === 'rare' || o.kind === 'loot') && st.deco.includes(shelfKey(o.kind, o.key)) ? ' · 장식 중' : ''}` } : o));
   const rareCells = () => st.bag.rare.map((n, i) => ({ kind: 'rare', key: i, n })).filter(o => o.n).map(o => ({ ...o, name: Keepsakes.NAMES[o.key], svg: `<img src="${Keepsakes.icons()[o.key] || ''}" alt="">`, ...(mode === 'pouch' ? { on: st.deco.includes(o.key), sub: st.deco.includes(o.key) ? '장식 중' : '' } : {}) }));
-  const goods = () => Bag.total(st.bag, 'fish') + Bag.total(st.bag, 'gem') + Bag.total(st.bag, 'local');
-  const count2 = t => t === 'own' ? st.own.length : t === 'buy' ? '' : t === 'sell' ? goods() + Bag.total(st.bag, 'rare') : Bag.total(st.bag, t) + (t === 'local' && mode === 'pouch' ? Bag.total(st.bag, 'rare') : 0);
+  const goods = () => total('fish') + total('gem') + total('local');
+  const count2 = t => t === 'own' ? st.own.length : t === 'buy' ? '' : t === 'sell' ? goods() + Bag.total(st.bag, 'rare') : t === 'gem' && mode === 'pouch' ? Bag.total(st.bag, 'loot') : total(t) + (t === 'local' && mode === 'pouch' ? Bag.total(st.bag, 'rare') : 0);
   let drawn = null; // 그릴 때의 주머니와 동전
   const drawBag = () => {
     drawn = [st.bag, st.coin];
     const items = bagItems(), pick = items.find(o => `${o.kind}:${o.key}` === chosen && !o.off);
     const coin = `<small>🐚 ${st.coin}</small>`;
     $('bagT').innerHTML = mode === 'cook' ? '무엇을 구워 먹을까요?' : mode === 'feed' ? '어떤 물고기를 줄까요?' : mode === 'gift' ? '무엇을 선물할까요?' : mode === 'shop' ? `${Ships.KINDS[port].name} ${coin}` : `주머니 ${coin}`;
-    [...$('bagTabs').children].forEach((b, i) => { b.hidden = !TABS[mode][i]; if (b.hidden) return; const [t, label] = TABS[mode][i]; b.dataset.t = t; b.textContent = `${label} ${mode === 'shop' ? '' : mode === 'cook' ? cookCells(t).reduce((a, o) => a + o.n, 0) : count2(t)}`.trim(); b.setAttribute('aria-pressed', t === bagTab); });
+    [...$('bagTabs').children].forEach((b, i) => { b.hidden = !TABS[mode][i]; if (!b.hidden && TABS[mode][i][0] === 'gem' && mode === 'pouch') b.hidden = !Bag.total(st.bag, 'loot'); if (b.hidden) return; const [t, label] = TABS[mode][i]; b.dataset.t = t; b.textContent = `${label} ${mode === 'shop' ? '' : mode === 'cook' ? cookCells(t).reduce((a, o) => a + o.n, 0) : count2(t)}`.trim(); b.setAttribute('aria-pressed', t === bagTab); });
     $('bagGrid').replaceChildren(...items.map(o => {
       const b = document.createElement('button'), label = document.createElement('span');
       b.innerHTML = o.svg; label.textContent = o.name; b.append(label);
       if (o.sub) { const t = document.createElement('span'); t.textContent = o.sub; b.append(t); }
       if (o.n) { const num = document.createElement('b'); num.textContent = o.n; b.append(num); }
-      const act = mode === 'cook' || mode === 'gift' || mode === 'feed' || mode === 'shop' || o.kind === 'item' || (o.kind === 'rare' && bagTab === 'local');
+      const act = mode === 'cook' || mode === 'gift' || mode === 'feed' || mode === 'shop' || o.kind === 'item' || (o.kind === 'rare' && bagTab === 'local') || (o.kind === 'loot' && bagTab === 'gem');
       b.disabled = !act || !!o.off; b.setAttribute('aria-pressed', !!(o.on || chosen === `${o.kind}:${o.key}`));
       b.onclick = () => {
-        if (mode === 'pouch') { if (o.kind === 'rare') { shelfFull = st.deco.length >= Bag.DECO && !st.deco.includes(o.key); st.deco = Bag.decorate(st.deco, st.bag, o.key); } else st.wear = Bag.toggle(st.own, st.wear, o.key); redress(); save(); }
+        if (mode === 'pouch') { if (o.kind === 'rare' || o.kind === 'loot') { const d = shelfKey(o.kind, o.key); shelfFull = st.deco.length >= Bag.DECO && !st.deco.includes(d); st.deco = Bag.decorate(st.deco, st.bag, d); } else st.wear = Bag.toggle(st.own, st.wear, o.key); redress(); save(); }
         else chosen = `${o.kind}:${o.key}`;
         drawBag();
       };
@@ -1012,7 +1017,7 @@
     if (mode === 'cook') { tip = items.length ? '' : '구워 먹을 것이 없어요. 낚시하거나 특산물을 주워 보세요.'; if (pick) label = `${pick.name} 구워 먹기`; }
     else if (mode === 'feed') { tip = items.length ? '' : '줄 물고기가 없어요. 낚시해 보세요.'; if (pick) label = `${pick.name} 1마리 주기`; }
     else if (!items.length) tip = bagTab === 'own' ? '아직 산 것이 없어요. 바다에서 배를 만나 보세요.' : bagTab === 'gem' ? '아직 보물이 없어요. 비밀 공간을 찾아보세요.' : bagTab === 'local' ? '아직 특산물이 없어요. 섬에서 반짝이는 것을 찾아보세요.' : bagTab === 'fish' ? '아직 물고기가 없어요. 낚시해 보세요.' : '아직 팔 것이 없어요. 낚시하거나 보물을 찾아보세요.';
-    else if (mode === 'pouch') tip = bagTab === 'own' ? '누르면 착용하고, 다시 누르면 벗어요.' : bagTab === 'local' && shelfFull ? `배에는 ${Bag.DECO}개까지예요. 하나를 먼저 내려 주세요.` : bagTab === 'local' && Bag.total(st.bag, 'rare') ? `답례 선물은 누르면 배에 올리고, 다시 누르면 내려요. ${Bag.DECO}개까지예요.` : '물고기, 보물, 특산물은 바다의 배에 팔거나 주민에게 선물해요.';
+    else if (mode === 'pouch') tip = bagTab === 'own' ? '누르면 착용하고, 다시 누르면 벗어요.' : (bagTab === 'local' || bagTab === 'gem') && shelfFull ? `배에는 ${Bag.DECO}개까지예요. 하나를 먼저 내려 주세요.` : bagTab === 'gem' ? `보물은 누르면 배에 전시하고, 다시 누르면 내려요. 답례 선물과 합쳐 ${Bag.DECO}개까지예요.` : bagTab === 'local' && Bag.total(st.bag, 'rare') ? `답례 선물은 누르면 배에 올리고, 다시 누르면 내려요. ${Bag.DECO}개까지예요.` : '물고기, 보물, 특산물은 바다의 배에 팔거나 주민에게 선물해요.';
     else if (mode === 'shop') {
       tip = bagTab === 'buy' ? '산 물건은 주머니의 산 것에서 착용해요.' : port === 0 ? '상인선은 보물을 후하게 쳐줘요.' : port === 2 ? '어선은 물고기를 후하게 쳐줘요.' : port === 3 ? '꽃배는 특산물을 후하게 쳐줘요.' : '';
       if (pick && pick.kind === 'item') { const o = Bag.item(pick.key); can = st.coin >= o.price; label = `${o.name} 사기 (−${o.price})`; if (!can) tip = `조개 동전이 ${o.price - st.coin}개 모자라요.`; }
@@ -1026,7 +1031,7 @@
     mode = m; chosen = null; shelfFull = false; taker = m === 'gift' ? extra : null; if (m === 'shop') port = extra;
     bagTab = TABS[m][0][0];
     if (m === 'cook' && !cookCells('fish').length && cookCells('local').length) bagTab = 'local';
-    if (m === 'gift') bagTab = (TABS[m].find(([t]) => Bag.total(st.bag, t)) || TABS[m][0])[0];
+    if (m === 'gift') bagTab = (TABS[m].find(([t]) => total(t)) || TABS[m][0])[0];
     drawBag(); pouch.showModal();
   };
   // 말풍선에 버튼을 붙인다
@@ -1038,15 +1043,16 @@
   };
   $('bagBtn').onclick = () => { $('bagBtn').blur(); openBag('pouch'); };
   for (const b of $('bagTabs').children) b.onclick = () => { bagTab = b.dataset.t; chosen = null; shelfFull = false; drawBag(); };
+  const nameOf = (kind, key) => (kind === 'loot' ? Treasure.NAMES : Specialty.NAMES)[key];
   $('bagGive').onclick = () => {
     if (!chosen) return;
-    const [kind, raw] = chosen.split(':'), key = kind === 'gem' || kind === 'local' || kind === 'rare' ? +raw : raw;
+    const [kind, raw] = chosen.split(':'), key = kind === 'gem' || kind === 'local' || kind === 'rare' || kind === 'loot' ? +raw : raw;
     if (mode === 'gift') {
       const next = Bag.give(st.bag, kind, key), reply = taker;
       if (!next || !reply) return;
       const i = camp.island.i, got = Bag.repay(next, st.given, i);
-      st.bag = got.bag; st.given = got.given; save(); pouch.close(); Sound.pickup();
-      reply(got.back ? `${Bag.thanks(kind, key, Specialty.NAMES[key])} 늘 고마워서 준비했어요. 🎁 ${Keepsakes.NAMES[i]}, 받아 주세요!` : Bag.thanks(kind, key, Specialty.NAMES[key]));
+      st.bag = got.bag; st.given = got.given; if (kind === 'loot') { st.deco = Bag.shelf(st.deco, st.bag); redress(); } save(); pouch.close(); Sound.pickup();
+      reply(got.back ? `${Bag.thanks(kind, key, nameOf(kind, key))} 늘 고마워서 준비했어요. 🎁 ${Keepsakes.NAMES[i]}, 받아 주세요!` : Bag.thanks(kind, key, nameOf(kind, key)));
       if (got.back) { note(`${Keepsakes.NAMES[i]}${Animals.eul(Keepsakes.NAMES[i])} 받았어요`, '주머니의 특산물에서 누르면 배에 장식해요.'); Sound.arrive(); }
       return;
     }
@@ -1059,7 +1065,7 @@
     const next = kind === 'item' ? Bag.buy(st, key) : Bag.sell(st, kind, key, port);
     if (!next) return;
     Object.assign(st, next);
-    if (kind === 'rare') { st.deco = Bag.shelf(st.deco, st.bag); redress(); } // 다 판 선물은 배에서 내린다
+    if (kind === 'rare' || kind === 'loot') { st.deco = Bag.shelf(st.deco, st.bag); redress(); } // 다 판 선물은 배에서 내린다
     if (kind === 'item' || !st.bag[kind][key]) chosen = null;
     save(); Sound.pickup(); drawBag();
   };
@@ -1332,19 +1338,48 @@
   };
   // 섬의 문: 주민의 집과 빈 초가집
   const doorsOf = i => [...Houses.doors(i).map((d, k) => ({ ...d, door: { k } })), ...Huts.doors(i).map(d => ({ ...d, door: { hut: d.hut } }))];
+  // 걸어갈 수 있는 평평한 자리. 놓았던 자리(at)가 괜찮으면 그대로 쓴다. 없으면 null.
+  const findSpot = (i, at, more) => {
+    const away = [...doorsOf(i), Secrets.door(i), ...more].filter(Boolean), from = camp.position;
+    const ground = (x, z) => World.ground(camp.island, x, z), good = (x, z) => Specialty.flat(x, z, ground);
+    // 섬에 내릴 때마다 섬 전체에서 새 자리를 고른다. 돌아서라도 걸어갈 수 있는 곳이어야 한다.
+    const reach = q => { let p = { x: from.x, z: from.z }; for (let n = 0; n < 1200; n++) { const w = Rest.walk(p, q, 1 / 30, camp.canStand); if (!w.moving) break; p = { x: w.x, z: w.z, way: w.way }; } return Math.hypot(p.x - q.x, p.z - q.z) < 1; };
+    if (!at || !camp.canStand(at.x, at.z) || away.some(p => Math.hypot(at.x - p.x, at.z - p.z) < 2.5)) at = Specialty.spot(camp.island, from, camp.canStand, away, Math.random, good, reach) || at;
+    return at && camp.canStand(at.x, at.z) ? at : null;
+  };
+  // ---------- 보물지도: 묻힌 섬에 X 표시, 파면 상자가 솟는다 ----------
+  let mark = null; // {k: 보물, g: 모형, t0: 판 때}
+  const dropMark = () => { if (mark) { mark.g.removeFromParent(); Specialty.dispose(mark.g); mark = null; } };
+  const putMark = (k, g, x, z) => { g.position.set(x, surface(x, z, World.ground(camp.island, x, z)), z); scene.add(g); mark = { k, g, t0: 0 }; };
+  const markStep = () => {
+    if (!shore) { dropMark(); return; }
+    if (mark) { if (mark.t0) { const u = clock - mark.t0, prize = mark.g.userData.prize; mark.g.scale.setScalar(Math.min(1, 0.3 + u * 1.4));
+      // 보물은 뱃사공에게 가리지 않게 머리 위로 떠올라 돈다
+      prize.position.y = 0.92 + Math.max(0, Math.min(1, u - 0.6)) * 2; prize.rotation.y = u * 1.5; prize.scale.setScalar(0.85 + Math.max(0, Math.min(1, u - 0.6)) * 0.35); if (clock - mark.t0 > 8) dropMark(); } return; }
+    const i = camp.island.i, k = Treasure.buried(st.bot, st.dug, i);
+    if (k < 0 || camp.perched) return;
+    const at = spots['x' + i] = findSpot(i, spots['x' + i], local ? [local.g.position] : []);
+    if (at) putMark(k, Treasure.cross(), at.x, at.z);
+  };
+  const dig = () => {
+    if (!mark || mark.t0) return;
+    const { x, z } = mark.g.position, k = mark.k;
+    if (Math.hypot(camp.position.x - x, camp.position.z - z) > 3) { note('그쪽으로는 갈 수 없어요', '조금 돌아서 다가가 보세요.'); return; }
+    st.dug = [...st.dug, k]; st.bag = { ...st.bag, loot: st.bag.loot.map((n, j) => (j === k ? n + 1 : n)) };
+    dropMark(); putMark(k, Treasure.chest(k), x, z); mark.t0 = clock || 1; mark.g.scale.setScalar(0.3);
+    mark.g.rotation.y = Math.atan2(camp.position.x - x, camp.position.z - z);
+    Sound.arrive(); save();
+    const name = Treasure.NAMES[k];
+    note(`${name}${Animals.eul(name)} 찾았어요`, '주머니의 보물에 담았어요. 누르면 배에 전시해요.');
+  };
   const localStep = () => {
     if (!shore) { dropLocal(); barren = -1; for (const k in spots) delete spots[k]; return; }
     const i = camp.island.i;
     if (local || camp.perched || barren === i || !Bag.ready(st.grow, i, Date.now())) return;
-    const away = [...doorsOf(i), Secrets.door(i)].filter(Boolean), from = camp.position;
-    const ground = (x, z) => World.ground(camp.island, x, z), good = (x, z) => Specialty.flat(x, z, ground);
-    let at = spots[i];
-    // 섬에 내릴 때마다 섬 전체에서 새 자리를 고른다. 돌아서라도 걸어갈 수 있는 곳이어야 한다.
-    const reach = q => { let p = { x: from.x, z: from.z }; for (let n = 0; n < 1200; n++) { const w = Rest.walk(p, q, 1 / 30, camp.canStand); if (!w.moving) break; p = { x: w.x, z: w.z, way: w.way }; } return Math.hypot(p.x - q.x, p.z - q.z) < 1; };
-    if (!at || !camp.canStand(at.x, at.z) || away.some(p => Math.hypot(at.x - p.x, at.z - p.z) < 2.5)) at = Specialty.spot(camp.island, from, camp.canStand, away, Math.random, good, reach) || at;
-    if (!at || !camp.canStand(at.x, at.z)) { barren = i; return; }
+    const at = findSpot(i, spots[i], mark ? [mark.g.position] : []);
+    if (!at) { barren = i; return; }
     spots[i] = at;
-    const g = Specialty.model(i); g.position.set(at.x, surface(at.x, at.z, ground(at.x, at.z)), at.z); g.scale.setScalar(1.25); scene.add(g);
+    const g = Specialty.model(i); g.position.set(at.x, surface(at.x, at.z, World.ground(camp.island, at.x, at.z)), at.z); g.scale.setScalar(1.25); scene.add(g);
     local = { i, g };
   };
   const pickLocal = () => {
@@ -1519,6 +1554,7 @@
     const mine = friends.palPosition;
     if (mine) add('mine', mine.x, mine.y + 0.55, mine.z, unit, friends.doing === 'hide' ? () => { if (Math.hypot(camp.position.x - mine.x, camp.position.z - mine.z) < 7) found(); else go(near(mine, 1.4), found); } : openPet);
     if (local) { const p = local.g.position; add('local', p.x, p.y + 0.4, p.z, unit * 1.2, () => go(near(p, 0.8), pickLocal)); }
+    if (mark && !mark.t0) { const p = mark.g.position; add('dig', p.x, p.y + 0.3, p.z, unit * 1.2, () => go(near(p, 1.8), dig)); }
     const sc = spotOf();
     // 앉아 있을 때 다시 누르면 일어난다
     if (sc) add('scenery', sc.x, sc.y, sc.z, unit * 1.2, () => { if (camp.perched) { camp.unperch(); pressed(); } else go(near(sc, 0.8), () => useScenery(sc)); });
@@ -1541,6 +1577,7 @@
       const sc = spotOf(); if (sc && close(sc.x, sc.z, 45) && !camp.perched) shine(sc.x, sc.y + 0.6, sc.z, 2);
       const w = friends.wildPosition; if (w && !st.pals.includes(i) && close(w.x, w.z, 30)) outGlints.at(w.x, w.y + 1.7, w.z, clock, 1.2);
       if (local && close(local.g.position.x, local.g.position.z, 45)) { const q = local.g.position; shine(q.x, q.y + 1.3, q.z, 1); }
+      if (mark && !mark.t0 && close(mark.g.position.x, mark.g.position.z, 45)) { const q = mark.g.position; shine(q.x, q.y + 1.3, q.z, 1.4); }
       // 타고 나갈 배
       shine(boat.x, 3.6, boat.z, 1.6);
     }
@@ -1555,6 +1592,7 @@
     if (camp.perched) { camp.unperch(); pressed(); return; }
     const i = camp.island.i, p = camp.position, doors = doorsOf(i), k = Rooms.doorAt(doors, p), sc = spotOf();
     if (local && Math.hypot(local.g.position.x - p.x, local.g.position.z - p.z) < 2.5) { pickLocal(); return; }
+    if (mark && !mark.t0 && Math.hypot(mark.g.position.x - p.x, mark.g.position.z - p.z) < 2.5) { dig(); return; }
     if (Secrets.near(i, p)) goIn({ secret: true }); else if (k >= 0) goIn(doors[k].door);
     else if (friends.distance() < 3.6 && !st.pals.includes(i)) adopt();
     else if (sc && Math.hypot(sc.x - p.x, sc.z - p.z) < 7) go(Interact.approach(sc, p, camp.canStand, 0.8), () => useScenery(sc));
@@ -1584,7 +1622,7 @@
   let sure = 0;
   $('reset').onclick = () => {
     if (!sure) { sure = 1; $('reset').textContent = '정말 처음부터 할까요? 한 번 더 누르기'; setTimeout(() => { sure = 0; $('reset').textContent = '처음부터 다시 항해하기'; }, 4000); return; }
-    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.given = {}; st.bag = Bag.empty(); st.back = {}; st.grow = {}; st.coin = 0; st.own = []; st.wear = []; st.deco = []; st.bond = {}; st.giftAt = {}; redress(); sea2.reset(); unship(); choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
+    goAboard(); st.isl = []; st.bot = []; st.fish = {}; st.visit = []; st.pals = []; st.gem = []; st.given = {}; st.bag = Bag.empty(); st.back = {}; st.grow = {}; st.coin = 0; st.own = []; st.wear = []; st.deco = []; st.dug = []; st.bond = {}; st.giftAt = {}; redress(); sea2.reset(); unship(); choose(-1); st.done = false; st.wind = 0; Object.assign(boat, { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7, trim: null });
     bottles.forEach(b => { b.mesh.visible = true; }); if (lanterns) { scene.remove(lanterns); lanterns = null; } save(); book.close();
   };
 
@@ -1701,7 +1739,7 @@
     friends.update(clock, dt, !!angler, angler ? bobber.position : null); meet(); folk.update(clock, dt, { rain: aim.fall === 'rain', morning: Weather.phase(new Date()).name === '아침' });
     if (shore) Rest.apart([{ p: camp.position, r: 0.55, w: 0 }, ...others()], camp.canStand);
     $('landBtn').hidden = !playing || !!shore || !nearIsland();
-    localStep(); goalStep(); outSparkle();
+    localStep(); markStep(); goalStep(); outSparkle();
 
     sail2(dt, amp); redressPet();
 
