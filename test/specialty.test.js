@@ -6,8 +6,8 @@ const Bag = require('../src/bag.js');
 const rnd = () => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const isle = { x: 100, z: 50, r: 20 };
 
-test('특산물은 24가지이고 이름이 겹치지 않는다', () => {
-  assert.strictEqual(new Set(Specialty.NAMES).size, 24);
+test('특산물은 32가지이고 이름이 겹치지 않는다', () => {
+  assert.strictEqual(new Set(Specialty.NAMES).size, 32);
 });
 
 test('생기는 자리는 걸어갈 수 있고, 곧장 갈 수 있고, 문과 뱃사공에게서 떨어져 있다', () => {

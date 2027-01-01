@@ -669,7 +669,7 @@
     if (secret) {
       const space = Secrets.space(i, Gestures.keep([Interact.SECRET[i]])), [, bg, amb, sun, hemi] = Secrets.LOOK[i];
       made.push(space); loot = space.userData.loot; loot.visible = Bag.ready(st.back, i, Date.now());
-      light(bg, amb, 0x504030, sun, hemi); lamp.color.setHex({ 5: 0xff5a20, 8: 0x80d0ff, 11: 0xffc050, 13: 0x8a70ff, 15: 0xff9040 }[i] || 0xfff0c0); lamp.intensity = { 4: 6, 6: 6, 7: 6, 9: 6, 10: 6, 8: 14 }[i] || 24; lamp.position.set(1.4, 2.8, -1.4);
+      light(bg, amb, 0x504030, sun, hemi); lamp.color.setHex({ 5: 0xff5a20, 8: 0x80d0ff, 11: 0xffc050, 13: 0x8a70ff, 15: 0xff9040 }[i] || 0xfff0c0); lamp.intensity = { 4: 6, 6: 6, 7: 6, 9: 6, 10: 6, 8: 14 }[i] || (i >= 24 ? 8 : 24); lamp.position.set(1.4, 2.8, -1.4);
     } else if (door.k) {
       host = Villagers.make(Villagers.of(i), door.k); host.position.set(hut.host[0], 0, hut.host[1]); host.rotation.y = -0.45;
       made.push(Homes.make(i, door.k), host); light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
@@ -1078,7 +1078,7 @@
   const spawnShip = () => {
     for (let n = 0; n < 24; n++) {
       const a = boat.heading + (Math.random() - 0.5) * 1.4, d = 42 + Math.random() * 16, x = boat.x + Math.sin(a) * d, z = boat.z + Math.cos(a) * d;
-      if (!open2(x, z) || Math.hypot(x, z) > 1050) continue;
+      if (!open2(x, z) || Math.hypot(x, z) > 1500) continue;
       const g = Ships.make(sea2.ship.kind), heading = boat.heading + (Math.random() < 0.5 ? 1 : -1) * 1.6;
       g.position.set(x, 0, z); g.rotation.order = 'YXZ'; scene.add(g);
       other = { g, x, z, heading, speed: 1.4, kind: sea2.ship.kind };
@@ -1219,7 +1219,7 @@
   const feed = () => { if (!friends.keeping) petDo('eat'); float('냠냠', 0.2); Sound.pickup(); love('feed'); };
   const throwBall = () => { ready2(); petDo('ball', { onEnd: () => { love('ball'); petDo('found'); } }); };
   const trick = name => { ready2(); petDo(name); Sound.pickup(); love('trick'); };
-  const RIDE = { 3: { size: 1.9, seat: 1, fwd: 0.1 }, 10: { size: 1.5, seat: 1.4, fwd: 0.35 } };
+  const RIDE = { 3: { size: 1.9, seat: 1, fwd: 0.1 }, 10: { size: 1.5, seat: 1.4, fwd: 0.35 }, 31: { size: 1.5, seat: 1.35, fwd: 0.05 } };
   const special = () => {
     const [kind, , word] = Play.SPECIALS[st.pal];
     ready2();
@@ -1566,7 +1566,7 @@
   const outline = s => [...Array(72)].map((_, j) => { const a = j / 72 * 6.283; let r = s.r * 1.45; while (r > 2 && World.inland(s, s.x + Math.cos(a) * r, s.z + Math.sin(a) * r) < 0) r -= 1.5; return (j ? 'L' : 'M') + X(s.x + Math.cos(a) * r) + ' ' + Y(s.z + Math.sin(a) * r); }).join('') + 'Z';
   const chart = () => {
     const f = i => st.isl.includes(i);
-    return `<g stroke="#2d6f78" stroke-opacity=".25" fill="none">${[350, 700, 1050].map(r => `<circle r="${r}" stroke-width="2"/>`).join('')}<path d="M-1410 0H1410M0-1410V1410" stroke-width="2"/></g>` +
+    return `<g stroke="#2d6f78" stroke-opacity=".25" fill="none">${[350, 700, 1050, 1400, 1750].map(r => `<circle r="${r}" stroke-width="2"/>`).join('')}<path d="M-1910 0H1910M0-1910V1910" stroke-width="2"/></g>` +
       World.ISLANDS.map(s => f(s.i)
         ? `<path d="${s.shape ? outline(s) : [...Array(40)].map((_, j) => { const a = j / 40 * 6.283, w = s.r * (1 + 0.14 * Math.sin(a * 3 + s.seed) + 0.08 * Math.sin(a * 5 + s.seed * 2)); return (j ? 'L' : 'M') + X(s.x + Math.cos(a) * w) + ' ' + Y(s.z + Math.sin(a) * w); }).join('') + 'Z'}" fill="#7fa35a" stroke="#e6cf92" stroke-width="12"/><text style="font-size:72px" x="${X(s.x)}" y="${+Y(s.z) + s.r + 78}">${s.name}</text>`
         : `<circle cx="${X(s.x)}" cy="${Y(s.z)}" r="44" fill="none" stroke="#2d6f78" stroke-width="7" stroke-dasharray="15 15"/><text style="font-size:72px" x="${X(s.x)}" y="${+Y(s.z) + 26}" opacity=".7">?</text>`).join('') +
@@ -1593,7 +1593,7 @@
     c2.fillStyle = '#f7e6c0'; c2.font = '600 26px "Gowun Dodum",sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
     [['북', 0], ['서', Math.PI / 2], ['남', Math.PI], ['동', -Math.PI / 2]].forEach(([n, a]) => c2.fillText(n, ...at(a, 72)));
     for (const s of World.ISLANDS) {
-      const d = Math.hypot(s.x - boat.x, s.z - boat.z), got = st.isl.includes(s.i), [x, y] = at(Math.atan2(s.x - boat.x, s.z - boat.z), 101), r = lerp(11, 5, clamp(d / 1400, 0, 1));
+      const d = Math.hypot(s.x - boat.x, s.z - boat.z), got = st.isl.includes(s.i), [x, y] = at(Math.atan2(s.x - boat.x, s.z - boat.z), 101), r = lerp(11, 5, clamp(d / 1900, 0, 1));
       c2.beginPath(); c2.arc(x, y, r, 0, 7); c2.fillStyle = got ? '#8fc46a' : 'rgba(8,42,56,1)'; c2.strokeStyle = got ? '#8fc46a' : '#ffd76a'; c2.lineWidth = 4; c2.fill(); c2.stroke();
     }
     c2.rotate(-(wind.angle - boat.heading)); c2.fillStyle = '#7fd6e8'; c2.beginPath(); c2.moveTo(0, -48); c2.lineTo(17, -16); c2.lineTo(6, -20); c2.lineTo(6, 44); c2.lineTo(-6, 44); c2.lineTo(-6, -20); c2.lineTo(-17, -16); c2.fill(); c2.restore();
@@ -1727,7 +1727,7 @@
     if (lanterns) { const u = lanterns.userData, a = clock - u.t0; u.p.forEach(([x, z, y, v, o], i) => { tmp.position.set(x + Math.sin(a * 0.3 + o) * 4 + a * 0.6, y + a * v, z + Math.cos(a * 0.25 + o) * 4); tmp.updateMatrix(); lanterns.setMatrixAt(i, tmp.matrix); }); lanterns.instanceMatrix.needsUpdate = true; if (a > 170) { scene.remove(lanterns); lanterns = null; } }
     // 먼바다: 해류가 안쪽으로 되돌린다
     const far = Math.hypot(boat.x, boat.z);
-    if (far > 1400) { const p = (far - 1400) * 0.4 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.', true); } } else if (far < 1000) warned = false;
+    if (far > 1900) { const p = (far - 1900) * 0.4 * dt; boat.x -= boat.x / far * p; boat.z -= boat.z / far * p; if (!warned) { warned = true; note('먼바다의 해류', '이 너머는 안개뿐입니다. 해류가 배를 안쪽으로 이끕니다.', true); } } else if (far < 1000) warned = false;
 
     const jolt = crash(dt);
     // 배를 파도에 얹기

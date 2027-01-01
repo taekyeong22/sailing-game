@@ -1,8 +1,9 @@
-// 섬의 동물 친구 24종 (ISLANDS 순서): 모양, 저장, 함께하는 움직임
+// 섬의 동물 친구 32종 (ISLANDS 순서): 모양, 저장, 함께하는 움직임
 const Animals = (() => {
   const LIST = [['cat', '고양이', '🐱'], ['squirrel', '다람쥐', '🐿️'], ['dog', '강아지', '🐶'], ['turtle', '거북', '🐢'], ['rabbit', '토끼', '🐰'], ['fox', '여우', '🦊'], ['crab', '꽃게', '🦀'], ['gull', '갈매기', '🕊️'],
     ['penguin', '펭귄', '🐧'], ['panda', '판다', '🐼'], ['deer', '사슴', '🦌'], ['parrot', '앵무새', '🦜'], ['fennec', '사막여우', '🦊'], ['hedgehog', '고슴도치', '🦔'], ['otter', '수달', '🦦'], ['monkey', '원숭이', '🐵'],
-    ['hamster', '햄스터', '🐹'], ['bear', '아기 곰', '🐻'], ['mouse', '생쥐', '🐭'], ['capybara', '카피바라', '🦫'], ['lamb', '아기 양', '🐑'], ['hermit', '소라게', '🐚'], ['owl', '부엉이', '🦉'], ['frog', '청개구리', '🐸']];
+    ['hamster', '햄스터', '🐹'], ['bear', '아기 곰', '🐻'], ['mouse', '생쥐', '🐭'], ['capybara', '카피바라', '🦫'], ['lamb', '아기 양', '🐑'], ['hermit', '소라게', '🐚'], ['owl', '부엉이', '🦉'], ['frog', '청개구리', '🐸'],
+    ['seal', '아기 물범', '🦭'], ['raccoon', '너구리', '🦝'], ['crane', '두루미', '🕊️'], ['flamingo', '홍학', '🦩'], ['mole', '두더지', '🐾'], ['croc', '아기 악어', '🐊'], ['tiger', '아기 호랑이', '🐯'], ['elephant', '아기 코끼리', '🐘']];
   const SIZE = 0.75;
 
   // 받침이 있으면 '을', 없으면 '를'
@@ -68,10 +69,10 @@ const Animals = (() => {
 
   // ---------- 몸짓: 몸, 머리, 꼬리, 귀, 다리를 따로 움직인다 ----------
   // 납작한 동물과 서 있는 동물은 앉고 눕는 모양이 다르다
-  const LOW = ['turtle', 'crab', 'hermit', 'frog'], UPRIGHT = ['gull', 'penguin', 'parrot', 'owl', 'panda', 'monkey', 'bear'];
+  const LOW = ['turtle', 'crab', 'hermit', 'frog', 'croc'], UPRIGHT = ['gull', 'penguin', 'parrot', 'owl', 'panda', 'monkey', 'bear', 'crane', 'flamingo'];
   const body = kind => LOW.includes(kind) ? 'low' : UPRIGHT.includes(kind) ? 'up' : 'four';
   // 이 높이와 앞쪽을 넘는 조각이 머리다. [9, 9] 는 머리를 따로 움직이지 않는다.
-  const CUT = { gull: [0.8, -9], otter: [0.6, 0.05], mouse: [0.6, 0.05], frog: [0.5, 0.15], deer: [1.15, 0.05], lamb: [0.7, 0.35], hedgehog: [9, 9], hermit: [9, 9], crab: [9, 9] };
+  const CUT = { gull: [0.8, -9], otter: [0.6, 0.05], mouse: [0.6, 0.05], frog: [0.5, 0.15], deer: [1.15, 0.05], lamb: [0.7, 0.35], hedgehog: [9, 9], hermit: [9, 9], crab: [9, 9], crane: [1.4, 0.1], flamingo: [1.2, 0.15], mole: [9, 9] };
   const cut = kind => CUT[kind] || ({ low: [0.3, 0.4], up: [0.86, -9], four: [0.7, 0.05] })[body(kind)];
   // 잠깐씩 하는 짓: every 초마다 len 초 동안 0 → 1 → 0
   const burst = (t, every, len) => { const u = t % every; return u < len ? Math.sin(u / len * Math.PI) : 0; };
@@ -198,6 +199,7 @@ const Animals = (() => {
     cat: [6, 1.1], squirrel: [5, 1.8], dog: [4, 1.6], turtle: [9, 0.4], rabbit: [4.5, 1.6], fox: [4, 1.4], crab: [5, 0.8], gull: [7, 0.9],
     penguin: [4, 0.7], panda: [4, 0.7], deer: [7, 0.9], parrot: [4, 0.9], fennec: [5, 1.4], hedgehog: [5, 0.6], otter: [4.5, 1.2], monkey: [4, 1.5],
     hamster: [6, 1.3], bear: [8, 0.8], mouse: [4, 2.4], capybara: [9, 0.7], lamb: [7, 0.8], hermit: [6, 0.5], owl: [5, 0.6], frog: [4.5, 1],
+    seal: [5, 0.7], raccoon: [5, 1.2], crane: [5, 0.8], flamingo: [7, 0.7], mole: [5, 0.6], croc: [5, 0.6], tiger: [4, 1.5], elephant: [6, 0.8],
   };
   // 행동 s 초째의 모습을 입힌다. 시작한 자리에서 옮길 거리(dx, dz), 떠 있는 높이(lift), 방향(yaw)을 돌려준다.
   const habit = (g, kind, s, t, dt) => {
@@ -242,6 +244,39 @@ const Animals = (() => {
     if (kind === 'hermit') { squash(0.7, 1.05); out.lift -= 0.12 * k; }
     if (kind === 'owl') head(0, u * P * 4 / (k || 1), 0);
     if (kind === 'frog') { if (u < 0.6) out.lift += hop(5, 0.5); else squash(1 + Math.sin(s * 12) * 0.12, 1.08); }
+    // 한 점을 축으로 조건에 맞는 조각만 돌린다
+    const swing = (test, pivot, x, y = 0, z = 0) => {
+      const q = new T.Quaternion().setFromEuler(new T.Euler(x * k, y * k, z * k)), at = new T.Vector3(...pivot);
+      for (const m of pieces(g)) if (test(m.userData.rest.p, m)) { m.position.sub(at).applyQuaternion(q).add(at); m.quaternion.premultiply(q); }
+    };
+    if (kind === 'seal') { // 배로 미끄러진 뒤 지느러미로 짝짝
+      if (u < 0.45) out.dz = Math.sin(u / 0.45 * P / 2) * 1.2 * k;
+      else { out.dz = 1.2 * k; const c = Math.max(0, Math.sin(s * 11)); for (const side of [1, -1]) swing(p => p.x * side > 0.3 && p.y < 0.25, [side * 0.25, 0.2, 0.1], 0, -side * c * 1.1, side * 0.5); head(-0.25, 0, 0); }
+    }
+    if (kind === 'raccoon') { head(0.28 + Math.sin(s * 8) * 0.05, 0, 0); paws((m, side) => { m.position.y += (0.28 + Math.sin(s * 9) * side * 0.05) * k; m.position.z += 0.22 * k; m.position.x += Math.sin(s * 9) * 0.04 * k; m.rotation.x -= 1.4 * k; }); g.rotation.x -= 0.1 * k; }
+    if (kind === 'crane') { // 날개를 펴고 폴짝폴짝 춤
+      out.lift += hop(6, 0.6); out.yaw = Math.sin(u * P * 4) * 0.8 * k;
+      const flap = Math.abs(Math.sin(u * P * 6));
+      for (const m of pieces(g)) if (m.userData.wing && k > 0) { const side = m.userData.wing; m.scale.copy(m.userData.open).multiplyScalar(k); m.position.set(side * (0.25 + 0.5 * k), 1.02 + (flap - 0.2) * 0.45 * k, -0.1); m.rotation.z = side * (flap - 0.2) * 0.95; }
+      head(-0.4 * flap, 0, 0);
+    }
+    if (kind === 'flamingo') swing(p => p.y > 1.12 && p.z > 0.15, [0, 1.12, 0.28], 2.35 + Math.sin(s * 14) * 0.08);
+    if (kind === 'mole') { // 땅에 쏙 들어갔다가 튀어 나온다
+      const down = u < 0.2 ? u / 0.2 : u < 0.55 ? 1 : u < 0.65 ? 1 - (u - 0.55) / 0.1 : 0;
+      g.scale.y *= 1 - 0.75 * down; out.lift += u > 0.62 && u < 0.85 ? Math.sin((u - 0.62) / 0.23 * P) * 0.5 : 0;
+      if (u < 0.2) out.yaw = s * 14;
+    }
+    if (kind === 'croc') { const open = Math.sin(u * P); swing(p => p.z > 0.6 && p.y > 0.38 && p.y < 0.55, [0, 0.38, 0.58], -0.75 * open); swing(p => p.z < -0.7, [0, 0.3, -0.6], 0, Math.sin(s * 5) * 0.35); }
+    if (kind === 'tiger') { // 웅크렸다가 덮친다
+      if (u < 0.45) { squash(0.78, 1.1); out.yaw = Math.sin(s * 14) * 0.12; }
+      else { const j = Math.min(1, (u - 0.45) / 0.3); out.lift += Math.sin(j * P) * 0.9; out.dz = j * 1.3 * k; g.rotation.x -= Math.cos(j * P) * 0.35 * (j < 1 ? 1 : 0); }
+    }
+    if (kind === 'elephant') { // 코를 치켜들고 물을 뿜는다
+      const up = Math.min(1, Math.sin(u * P) * 1.6);
+      swing(p => p.z > 0.66 && Math.abs(p.x) < 0.01 && p.y < 0.95, [0, 0.93, 0.66], -2.1 * up);
+      swing(p => Math.abs(p.x) > 0.4, [0, 1.02, 0.22], 0, Math.sin(s * 5) * 0.12);
+      if (up > 0.85) for (const m of pieces(g)) if (m.userData.spray !== undefined) { const j = m.userData.spray, q = (s * 0.9 + j / 14) % 1; m.scale.setScalar(0.5 + (j % 3) * 0.3); m.position.set(Math.sin(j * 2.4) * q * 0.4, 1.45 + Math.sin(q * P * 0.85) * 0.8 - q * 0.2, 0.9 - q * 1.5); }
+    }
     out.y = o.y; out.rx = o.rx; out.rz = o.rz;
     return out;
   };

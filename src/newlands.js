@@ -89,6 +89,10 @@ const Newlands = (() => {
   };
 
   LIST.forEach((o, i) => { o.shape = SHAPES[i]; });
+  // 먼바다 섬(farlands.js)은 이 8곳 뒤에 이어 붙인다. 8번부터는 아래 함수들이 그쪽에 맡긴다.
+  const far = typeof Farlands !== 'undefined' ? Farlands : require('./farlands.js');
+  const OWN = LIST.length;
+  LIST.push(...far.LIST);
   // ---------- 집 ----------
   const house = i => {
     const [wc, rc, roof] = LIST[i].house, out = new THREE.Group(), g = new THREE.Group(), k = kit(g);
@@ -289,6 +293,7 @@ const Newlands = (() => {
   const page = x => Math.sin(PI * (0.08 + Math.max(0, Math.abs(x) - 0.3) / 0.56 / 10 * 0.8)) * 0.75;
   // 바닥의 점들. 첫 점이 나가는 발판, 마지막 점이 아이템 곁이다.
   const track = i => {
+    if (i >= OWN) return far.track(i - OWN);
     if (i === 0) return [[0.6, 0, 3], ...[...Array(14)].map((_, j) => { const a = 0.2 + j * 0.45; return [Math.sin(a) * 3, 0.42 + j * 0.42, -1 + Math.cos(a) * 3]; }), [0, 6.4, 0.5]];
     if (i === 1) return [[-4, 0.48, 3.6], [-2.2, 0.88, 2.2], [0, 1.28, 2.6], [2.2, 1.78, 1.4], [1.4, 2.28, -0.8], [-1, 2.78, -1.2], [-2.6, 3.38, -3], [-0.4, 3.98, -4], [1.6, 4.58, -3.6]];
     if (i === 2) return [[-2, 0, 1], [-4.2, 0, 0.45], [-4.2, 2.55, 0.3], [-2, 2.55, -0.4], [-0.4, 2.55, 0.3], [-0.4, 4.55, 0.3], [1, 4.55, 0.3], [1, 6.55, 0.3], [-2.2, 6.55, -0.5]];
@@ -389,6 +394,20 @@ const Newlands = (() => {
     k.C(0xf0a030, 0.62, 0.62, 0.08, x, y0 + 0.05, z, 20); k.O(0xfff0c0, 0.62, 0.06, x, y0 + 0.1, z, PI / 2);
     merge(g.userData.loot); return merge(g, keep);
   };
-  return { BASE, LIST, animal, house, decorate, spot, room, space, track, walkway, LOOTS, TOUCH, VIEWS };
+  LOOTS.push(...far.LOOTS); TOUCH.push(...far.TOUCH); VIEWS.push(...far.VIEWS);
+  const pick = (own, f) => (i, ...a) => i < OWN ? own(i, ...a) : f(i - OWN, ...a);
+  return {
+    BASE, LIST, spot, track, walkway, LOOTS, TOUCH, VIEWS,
+    mouth: i => far.mouth(i - OWN), item: i => far.item(i - OWN), // 먼바다 섬만
+    animal: pick(animal, far.animal), house: pick(house, far.house),
+    room: pick(room, (i, keep) => merge(far.room(i), keep)),
+    space: pick(space, (i, keep) => { const g = far.space(i); merge(g.userData.loot); return merge(g, keep); }),
+    // 지형물을 세운다. 밤낮에 따라 움직이는 것이 있으면 그 함수를 돌려준다.
+    decorate: (s, G, trunks, balls) => {
+      if (s.i < BASE + OWN) return decorate(s, G, trunks, balls);
+      spots.set(s.i, far.spot(s));
+      return far.decorate(s, G, trunks, balls);
+    },
+  };
 })();
 if (typeof module !== 'undefined') module.exports = Newlands;

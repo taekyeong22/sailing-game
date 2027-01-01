@@ -6,20 +6,20 @@ global.Sim = require('../src/sim.js');
 global.Newlands = require('../src/newlands.js');
 const World = new Function(fs.readFileSync(`${__dirname}/../src/world.js`, 'utf8') + ';return World;')();
 
-test('섬 24곳과 유리병 36통', () => {
-  assert.strictEqual(World.ISLANDS.length, 24);
-  assert.strictEqual(World.BOTTLES.length, 36);
-  assert.strictEqual(new Set(World.ISLANDS.map(s => s.name)).size, 24);
+test('섬 32곳과 유리병 44통', () => {
+  assert.strictEqual(World.ISLANDS.length, 32);
+  assert.strictEqual(World.BOTTLES.length, 44);
+  assert.strictEqual(new Set(World.ISLANDS.map(s => s.name)).size, 32);
 });
 test('섬끼리 겹치지 않고 바다 안에 있다', () => {
   for (const a of World.ISLANDS) {
-    assert.ok(Math.hypot(a.x, a.z) + a.r * 1.45 < 1400, a.name);
+    assert.ok(Math.hypot(a.x, a.z) + a.r * 1.45 < 1900, a.name);
     for (const b of World.ISLANDS) if (a.i < b.i) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > (a.r + b.r) * 1.45 + 20, `${a.name} ${b.name}`);
   }
 });
 test('유리병은 바다에 떠 있다', () => {
   for (const b of World.BOTTLES) {
-    assert.ok(Math.hypot(b.x, b.z) < 1380, `${b.i}`);
+    assert.ok(Math.hypot(b.x, b.z) < 1880, `${b.i}`);
     for (const s of World.ISLANDS) assert.ok(World.inland(s, b.x, b.z) * s.r < -8, `${b.i} ${s.name}`);
   }
 });

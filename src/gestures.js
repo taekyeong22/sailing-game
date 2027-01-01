@@ -5,14 +5,19 @@ const Gestures = (() => {
     0: ['lie', 'scope', 'warm'], 1: ['lie', 'warm', 'music'], 2: ['stretch', 'lie', 'blow'], 3: ['lie', 'warm', 'pour'], 4: ['music', 'sniff', 'water'], 5: ['stretch', 'lie', 'fan'],
     7: ['lie', 'steer', 'read'], 8: ['lie', 'peek', 'warm'], 9: ['lie', 'pour', 'touch'], 10: ['fan', 'drink', 'pick'], 11: ['lie', 'lid', 'scope'], 12: ['stretch', 'shake', 'drink'],
     13: ['lie', 'music', 'clap'], 14: ['turn', 'lie', 'dip'], 16: ['eat', 'knead', 'lie'], 17: ['scope', 'touch', 'lie'], 18: ['wind', 'turn', 'lie'], 19: ['dip', 'eat', 'lie'],
+    24: ['lie', 'warm', 'scope'], 25: ['lie', 'peek', 'listen'], 26: ['drink', 'warm', 'peek'], 27: ['lie', 'touch', 'carry'],
+    28: ['lie', 'wipe', 'touch'], 29: ['lie', 'eat', 'knit'], 30: ['lie', 'write', 'lantern'], 31: ['lie', 'drink', 'water'],
     20: ['grind', 'blow', 'lie'], 21: ['lie', 'knock', 'pick'], 22: ['read', 'pick', 'write'], 23: ['pour', 'peek', 'lie'],
   };
   // 지형지물 (Interact.SCENERY 순서)
   const SCENERY = ['stretch', 'music', 'lid', 'stack', 'sniff', 'warm', 'listen', 'gull', 'snow', 'warm', 'pick', 'listen',
-    'dip', 'clap', 'dip', 'sweep', 'eat', 'scope', 'ring', 'dip', 'kite', 'lid', 'read', 'fan'];
+    'dip', 'clap', 'dip', 'sweep', 'eat', 'scope', 'ring', 'dip', 'kite', 'lid', 'read', 'fan',
+    // 먼바다 섬
+    'wish', 'peek', 'lantern', 'sweep', 'ring', 'pick', 'cheer', 'pet'];
   // 비밀 공간 (Interact.SECRET 순서)
   const SECRET = ['read', 'pet', 'pull', 'knock', 'peek', 'fan', 'pet', 'pet', 'hammer', 'wish', 'pick', 'dance',
-    'lid', 'knock', 'dip', 'read', 'eat', 'wish', 'turn', 'lantern', 'bow', 'clap', 'read', 'lantern'];
+    'lid', 'knock', 'dip', 'read', 'eat', 'wish', 'turn', 'lantern', 'bow', 'clap', 'read', 'lantern',
+    'pet', 'peek', 'listen', 'pick', 'listen', 'pet', 'read', 'pet'];
   const NAMES = ['rest', 'lie', 'drink', 'eat', 'warm', 'wish', 'peek', 'read', 'touch', 'turn', 'sniff', 'listen', 'water', 'dip', 'cheer', 'grill', 'stack', 'gull',
     'ring', 'pull', 'grind', 'lid', 'wipe', 'stir', 'wind', 'knock', 'pet', 'pick', 'drum', 'paint', 'sweep', 'knit', 'hammer', 'scope', 'shake', 'fan', 'music',
     'dance', 'bow', 'clap', 'stretch', 'bubbles', 'kite', 'steer', 'knead', 'pound', 'chop', 'plant', 'write', 'lantern', 'blow', 'snow', 'hang', 'carry', 'pour'];

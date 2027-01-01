@@ -7,6 +7,8 @@ const Secrets = (() => {
     ['모래시계', '모래 속 유적'], ['반딧불 병', '빛나는 버섯 굴'], ['푸른 조약돌', '폭포 뒤 동굴'], ['돌 조각상', '지하 석실'],
     ['별사탕 병', '마카롱 탑'], ['별 조각', '별 징검다리'], ['금 태엽', '시계 속 발판'], ['온천 달걀', '김 골짜기 다리'],
     ['바람개비', '생울타리 미로'], ['분홍 산호 가지', '가라앉은 배'], ['마법 책', '펼친 책 속 성'], ['연꽃 등불', '연잎 징검다리'],
+    ['오로라 구슬', '오로라 동굴'], ['반딧불 초롱', '고목 속 빛의 방'], ['작은 청동 종', '종이 숨은 골짜기'], ['분홍 소금 결정', '분홍 소금 광산'],
+    ['노래하는 수정', '수정 동굴'], ['물빛 진주', '뿌리 아래 물길'], ['소원 등', '소원의 등 공방'], ['등딱지 조각', '거북의 꿈 방'],
   ];
   const p = (d, f) => `<path d="${d}" fill="${f}"/>`, c = (x, y, r, f, o = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" opacity="${o}"/>`;
   const ln = (d, s, w) => `<path d="${d}" stroke="${s}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -35,6 +37,14 @@ const Secrets = (() => {
     ln('M35 64V30M35 46L18 28V14M35 38L52 22V8M18 28L8 24M52 26L62 24','#f27a9a',7),
     p('M14 12H52Q58 12 58 18V60H20Q14 60 14 54Z','#6a3a8a') + ln('M20 52H58','#f4ead4',6) + p('M36 20L40 28L49 29L42 35L44 44L36 39L28 44L30 35L23 29L32 28Z','#ffd96a'),
     p('M35 14Q46 28 35 48Q24 28 35 14Z','#f48fb1') + p('M14 26Q34 28 35 48Q14 48 14 26Z','#f7b0c8') + p('M56 26Q36 28 35 48Q56 48 56 26Z','#f7b0c8') + p('M8 48H62Q54 64 35 64T8 48Z','#4f9a4a') + c(35,38,5,'#ffe36a'),
+    c(35,35,26,'#2a3a6a') + ln('M14 40Q24 18 36 34T58 26','#50ffb0',5) + ln('M16 50Q30 34 40 46T56 40','#60d0ff',4) + c(26,24,4,'#fff'),
+    p('M28 10H42V18H28Z','#8a5a34') + p('M22 18H48Q56 36 48 58H22Q14 36 22 18Z','#bfe0c8') + c(30,34,4,'#f4e04a') + c(40,44,5,'#f4e04a') + c(34,50,3,'#f4e04a') + c(42,28,3,'#f4e04a'),
+    ln('M35 8V18','#6a4a30',5) + p('M22 50Q22 18 35 18T48 50Z','#6a8a70') + p('M18 50H52V58H18Z','#4f6a56') + c(35,62,4,'#d9a860'),
+    p('M22 20L40 10L56 30L48 58L24 60L14 38Z','#f0a8b8') + p('M22 20L40 10L36 34Z','#fbd0da') + p('M36 34L56 30L48 58Z','#d8809a'),
+    p('M26 8L36 24L34 62H20L18 24Z','#7ad8ff') + p('M46 22L56 36L52 62H38L38 36Z','#b98cff') + p('M26 8L36 24L26 26Z','#d8f4ff'),
+    p('M8 40Q35 70 62 40Q35 52 8 40Z','#7a9aa8') + c(35,32,18,'#eaf4f8') + c(29,26,6,'#fff') + c(40,38,5,'#bfe0ee'),
+    ln('M35 4V14','#6a3424',4) + p('M18 20Q35 8 52 20L48 52H22Z','#ff7050') + p('M22 52H48V58H22Z','#f2c14e') + ln('M35 58V68','#f2c14e',4),
+    p('M35 8L60 22V48L35 62L10 48V22Z','#6a7a40') + p('M35 20L49 28V43L35 51L21 43V28Z','#9aaa54') + ln('M35 8V20M60 22L49 28M60 48L49 43M35 62V51M10 48L21 43M10 22L21 28','#c9b46a',3),
   ];
   const icon = (i, dim) => `<svg viewBox="0 0 70 70" aria-hidden="true">${dim ? ICON[i].replace(/(fill|stroke)="#[0-9a-f]+"/g, '$1="#cbbd99"') : ICON[i]}</svg>`;
 
@@ -47,6 +57,8 @@ const Secrets = (() => {
     [0xe0bd7a, 0x2a1a0c, 0xffe4b0, 1.3, 1.7], [0x2e2a45, 0x0d0a1c, 0xb0b8ff, 0.5, 1.2], [0x52706a, 0x0f2226, 0xd0fff4, 1.0, 1.6], [0x77756c, 0x111110, 0xd8d8c8, 0.8, 1.4],
     [0, 0xf7cfe0, 0xfff0f8, 1.3, 1.8], [0, 0x0d1030, 0xc0c8ff, 0.8, 1.4], [0, 0x2a1c12, 0xffe2b0, 1.1, 1.7], [0, 0x8fb8c8, 0xf0fcff, 1.2, 1.8],
     [0, 0xa8ddf2, 0xffffff, 1.6, 2.0], [0, 0x0f4a66, 0xbfeeff, 0.9, 1.6], [0, 0x2a1a30, 0xffe8c8, 1.0, 1.7], [0, 0x14243a, 0xc8d8ff, 0.8, 1.4],
+    [0, 0x0c1a30, 0xcfe8ff, 0.8, 1.5], [0, 0x160e06, 0xffe0b0, 0.7, 1.4], [0, 0x9ab0b0, 0xeef6f2, 1.1, 1.8], [0, 0x3a1c28, 0xffe0e8, 0.9, 1.7],
+    [0, 0x120c28, 0xc8c0ff, 0.7, 1.4], [0, 0x0e2a30, 0xc0f0ff, 0.9, 1.5], [0, 0x2a1408, 0xffe0b0, 1.0, 1.6], [0, 0x081428, 0xb0d8ff, 0.8, 1.4],
   ];
   const merge = (G, keep) => { // keep: 따로 남길 조각
     const T = THREE, kinds = new Map();
@@ -231,6 +243,7 @@ const Secrets = (() => {
 
   const EARTH = { base: [0x8fb35a, 0x8a8378], flower: [0xa5c265, 0x9a9184], volcano: [0x5a5049, 0x463c3a], sand: [0xf0dba2, 0xc9ab78], gull: [0x9aa67a, 0xa39d92], arch: [0x93a860, 0x8a7d70],
     snow: [0xf2f7fb, 0x93a7b8], maple: [0xc9a552, 0x8a8378], bamboo: [0x8cb45c, 0x8a8378], pirate: [0x9cbf62, 0xa08f74], desert: [0xe8c577, 0xb98f58], mushroom: [0x4f7565, 0x5d5570], falls: [0x74aa55, 0x6c7772], ruins: [0x96ab63, 0x9c968a],
+    aurora: [0xe8f2f8, 0x8aa6c0], firefly: [0x3f6a45, 0x4a5a48], mist: [0x8a9a8c, 0x7a807c], salt: [0xdcc6c2, 0xbda4aa], crystal: [0x6a5f8a, 0x4a4468], mangrove: [0x6f9448, 0x7a6a4a], lantern: [0xb8945c, 0x8a7060], turtle: [0x7a9a48, 0x6a6a48],
     candy: [0xf7b7cd, 0xe9d3b0], star: [0x6f76a8, 0x8d8fb8], clock: [0xa8a070, 0x8a7a66], onsen: [0x9ab47a, 0x9a8a82], mill: [0xd9c25a, 0xa89a7a], coral: [0xf2c9a8, 0xe8907c], books: [0x8faa68, 0x8a6a5a], lotus: [0x7fb56a, 0x8a9078] };
   // 언덕이 차지하는 둥근 자리 [x, z, 반지름]. 걷기를 막고, 자리를 고를 때도 쓴다.
   const MOUND = [[0, -3.1, 3.1], [-2.7, -1.7, 1.7], [2.7, -1.8, 1.7]];
@@ -250,7 +263,7 @@ const Secrets = (() => {
     return bad;
   };
   // 굴처럼 생긴 입구는 언덕에 파묻고, 우물·연못처럼 땅에 놓이는 것은 둘레만 다듬는다
-  const FLAT = [2, 6, 13, 19];
+  const FLAT = [2, 6, 13, 19, 24, 25, 26, 27, 28, 29, 30, 31]; // 24번부터는 입구 모형이 스스로 선다
   const blend = (g, i) => {
     const T = THREE, { add, lambert: L } = World, s = World.ISLANDS[i], [grass, stone] = EARTH[s.kind] || EARTH.base;
     let seed = i * 97 + 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -283,6 +296,11 @@ const Secrets = (() => {
   // 섬에 보이는 입구. 앞이 +z.
   const mouth = i => {
     const T = THREE, { add, lambert: L } = World, g = new T.Group();
+    if (i >= 24) { // 먼바다 섬: 비탈에서도 뜨지 않게 받침을 깐다
+      const out = Newlands.mouth(i - 16);
+      add(out, new T.CylinderGeometry(2, 2.3, 1.8, 10), L(0x8b8279), 0, -0.92, -0.4);
+      return out;
+    }
     const B = (c, w, h, d, x, y, z, rz = 0, rx = 0) => add(g, new T.BoxGeometry(w, h, d), L(c), x, y, z, m => m.rotation.set(rx, 0, rz));
     const C = (c, r0, r1, h, x, y, z, n = 10, rz = 0) => add(g, new T.CylinderGeometry(r0, r1, h, n), L(c), x, y, z, m => { m.rotation.z = rz; });
     const S = (c, r, x, y, z, sy = 1) => add(g, new T.SphereGeometry(r, 10, 8), L(c), x, y, z, m => { m.scale.y = sy; });

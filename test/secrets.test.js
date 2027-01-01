@@ -5,9 +5,9 @@ const Secrets = require('../src/secrets.js');
 const Rooms = require('../src/rooms.js');
 
 test('열여섯 섬마다 아이템과 공간이 있다', () => {
-  assert.strictEqual(Secrets.ITEMS.length, 24);
-  assert.strictEqual(Secrets.LOOK.length, 24);
-  assert.strictEqual(new Set(Secrets.ITEMS.map(i => i[0])).size, 24);
+  assert.strictEqual(Secrets.ITEMS.length, 32);
+  assert.strictEqual(Secrets.LOOK.length, 32);
+  assert.strictEqual(new Set(Secrets.ITEMS.map(i => i[0])).size, 32);
 });
 
 test('모든 공간에서 들어간 자리부터 아이템 곁까지 걸어간다', () => {
@@ -26,7 +26,7 @@ test('저장에서 읽은 보물은 올바른 것만 한 번씩 남는다', () =
 });
 
 test('새 섬의 비밀 공간은 끊기지 않은 길로 아이템 곁까지 이어지고, 누를 곳이 길 위에 있다', () => {
-  for (let k = 0; k < 8; k++) {
+  for (let k = 0; k < 16; k++) {
     const { points, stops } = Newlands.walkway(k);
     for (let n = 1; n < points.length; n++) assert.ok(Math.hypot(points[n].x - points[n - 1].x, points[n].y - points[n - 1].y, points[n].z - points[n - 1].z) <= 0.21, `${k}-${n}`);
     assert.ok(stops[Newlands.TOUCH[k].s] !== undefined, `${k} 누를 곳`);
@@ -38,7 +38,7 @@ test('새 섬의 비밀 공간은 끊기지 않은 길로 아이템 곁까지 �
 
 test('입구 언덕은 문 앞을 막지 않고, 겹치거나 물에 걸치지 않는 자리를 고른다', () => {
   const front = { x: 0, z: 3.2 };
-  for (let i = 0; i < 24; i++) for (const [x, z, r] of Secrets.mounds(i)) assert.ok(Math.hypot(x - front.x, z - front.z) > r + 2, `${i}`);
+  for (let i = 0; i < 32; i++) for (const [x, z, r] of Secrets.mounds(i)) assert.ok(Math.hypot(x - front.x, z - front.z) > r + 2, `${i}`);
   assert.strictEqual(Secrets.mounds(2).length, 0); // 우물
   const parts = Secrets.mounds(0), dry = () => 3;
   assert.strictEqual(Secrets.fit(0, 0, 0, parts, [], dry), 0);

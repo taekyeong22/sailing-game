@@ -1,7 +1,8 @@
-// 섬 특산물: 24가지 모형과 그림, 땅에 생길 자리
+// 섬 특산물: 32가지 모형과 그림, 땅에 생길 자리
 const Specialty = (() => {
-  const NAMES = ['갯방풍','솔방울','홍시','도라지','딸기','군고구마','소라껍데기','갈매기알빵','눈꽃빙수','죽순','밤','야자열매','대추야자','송이버섯','산머루','옛 동전','별사탕','별가루 쿠키','태엽 초콜릿','온천 달걀','갓 구운 빵','미역','양피지','연근'];
+  const NAMES = ['갯방풍','솔방울','홍시','도라지','딸기','군고구마','소라껍데기','갈매기알빵','눈꽃빙수','죽순','밤','야자열매','대추야자','송이버섯','산머루','옛 동전','별사탕','별가루 쿠키','태엽 초콜릿','온천 달걀','갓 구운 빵','미역','양피지','연근','얼음 사탕','오디','안개 녹차','꽃소금','수정 사탕','맹그로브 꿀','월병','바다 미역'];
     const model = i => {
+    if (i >= 24) return Newlands.item(i - 16); // 먼바다 섬의 것은 farlands.js
     const T = THREE, g = new T.Group(), mats = new Map();
     const L = c => { if (!mats.has(c)) mats.set(c, new T.MeshLambertMaterial({ color: c })); return mats.get(c); };
     const add = (geo, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geo, L(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };

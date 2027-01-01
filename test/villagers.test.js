@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const Villagers = require('../src/villagers.js');
 
-test('모래톱섬과 옛터섬은 무인도이고, 나머지 22곳에는 1~4명이 산다', () => {
-  assert.strictEqual(Villagers.OUT.length, 22);
+test('모래톱섬과 옛터섬은 무인도이고, 나머지 30곳에는 1~4명이 산다', () => {
+  assert.strictEqual(Villagers.OUT.length, 30);
   assert.strictEqual(Villagers.of(6), undefined);
   assert.strictEqual(Villagers.of(15), undefined);
   for (const o of Villagers.OUT) assert.ok(o[1] >= 1 && o[1] <= 4);
@@ -28,7 +28,7 @@ test('주민은 섬에 맞는 일과 어디서나 하는 일을 하고, 비가 �
     assert.ok(!Villagers.acts(o[0]).includes('gym'));
     assert.deepStrictEqual(Villagers.acts(o[0], { rain: true }), ['umbrella']);
   }
-  assert.strictEqual(Object.keys(Villagers.ACTS).length + 1, 28);
+  assert.strictEqual(Object.keys(Villagers.ACTS).length + 1, 52);
 });
 test('같은 섬의 주민은 되도록 다른 일을 한다', () => {
   const used = [];

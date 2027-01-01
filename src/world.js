@@ -66,6 +66,14 @@ const World = (() => {
     [480, -980, '[초대장] 시계탑 종이 열두 번 울리면 빵을 구워 둘게요. 늦어도 괜찮아요.'],
     [1040, -860, '[풍차지기의 쪽지] 바람 없는 날은 풍차도 쉽니다. 당신도 쉬세요.'],
     [-1010, -150, '[별 배달] 이 병을 열면 소원 하나가 도착합니다. 천천히 말해 보세요.'],
+    [-190, 1540, '[얼음 쪽지] 하늘이 초록으로 흔들리면 편지를 써요. 당신 하늘은 무슨 색인가요?'],
+    [-1180, 990, '[숲의 안부] 병에 담은 불빛은 놓아 주었어요. 그래도 길은 환했어요.'],
+    [-1580, 80, '[흐린 글씨] 안개가 걷히면 만나자 했지요. 걷히지 않아도 종을 칠게요.'],
+    [-1210, -1020, '[짠 종이] 울고 싶은 날은 소금밭에 와요. 짠 건 여기 다 있으니까.'],
+    [-170, -1520, '[악보 조각] 도, 미, 솔. 세 번째 수정을 두드리면 두더지가 화를 냅니다.'],
+    [940, -1170, '[꿀 묻은 편지] 나무가 한 뼘 바다로 걸었어요. 저도 한 뼘 용감해졌어요.'],
+    [1570, -170, '[소원 쪽지] 이 글을 주운 사람의 소원도 같이 띄워 주세요.'],
+    [1140, 1050, '[거북지기의 일기] 섬이 눈을 떴다가 다시 감았다. 좋은 꿈인 모양이다.'],
   ].map(([x, z, text, series = null, part = 0], i) => ({ x, z, text, series, part, i }));
 
   // 섬 안쪽으로 얼마나 들어왔는지. 0이면 물가, 음수면 바다.
@@ -574,7 +582,7 @@ const World = (() => {
       };
       if (s.kind === 'pirate') taken.push({ x: s.x + 6, z: s.z - 38, r: 6 }, { x: s.x - 18, z: s.z - 40, r: 10 });
       if (s.kind === 'sand') taken.push({ x: s.x, z: s.z, r: 4 });
-      if (s.shape) Newlands.decorate(s, G, trunks, balls);
+      if (s.shape) { const f = Newlands.decorate(s, G, trunks, balls); if (f) anim.push(f); }
       else if (s.kind === 'light') {
         many(16, () => tree(s, 'pine', GREEN, 0.2, 0.7));
         const g = new T.Group(); g.position.set(s.x, top - 0.6, s.z); G.add(g);
@@ -707,7 +715,7 @@ const World = (() => {
     inst(new T.CylinderGeometry(0.22, 0.34, 3.4, 5), trunks); inst(new T.ConeGeometry(1, 1.25, 7), pines).userData.leaf = true;
     inst(new T.IcosahedronGeometry(1, 0), balls).userData.leaf = true; inst(rockGeo, rocks).userData.rock = true;
     return { group: G, update: (t, night, at, sight) => {
-      glow.emissiveIntensity = night * 1.6; anim.forEach(f => f(t, night));
+      glow.emissiveIntensity = night * 1.6; anim.forEach(f => f(t, night, at, sight));
       for (const l of lands) {
         const far = Math.hypot(l.s.x - at.x, l.s.z - at.z) - l.s.r * 1.6, near = far < sight;
         for (const m of l.parts) m.visible = near;

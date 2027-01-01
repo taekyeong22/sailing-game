@@ -44,11 +44,11 @@ const Journal = (() => {
     let water;
     try {
       scene.traverse(o => {
-        const off = hide.includes(o) || o.isPoints || o.isLineSegments || o.userData.sky;
+        const off = hide.includes(o) || o.isPoints || o.isLineSegments || o.userData.sky || o.userData.nightOnly; // 낮 사진에는 밤 풍경을 담지 않는다
         if (off && o.visible) { o.visible = false; hidden.push(o); }
         else if (!off && o.isMesh && !o.visible) { o.visible = true; shown.push(o); }
       });
-      water = new T.Mesh(new T.CircleGeometry(2000, 32), new T.MeshBasicMaterial({ color: 0x3fa9b8 }));
+      water = new T.Mesh(new T.CircleGeometry(2600, 32), new T.MeshBasicMaterial({ color: 0x3fa9b8 }));
       water.rotation.x = -Math.PI / 2; scene.add(water);
       scene.fog = null; scene.background = new T.Color(0xbfe4ee); gl.shadowMap.autoUpdate = false;
       hemi.intensity = 1.6; hemi.color.set(0xffffff); hemi.groundColor.set(0x3f6f78); sun.intensity = 2; sun.color.set(0xffffff); sun.position.set(sun.target.position.x + 20, 40, sun.target.position.z + 15);

@@ -13,6 +13,10 @@ const Villagers = (() => {
     [18, 3, 0x6a4a36, 0x3a2a22, 0xd9a02e, 'beret', 0x3a2a22], [19, 3, 0xe8e0f0, 0x6a7aa8, 0x3a4a80, 'band', 0xffffff],
     [20, 3, 0x5a86b8, 0xd9c49a, 0xffffff, 'straw', 0xd9b450], [21, 2, 0xf08070, 0x3a90a0, 0xfff0e0, 'flower', 0xf25f7a],
     [22, 2, 0x6a3a4a, 0x3a2a30, 0xd9a02e, 'hood', 0x8a4a5a], [23, 2, 0xf4f0e4, 0x6a9a8a, 0xf48fb1, 'cone', 0xc9b46a],
+    [24, 1, 0x3f6aa8, 0x2a3a5a, 0xf4fbff, 'fur', 0xf4fbff], [25, 1, 0x4f8a4a, 0x6a5238, 0xe8ff70, 'leaf', 0x6aae4a],
+    [26, 1, 0x8a929a, 0x4a525c, 0xd9c49a, 'cone', 0xb8b4a0], [27, 1, 0xf4eee8, 0xd8a0a8, 0xe87890, 'straw', 0xf0dca8],
+    [28, 1, 0x6a4a9a, 0x35285a, 0x9affe0, 'hood', 0x8a6ac0], [29, 1, 0x2f8a78, 0xd9c49a, 0xf2c14e, 'band', 0xd8603a],
+    [30, 1, 0xc4432f, 0x3a2a2a, 0xf2c14e, 'beret', 0xa8301c], [31, 1, 0x5a9a8a, 0x8a7a50, 0xf4efe0, 'turban', 0x6a8a48],
   ];
   const of = i => OUT.find(o => o[0] === i);
   // 방문한 섬. 이 기록이 없는 예전 저장은 발견한 섬을 방문한 것으로 본다.
@@ -28,6 +32,9 @@ const Villagers = (() => {
     flute: [9, 17, 12], dance: [16, 4, 11], pot: [2, 16, 19], read: [22], stars: [17, 7, 0, 3], paint: [4, 10, 23],
     kite: [7, 20, 0], laundry: [2, 14, 19], well: [12, 2, 5], farm: [1, 20, 2], grill: [0, 21, 11], snowman: [8],
     drum: [5, 16, 10], sand: [11, 21, 16], hammer: [7, 18, 11], net: [4, 13, 1], feed: [7, 23], hammock: [11, 9, 14],
+    icefish: [24], carve: [24], sled: [24], firefly: [25], mulberry: [25], leaffan: [25], lamp: [26], tealeaf: [26], bell: [26],
+    rake: [27], sack: [27], saltpile: [27], pick: [28], polish: [28], xylo: [28], mend: [29], row: [29], crab: [29],
+    lantern: [30], hanglamp: [30], mooncake: [30], kelp: [31], scrub: [31], conch: [31],
     stroll: null, nap: null, gym: null,
   };
   // 그 섬에서 지금 할 수 있는 일. 비 오는 날은 모두 우산을 쓰고, 체조는 아침에만 한다.
@@ -126,6 +133,67 @@ const Villagers = (() => {
         [0, 1, 2].forEach(i => { const x = 0.45 + i * 0.28, y = 1.1 + i * 0.35, w = 0.16 + i * 0.05; for (const m of [box(set, 0x2f5f9a, w, 0.035, 0.03, x, y + w, -0.7), box(set, 0x2f5f9a, w, 0.035, 0.03, x, y, -0.7), stick(set, 0x2f5f9a, w * 1.4, x, y + w / 2, -0.7, 0, -0.8, 0.018)]) bob(m, 0.1, 1.5, -i); });
         pose = (u, t) => { u.body.rotation.x = -1.52; u.body.position.set(0, 0.45 + Math.sin(t * 1.6) * 0.02, 1.1); u.arms[0].rotation.z = -0.3; u.arms[1].rotation.z = 0.3; }; },
       umbrella() { stick(hand, 0x6b4a2a, 1.4, 0.35, 1.95, 0.55, 0, 0, 0.03); cone(hand, 0x5a86b8, 0.95, 0.38, 0.2, 2.75, 0.45); },
+      // ---------- 먼바다 섬의 일 ----------
+      icefish() { stick(hand, wood, 1.6, 0.2, 1.4, 1.0, 1.25); cyl(set, 0x2a6a9a, 0.55, 0.55, 0.05, 0, 0.03, 2); put(set, new T.TorusGeometry(0.58, 0.07, 6, 18), 0xdcf6ff, 0, 0.06, 2, 1.57);
+        const line = stick(set, 0xffffff, 1.3, 0, 0.65, 1.75, 0, 0, 0.012), fish = ball(set, 0x7a98a8, 0.16, 0, 0, 2); fish.scale.set(0.6, 1.6, 0.7); stool();
+        pose = (u, t) => { sit(u); const b = Math.max(0, Math.sin(t * 1.6)) ** 2; A(-1 - b * 0.8)(u); hand.rotation.x = -b * 0.35; line.position.y = 0.65 + b * 0.45; fish.position.y = b * 1.2 - 0.2; }; },
+      carve() { stick(hand, wood, 0.6, 0.25, 1.75, 0.6, 0.6); box(hand, iron, 0.22, 0.22, 0.34, 0.25, 1.95, 0.85); box(set, 0xbfe6ff, 0.9, 0.5, 0.9, 0, 0.25, 1.25); ball(set, 0xdcf6ff, 0.34, 0, 0.82, 1.25); ball(set, 0xdcf6ff, 0.24, 0, 1.28, 1.25); for (const x of [-0.16, 0.16]) cone(set, 0xbfe6ff, 0.09, 0.22, x, 1.52, 1.25);
+        pose = (u, t) => { const k = Math.max(0, Math.sin(t * 5)); A(-1.2, -2 + k * 0.8)(u); hand.rotation.x = k * 0.8; }; },
+      sled() { const g = new T.Group(); set.add(g); box(g, wood, 0.8, 0.12, 1.4, 0, 0.4, 1.2); for (const x of [-0.35, 0.35]) box(g, 0x6a4a30, 0.08, 0.08, 1.7, x, 0.12, 1.2); box(g, 0xc4432f, 0.55, 0.45, 0.5, 0, 0.7, 1.4); box(g, 0x3f6aa8, 0.45, 0.3, 0.4, 0, 0.62, 0.9);
+        pose = (u, t) => { const k = Math.sin(t * 5); A(-1.35)(u); u.body.rotation.x = 0.25; u.legs[0].rotation.x = k * 0.5; u.legs[1].rotation.x = -k * 0.5; u.body.position.z = Math.sin(t * 0.9) * 0.3; g.position.z = u.body.position.z; }; },
+      firefly() { put(hand, new T.CylinderGeometry(0.24, 0.24, 0.42, 10, 1, true), 0xbfe8f0, 0, 1.9, 0.72).material = dry(0xbfe8f0); cyl(hand, wood, 0.26, 0.26, 0.08, 0, 2.14, 0.72);
+        for (let i = 0; i < 6; i++) bob(ball(hand, 0xfff880, 0.05, Math.cos(i * 2.1) * 0.13, 1.78 + (i % 3) * 0.12, 0.9 + Math.sin(i) * 0.05), 0.09, 5, i * 1.7);
+        for (let i = 0; i < 9; i++) bob(ball(set, 0xe8ff70, 0.05, Math.cos(i * 2.4) * 1.3, 1 + ((i * 5) % 7) * 0.25, Math.sin(i * 2.4) * 0.8), 0.18, 2, i);
+        pose = (u, t) => { A(-1.9)(u); u.body.rotation.z = hand.rotation.z = Math.sin(t * 3) * 0.12; }; },
+      mulberry() { cyl(set, 0x6a4a34, 0.2, 0.28, 2.4, 0.5, 1.2, 1.5); for (const [x, y, s] of [[0.2, 2.7, 0.75], [0.95, 2.45, 0.55]]) ball(set, 0x3a7a48, s, x, y, 1.5); for (let i = 0; i < 9; i++) ball(set, 0x6a1a5a, 0.09, -0.1 + ((i * 3) % 8) * 0.14, 2.05 + ((i * 5) % 4) * 0.16, 0.95);
+        cyl(set, 0xb5854f, 0.38, 0.28, 0.32, -0.75, 0.16, 0.7); for (let i = 0; i < 5; i++) ball(set, 0x6a1a5a, 0.1, -0.75 + Math.cos(i) * 0.18, 0.36, 0.7 + Math.sin(i) * 0.18);
+        pose = (u, t) => { const k = Math.max(0, Math.sin(t * 2.2)); A(-1, -0.6 - k * 2)(u); }; },
+      leaffan() { stick(hand, 0x5a8a3a, 0.55, 0.42, 1.25, 0.62, 0.35); const leaf = ball(hand, 0x6aae4a, 0.4, 0.42, 1.68, 0.8); leaf.scale.set(0.85, 1.1, 0.12); stool();
+        pose = (u, t) => { sit(u); const k = Math.sin(t * 5); A(-0.5, -1.5)(u); hand.rotation.z = k * 0.2; u.arms[1].rotation.z = k * 0.2; }; },
+      lamp() { cyl(set, 0x8a8c86, 0.3, 0.42, 1.2, 0, 0.6, 1.25); box(set, 0x8a8c86, 0.9, 0.18, 0.9, 0, 1.28, 1.25); box(set, 0xffc860, 0.5, 0.5, 0.5, 0, 1.62, 1.25); cone(set, 0x5a5c58, 0.8, 0.55, 0, 2.15, 1.25); box(hand, 0xf4f0e4, 0.34, 0.3, 0.1, 0.25, 1.3, 0.74);
+        pose = (u, t) => { const k = Math.sin(t * 4); A(-0.5, -1.35 + k * 0.2)(u); u.arms[1].rotation.z = k * 0.3; hand.position.y = 1.48 + k * 0.16; hand.position.x = Math.cos(t * 4) * 0.08; }; },
+      tealeaf() { for (const [x, z] of [[-0.6, 1.2], [0.25, 1.5], [1, 1.05]]) for (let i = 0; i < 4; i++) ball(set, i % 2 ? 0x4f8a3a : 0x5a9a44, 0.3, x + Math.cos(i * 1.6) * 0.2, 0.32 + (i % 3) * 0.14, z + Math.sin(i * 1.6) * 0.2);
+        cyl(hand, 0xb5854f, 0.24, 0.18, 0.3, -0.45, 1.0, 0.55); for (let i = 0; i < 4; i++) ball(hand, 0x9ad060, 0.08, -0.45 + Math.cos(i * 1.6) * 0.11, 1.18, 0.55 + Math.sin(i * 1.6) * 0.11);
+        pose = (u, t) => { const k = Math.max(0, Math.sin(t * 3)); A(-0.6, -0.9 - k * 0.6)(u); u.body.rotation.x = 0.2 + k * 0.18; }; },
+      bell() { for (const x of [-0.9, 0.9]) stick(set, 0x8a3a2a, 2.9, x, 1.45, 1.6, 0, 0, 0.11); box(set, 0x8a3a2a, 2.2, 0.22, 0.25, 0, 2.95, 1.6);
+        const b = new T.Group(); b.position.set(0, 2.85, 1.6); set.add(b); cyl(b, 0x6a8a70, 0.36, 0.5, 0.85, 0, -0.75, 0); ball(b, 0x6a8a70, 0.36, 0, -0.33, 0); stick(hand, wood, 0.9, 0, 1.6, 0.85, 1.57, 0, 0.08);
+        pose = (u, t) => { const k = Math.sin(t * 2.4); A(-1.5)(u); hand.position.z = Math.max(0, k) * 0.22; u.body.rotation.x = Math.max(0, k) * 0.18; b.rotation.x = Math.max(0, -k) * Math.sin(t * 13) * 0.08; }; },
+      rake() { stick(hand, wood, 1.9, 0, 0.85, 0.85, 0.95); box(hand, wood, 0.9, 0.18, 0.12, 0, 0.16, 1.62); cyl(set, 0x7fb8e0, 1.1, 1.1, 0.05, 0, 0.03, 1.9); put(set, new T.TorusGeometry(1.1, 0.1, 6, 24), 0xf6f0ea, 0, 0.06, 1.9, 1.57); const pile = cone(set, 0xffffff, 0.3, 0.3, 0.75, 0.18, 1.6);
+        pose = (u, t) => { const k = Math.sin(t * 2.4); A(-1)(u); u.body.rotation.x = 0.15 + k * 0.08; hand.position.z = k * 0.25; pile.scale.setScalar(1 + k * 0.15); }; },
+      sack() { const s = ball(hand, 0xe8dcc0, 0.45, 0, 2.55, 0.05); s.scale.set(1.3, 0.8, 1); cyl(hand, 0xc4432f, 0.08, 0.1, 0.15, -0.62, 2.55, 0.05, 0, 1.57); for (const x of [-1.3, 1.3]) cone(set, 0xffffff, 0.45, 0.7, x, 0.35, -0.3);
+        pose = (u, t) => { const k = Math.sin(t * 5); u.legs[0].rotation.x = k * 0.5; u.legs[1].rotation.x = -k * 0.5; A(-2.7)(u); u.body.rotation.x = 0.1; u.body.position.y = Math.abs(k) * 0.07; hand.position.y = 1.48 + Math.abs(k) * 0.07; }; },
+      saltpile() { const pile = cone(set, 0xffffff, 0.75, 1.1, 0, 0.55, 1.4); cone(set, 0xffffff, 0.4, 0.55, 1.2, 0.27, 0.9); stick(hand, wood, 0.9, 0, 1.35, 0.8, 1.1); box(hand, wood, 0.6, 0.1, 0.5, 0, 1.15, 1.25);
+        pose = (u, t) => { const k = Math.max(0, Math.sin(t * 3.5)); A(-1.5 + k * 0.5)(u); hand.position.y = 1.48 + k * 0.3; u.body.rotation.x = 0.25 - k * 0.18; pile.scale.y = k < 0.15 ? 0.94 : 1; }; },
+      pick() { stick(hand, wood, 1.1, 0, 2.35, 0.55, -0.35, 0, 0.05); box(hand, iron, 0.1, 0.12, 0.75, 0, 2.9, 0.62);
+        for (const [x, h, c, rz] of [[0, 1.2, 0x7ad8ff, 0], [0.5, 0.8, 0xff9ad8, -0.4], [-0.45, 0.65, 0xb98cff, 0.4]]) { cyl(set, c, 0.18, 0.24, h, x, h / 2, 1.35, 0, rz); cone(set, c, 0.18, 0.4, x - Math.sin(rz) * (h / 2 + 0.2), h / 2 + Math.cos(rz) * (h / 2 + 0.2), 1.35, 0, rz); }
+        pose = (u, t) => { const p = (t % 1.6) / 1.6, k = p < 0.65 ? 0 : Math.sin((p - 0.65) / 0.35 * Math.PI); A(-2.3 + k * 1.4)(u); hand.rotation.x = k * 1.4; u.body.rotation.x = k * 0.18; }; },
+      polish() { const gem = put(hand, new T.OctahedronGeometry(0.3), 0x7ad8ff, -0.2, 1.2, 0.72); gem.scale.y = 1.3; const rag = box(hand, cloth, 0.28, 0.2, 0.08, 0, 1.35, 0.98); stool();
+        for (let i = 0; i < 6; i++) bob(ball(set, 0xffffff, 0.04, Math.cos(i) * 0.55, 1.15 + Math.sin(i) * 0.5, 0.85), 0.08, 4, i * 2);
+        pose = (u, t) => { sit(u); const k = Math.sin(t * 7); A(-1.15, -1.2 + k * 0.15)(u); rag.position.x = k * 0.2; }; },
+      xylo() { const keys = [0xff9ad8, 0xffe080, 0x9affe0, 0x7ad8ff, 0xb98cff].map((c, i) => box(set, c, 0.28, 0.14, 0.9 - i * 0.09, -0.68 + i * 0.34, 0.75, 1.05)); for (const x of [-0.85, 0.85]) stick(set, wood, 0.7, x, 0.35, 1.05);
+        for (const x of [-0.45, 0.45]) { stick(hand, wood, 0.55, x, 1.05, 0.8, 1.1, 0, 0.025); ball(hand, 0xf4ead4, 0.09, x, 0.92, 1.05); }
+        pose = (u, t) => { const k = Math.sin(t * 5); A(-0.9 - Math.max(0, k) * 0.5, -0.9 - Math.max(0, -k) * 0.5)(u); hand.position.y = 1.48 + Math.abs(k) * 0.1; u.body.rotation.z = k * 0.07; const on = Math.floor(t * 3) % 5; keys.forEach((m, i) => { m.position.y = i === on ? 0.7 : 0.75; }); }; },
+      mend() { for (let i = 0; i < 7; i++) for (const s of [-1, 1]) box(set, 0xf4efe0, 0.025, 1.2, 0.025, -0.45 + i * 0.15, 0.65, 1.05, -0.5, s * 0.5); for (let i = 0; i < 4; i++) ball(set, 0x2f8a78, 0.13, -0.45 + i * 0.3, 0.13, 1.5); stool();
+        pose = (u, t) => { sit(u); const k = Math.sin(t * 4) * 0.22; A(-1.1 + k, -1.1 - k)(u); u.body.rotation.x = 0.15; }; },
+      row() { cyl(set, 0x4f8fa0, 1.5, 1.5, 0.04, 0, 0.02, 0); ball(set, 0x8a5a34, 0.75, 0, 0.18, 0).scale.set(0.85, 0.4, 1.9); box(set, 0x6a4230, 1, 0.06, 2, 0, 0.44, 0); stick(hand, wood, 2, -0.6, 0.95, 0.6, 0.5, -0.7); box(hand, wood, 0.08, 0.5, 0.28, -1.25, 0.2, 1.05);
+        pose = (u, t) => { sit(u); u.body.position.y = 0.05; const k = Math.sin(t * 2.4); A(-1.2 + k * 0.4)(u); u.body.rotation.x = k * 0.18; hand.rotation.x = -k * 0.4; hand.position.y = 1.48 + Math.max(0, Math.cos(t * 2.4)) * 0.18; }; },
+      crab() { stick(hand, pale, 1.3, 0, 1.1, 0.9, 0.9); cyl(hand, 0xc9a45a, 0.32, 0.2, 0.28, 0, 0.7, 1.45);
+        const g = new T.Group(); g.position.set(0.9, 0.18, 1.5); set.add(g); ball(g, 0xe8603a, 0.22, 0, 0, 0).scale.set(1.4, 0.6, 1); for (const s of [-1, 1]) { ball(g, 0xe8603a, 0.1, s * 0.32, 0.1, 0.1); ball(g, 0x1d1d1d, 0.04, s * 0.08, 0.18, 0.12); }
+        pose = (u, t) => { const k = Math.max(0, Math.sin(t * 2)); A(-1 - k * 0.7)(u); u.body.rotation.x = 0.35 - k * 0.2; g.position.x = 0.7 + Math.sin(t * 3) * 0.5; }; },
+      lantern() { box(set, wood, 1.4, 0.12, 0.8, 0, 0.8, 1.05); for (const x of [-0.55, 0.55]) stick(set, wood, 0.75, x, 0.38, 1.05, 0, 0, 0.07); cyl(set, 0xff7050, 0.3, 0.22, 0.55, 0, 1.14, 1.05); cyl(set, 0xf2c14e, 0.12, 0.12, 0.14, 0.5, 0.93, 0.95); stick(hand, 0x2a2018, 0.5, 0.28, 1.35, 0.85, 0.9, 0, 0.025); stool();
+        pose = (u, t) => { sit(u); const k = Math.sin(t * 5) * 0.14; A(-1.05, -1.25 + k)(u); hand.position.x = k; }; },
+      hanglamp() { stick(set, wood, 3.2, 0.9, 1.6, 1.2, 0, 0, 0.07); box(set, wood, 1.6, 0.1, 0.1, 0.25, 3.15, 1.2); for (const x of [-0.45, 1.25]) bob(cyl(set, 0xff7050, 0.24, 0.17, 0.46, x, 2.7, 1.2), 0.04, 1.5, x * 4); const lamp = cyl(hand, 0xffb050, 0.3, 0.22, 0.55, 0, 1.25, 0.95);
+        pose = (u, t) => { const h = (1 - Math.cos(t * 1.6)) / 2; A(-1 - h * 1.6)(u); hand.position.y = 1.48 + h * 1.0; lamp.rotation.z = Math.sin(t * 3) * 0.08; }; },
+      mooncake() { box(set, 0x8a5a34, 1.9, 0.15, 0.9, 0, 0.95, 1.05); for (const x of [-0.8, 0.8]) stick(set, wood, 0.9, x, 0.45, 1.05, 0, 0, 0.07); const dough = cyl(set, 0xf0d8a8, 0.24, 0.24, 0.22, 0, 1.12, 1.0); for (const [x, z] of [[-0.65, 1], [0.55, 1.2], [0.7, 0.85]]) cyl(set, 0xd8943c, 0.18, 0.18, 0.14, x, 1.1, z); cyl(hand, 0x9a6a40, 0.22, 0.22, 0.18, 0, 1.3, 0.85);
+        pose = (u, t) => { const k = Math.max(0, Math.sin(t * 3)); A(-1 - k * 0.6)(u); hand.position.y = 1.48 + k * 0.4; u.body.rotation.x = 0.18 * (1 - k); dough.scale.y = k < 0.1 ? 0.65 : 1; }; },
+      kelp() { for (const x of [-1.5, 1.5]) stick(set, wood, 2.5, x, 1.25, 1.1, 0, 0, 0.06); stick(set, 0xc9b46a, 3.1, 0, 2.45, 1.1, 0, 1.57, 0.025); for (const x of [-1.05, -0.65, 0.65, 1.05]) bob(box(set, 0x1f5a3a, 0.22, 1, 0.05, x, 1.93, 1.1), 0.04, 2, x * 3); box(hand, 0x2f7a48, 0.24, 0.9, 0.06, 0, 1.05, 0.75);
+        pose = (u, t) => { const h = (1 - Math.cos(t * 1.8)) / 2; A(-0.7 - h * 1.7)(u); hand.position.y = 1.48 + h * 1.0; u.body.rotation.x = (1 - h) * 0.2; }; },
+      scrub() { cyl(set, 0x8a9a48, 0.95, 1.05, 0.18, 0, 0.09, 1.55); cyl(set, 0x9aaa54, 0.65, 0.75, 0.08, 0, 0.22, 1.55); stick(hand, wood, 1.4, 0, 0.85, 0.75, 0.75); const brush = box(hand, 0xc9a45a, 0.5, 0.24, 0.35, 0, 0.35, 1.25);
+        for (let i = 0; i < 7; i++) bob(ball(set, 0xffffff, 0.06 + (i % 3) * 0.02, -0.5 + i * 0.17, 0.5 + (i % 4) * 0.14, 1.5 + Math.sin(i) * 0.3), 0.14, 2.5, i);
+        pose = (u, t) => { const k = Math.sin(t * 5); A(-0.9)(u); u.body.rotation.x = 0.35; hand.position.x = k * 0.28; brush.rotation.y = k * 0.2; }; },
+      conch() { const horn = cone(hand, 0xf6d0c0, 0.26, 0.72, 0, 1.72, 0.75, -1.57); put(hand, new T.TorusGeometry(0.22, 0.07, 8, 16), 0xffe4d8, 0, 1.72, 1.12);
+        const waves = [0, 1, 2].map(i => put(set, new T.TorusGeometry(0.22, 0.02, 6, 20), 0xffffff, 0, 1.75, 1.3));
+        pose = (u, t) => { const h = Math.max(0, Math.sin(t * 1.5)); A(-2.1)(u); u.body.rotation.x = -h * 0.16; horn.position.y = 1.72 - 1.48 + h * 0.08; waves.forEach((w, i) => { const q = (t * 0.9 + i / 3) % 1; w.visible = h > 0.2; w.position.z = 1.3 + q * 0.9; w.scale.setScalar(1 + q * 2.4); }); }; },
       stroll() {},
     };
     G[id]();

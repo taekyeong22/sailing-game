@@ -10,6 +10,7 @@ const Houses = (() => {
     [11, 'log', 0xb08050, 'thatch', 0x7a9a3f, 'barrel'], [12, 'box', 0xe2bd82, 'dome', 0xf1dcae, 'awning'],
     [13, 'round', 0xfaf0dc, 'mush', 0xd8413f, 'round'], [14, 'log', 0x9a7a55, 'gable', 0x2a8f94, 'wheel'],
     [16], [17], [18], [19], [20], [21], [22], [23], // 새 섬의 집 모양은 newlands.js
+    [24], [25], [26], [27], [28], [29], [30], [31],
   ];
   const make = i => {
     if (typeof Newlands !== 'undefined' && i >= Newlands.BASE) return Newlands.house(i - Newlands.BASE);

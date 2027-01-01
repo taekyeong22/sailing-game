@@ -28,7 +28,7 @@ test('섬, 방, 일, 시간, 날씨, 동물마다 할 말이 있다', () => {
   for (const k in Villagers.ACTS) assert.ok(Talk.ACT[k], k);
   for (const [, name] of Weather.PHASES) assert.ok(Talk.TIME[name], name);
   for (const [w] of Weather.LOOKS) assert.ok(Talk.WEATHER[w.label], w.label);
-  assert.strictEqual(Talk.PET.length, 24);
+  assert.strictEqual(Talk.PET.length, 32);
   for (const t of Object.keys(Bag.empty())) assert.ok(Talk.BAG[t], t);
 });
 

@@ -2,7 +2,7 @@
 const Acts = (() => {
   const PI = Math.PI;
   // 동작이 만드는 손 소품을 그대로 쓰는 지형지물
-  const OWN = [15, 17, 22, 23];
+  const OWN = [15, 17, 22, 23, 27];
   // man: 뱃사공. 반환값의 도구로 만든 것은 stop()에서 모두 치우고, 옮긴 것은 되돌린다.
   const kit = (man, world) => {
     const T = THREE, [upright] = man.children, torso = upright.children[0];
@@ -179,6 +179,53 @@ const Acts = (() => {
       return () => k.body(stand);
     },
   };
+
+  // ---------- 먼바다 섬의 지형지물 ----------
+  // 가장 가까운 물건
+  const near = (k, c, tag) => k.find('tag', tag).sort((a, b) => a.getWorldPosition(new k.T.Vector3()).distanceTo(c.man.position) - b.getWorldPosition(new k.T.Vector3()).distanceTo(c.man.position))[0];
+  // at 둘레에서 떠다니는 점들. rise 는 올라가는 높이
+  const motes = (k, at, n, color, r, spread, rise, speed = 0.35) => {
+    const list = k.puffs(n, color, r, { emissive: color, opacity: 0.95 });
+    return t => list.forEach((m, i) => { const u = (t * speed + i / n) % 1, a = i * 2.4 + t * 0.7; m.parent.position.set(at.x + Math.sin(a) * spread * (0.4 + u), at.y + u * rise, at.z + Math.cos(a) * spread * (0.4 + u)); m.scale.setScalar(0.4 + Math.sin(u * PI)); });
+  };
+  Object.assign(SCENERY, {
+    // 오로라 빛이 내려와 둘레를 맴돈다
+    24: (k, c) => { const a = motes(k, c.at3(0, 0.6, 0), 14, 0x50ffb0, 0.09, 1.4, 3), b = motes(k, c.at3(0, 1.2, 0), 10, 0x8a80ff, 0.08, 1.8, 2.6, 0.28); return t => { a(t); b(t); }; },
+    // 병에 반딧불이 모여든다
+    25: (k, c) => { const at = c.at3(0, 0.75, 0), fly = motes(k, at, 22, 0xe8ff70, 0.06, 1.1, 1.8); return fly; },
+    // 석등에 불이 켜진다
+    26: (k, c) => {
+      const lamp = near(k, c, 'farLamp'); if (!lamp) return null;
+      const at = lamp.getWorldPosition(new k.T.Vector3()), flame = k.put(k.group(), k.B(0.52, 0.52, 0.52), 0xffc860, 0, 0, 0, { emissive: 0xff9030 }), glow = motes(k, at, 8, 0xffd890, 0.05, 0.5, 1);
+      flame.parent.position.copy(at);
+      return t => { flame.scale.setScalar(Math.min(1, t * 1.5)); glow(t); };
+    },
+    // 긁을수록 소금 더미가 커진다
+    27: (k, c) => {
+      const pile = k.put(k.group(), k.K(0.55, 0.8, 11), 0xffffff, 0, 0, 0); pile.parent.position.copy(c.at3(-0.8, 0.4, 0.3));
+      const dust = motes(k, c.at3(0, 0.15, 0), 10, 0xffffff, 0.04, 1, 0.5, 0.9);
+      return t => { pile.scale.setScalar(Math.min(1, 0.2 + t * 0.25)); dust(t); };
+    },
+    // 맑은 소리가 둥글게 퍼진다
+    28: (k, c) => {
+      const at = c.at3(0, 1.1, 0), rings = [0xffffff, 0x9affe0, 0xb98cff].map(color => { const m = k.put(k.group(), new k.T.TorusGeometry(0.6, 0.03, 6, 28), color, 0, 0, 0, { emissive: color, transparent: true }); m.rotation.x = PI / 2; m.parent.position.copy(at); return m; });
+      return t => rings.forEach((m, i) => { const u = (t * 0.6 + i / 3) % 1; m.scale.setScalar(0.5 + u * 3); m.material.opacity = 1 - u; });
+    },
+    // 통발이 물에 잠긴다
+    29: (k, c) => {
+      const trap = k.keep(near(k, c, 'farTrap')); if (!trap) return null;
+      const y = trap.position.y, drop = motes(k, c.at3(0, 0.1, 0), 12, 0x9fdcff, 0.05, 0.8, 0.7, 0.8);
+      return t => { trap.position.y = y - Math.min(0.5, t * 0.35) + Math.sin(t * 3) * 0.04; drop(t); };
+    },
+    // 풍등이 하늘로 올라간다
+    30: (k, c) => {
+      const lamp = k.keep(near(k, c, 'farLantern')); if (!lamp) return null;
+      const y = lamp.position.y, stars = motes(k, c.at3(0, 1, 0), 10, 0xfff0a0, 0.04, 0.8, 3);
+      return t => { lamp.position.y = y + Math.min(9, t * t * 0.5); lamp.rotation.y = t; stars(t); };
+    },
+    // 거북이 좋아서 작은 빛이 피어오른다
+    31: (k, c) => motes(k, c.at3(0, 1.4, 0), 12, 0xff8aa8, 0.12, 1, 2.6),
+  });
 
   // 지형지물 i 곁에서의 연출. 없으면 null
   const scenery = (i, c) => {
