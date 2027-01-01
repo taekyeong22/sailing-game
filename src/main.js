@@ -76,7 +76,7 @@
   const keys = {}, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!playing || pals.open || $('bag').open) return;
+    if (!playing || pals.open || $('bag').open || $('tmap').open) return;
     if (zone) { if (e.code === 'Escape') endZone(); return; }
     if (e.code === 'Escape') { openSheet(false); openMap(false); }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -1838,7 +1838,7 @@
     if (!zone && (pan.x || pan.y)) cam.setViewOffset(innerWidth, innerHeight, -pan.x, -pan.y, innerWidth, innerHeight);
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     // 계기
-    if (playing && !zone) showNote(dt); // 멍때리는 동안 온 안내는 남겨 둔다
+    if (playing && !zone && !$('tmap').open) showNote(dt); // 멍때리거나 지도를 펼친 동안 온 안내는 남겨 둔다
     pointBoat(); pointSay(dt); petStep(dt);
     hud -= dt; if (hud < 0) {
       hud = 0.1; drawCompass(wind); $('windN').textContent = Sim.windName(rel); $('spd').textContent = `${(boat.speed * 0.8).toFixed(1)}노트`;
