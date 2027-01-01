@@ -41,6 +41,7 @@ const Specialty = (() => {
   };
 
   // 주머니에 보일 그림: 모형을 작은 화면에 한 번만 그려 둔다. 못 그리면 빈 그림.
+  let pics = null;
   // 모형 32가지(make(i))를 작은 그림으로
   const shoot = make => {
     const T = THREE; let r;
