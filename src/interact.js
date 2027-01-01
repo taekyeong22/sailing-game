@@ -3,8 +3,8 @@ const Interact = (() => {
   const s = (at, say, pose = 'stand', seat = null) => ({ at, say, pose, seat });
   // 지형지물마다 하나. at [dx, 높이, dz], seat [dx, 높이, dz] 는 지형지물의 앞(+z)을 기준으로 한 자리
   const SCENERY = [
-    s([-2.6, 3.9, 1.07], '계단 꼭대기에 앉아 파도를 봤어요', 'sit', [-2.59, 3.05, 1.07]),
-    s([0, 2.6, 1.2], '그루터기에 걸터앉았어요', 'sit', [0, 1.95, 1.6]),
+    s([-2.6, 3.9, 1.07], '계단 꼭대기에 앉아 파도를 봤어요', 'sit', [-2.59, 3.23, 1.07]),
+    s([0, 2.6, 1.2], '그루터기에 걸터앉았어요', 'sit', [0, 2.13, 1.6]),
     s([0.5, 2.6, 1.5], '장독을 여니 된장 냄새가 솔솔 나요'),
     s([0, 4.4, 0], '돌을 하나씩 올려 나만의 돌탑을 쌓아요'),
     s([3.4, 1.3, -1], '연못가에서 꽃향기를 맡았어요', 'sit'),
@@ -80,10 +80,11 @@ const Interact = (() => {
     return best;
   };
   // 뱃사공(또는 그 복사본)의 자세: sit, lie, stand
+  const SIT = -0.22; // 앉으면 몸과 다리를 이만큼 내려 바닥에 닿게 한다
   const pose = (man, name) => {
     const [upright, lie] = man.children, [torso, sitLegs, ...legs] = upright.children;
     lie.visible = name === 'lie'; upright.visible = name !== 'lie'; lie.children[0].visible = false;
-    torso.position.y = name === 'sit' ? 0 : 0.75; sitLegs.visible = name === 'sit'; legs.forEach(l => { l.visible = name !== 'sit'; l.rotation.x = 0; });
+    torso.position.y = name === 'sit' ? SIT : 0.75; sitLegs.position.y = SIT; sitLegs.visible = name === 'sit'; legs.forEach(l => { l.visible = name !== 'sit'; l.rotation.x = 0; });
   };
   // 누를 수 있는 곳에 뜨는 반짝임
   const sparkles = parent => {
@@ -99,6 +100,6 @@ const Interact = (() => {
       end() { for (let i = used; i < pool.length; i++) pool[i].visible = false; },
     };
   };
-  return { SCENERY, SECRET, local, approach, pick, pose, sparkles };
+  return { SIT, SCENERY, SECRET, local, approach, pick, pose, sparkles };
 })();
 if (typeof module !== 'undefined') module.exports = Interact;

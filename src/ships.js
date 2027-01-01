@@ -150,12 +150,37 @@ const Ships = (() => {
     topHat: h => { cyl(h, 0.44, 0.44, 0.07, 0x1c1c28, 0, -0.08, 0); cyl(h, 0.27, 0.27, 0.55, 0x1c1c28, 0, 0.22, 0); cyl(h, 0.28, 0.28, 0.12, 0xc8382e, 0, 0.02, 0); },
   };
   // 몸에 걸치는 것. 원점은 삿갓 자리(몸 가운데는 약 1.1 아래)
+  // 몸에 붙는 납작한 띠: 점들을 지나며, 넓은 면이 몸통(위에서는 어깨)을 향한다
+  const strap = (b, c, pts) => {
+    const path = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'centripetal'), pos = [], idx = [], N = 40;
+    for (let i = 0; i <= N; i++) {
+      const p = path.getPointAt(i / N), top = p.y > -0.62, out = top ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(p.x, 0, p.z).normalize();
+      const side = path.getTangentAt(i / N).cross(out).normalize().multiplyScalar(0.042);
+      pos.push(p.x - side.x, p.y - side.y, p.z - side.z, p.x + side.x, p.y + side.y, p.z + side.z);
+      if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    add(b, g, c, 0, 0, 0);
+  };
+  // 등짐의 두 어깨끈: 어깨를 넘어 앞가슴으로 내려와, 겨드랑이 밑을 지나 짐에 닿는다
+  const straps = (b, c) => { for (const k of [1, -1]) strap(b, c, [[0.2, -0.75, -0.36], [0.2, -0.595, -0.27], [0.2, -0.585, 0], [0.2, -0.595, 0.26], [0.2, -0.72, 0.31], [0.2, -0.95, 0.34], [0.23, -1.12, 0.35], [0.34, -1.2, 0.24], [0.42, -1.22, 0], [0.34, -1.2, -0.28]].map(([x, y, z]) => [x * k, y, z])); };
   const BODY = {
-    cape: b => { add(b, new THREE.CylinderGeometry(0.36, 0.66, 1.15, 16, 1, true, Math.PI * 0.55, Math.PI * 0.9), 0x8a2f6a, 0, -1.0, -0.04); ring(b, 0.3, 0.05, 0xf0c030, 0, -0.45, 0); ball(b, 0.08, 0xf0c030, 0, -0.47, 0.32); },
-    creel: b => { cyl(b, 0.34, 0.25, 0.7, 0xb8874e, 0, -1.0, -0.55); ring(b, 0.34, 0.045, 0x7a4a2a, 0, -0.65, -0.55); for (const [x, r] of [[-0.14, 0.4], [0.02, -0.1], [0.17, -0.45]]) { add(b, new THREE.SphereGeometry(0.1, 8, 6), 0x7fb0d0, x, -0.56, -0.55, o => { o.scale.y = 2.3; o.rotation.z = r; }); cone(b, 0.11, 0.18, 0x5a8aa8, x - Math.sin(r) * 0.28, -0.3, -0.55, o => { o.rotation.z = r + Math.PI; }, 4); } for (const k of [1, -1]) box(b, 0.07, 0.8, 0.05, 0x5e3820, k * 0.2, -0.85, 0.36); },
-    melonBag: b => { add(b, new THREE.SphereGeometry(0.4, 14, 10), 0x2f8a3a, 0, -1.0, -0.55); for (let i = 0; i < 7; i++) add(b, new THREE.TorusGeometry(0.4, 0.025, 5, 24), 0x1d5a28, 0, -1.0, -0.55, o => { o.rotation.y = i * Math.PI / 7; }); cyl(b, 0.03, 0.05, 0.14, 0x6b4526, 0, -0.56, -0.55); for (const k of [1, -1]) box(b, 0.08, 0.8, 0.05, 0xd8412f, k * 0.2, -0.85, 0.37); },
-    strawCoat: b => { for (const [y, r, c] of [[-0.62, 0.45, 0xd9b05a], [-0.88, 0.54, 0xc99a45], [-1.14, 0.62, 0xb8873a]]) { add(b, new THREE.CylinderGeometry(r * 0.72, r, 0.34, 18, 1, true, Math.PI * 0.3, Math.PI * 1.4), c, 0, y, 0); for (let i = 0; i < 15; i++) { const a = Math.PI * 0.3 + i * 0.1 * Math.PI; cone(b, 0.045, 0.2, c, Math.sin(a) * r, y - 0.24, Math.cos(a) * r, o => { o.rotation.x = Math.PI; }, 4); } } ring(b, 0.3, 0.05, 0x7a4a2a, 0, -0.45, 0); },
-    backGuitar: b => { const g = group(b, 0, -0.95, -0.52); g.rotation.z = 0.7; const disc = (r, y) => cyl(g, r, r, 0.16, 0xc8823c, 0, y, 0, o => { o.rotation.x = Math.PI / 2; }, 18); disc(0.36, -0.2); disc(0.27, 0.2); cyl(g, 0.11, 0.11, 0.18, 0x3a2414, 0, -0.04, 0, o => { o.rotation.x = Math.PI / 2; }); box(g, 0.11, 0.9, 0.08, 0x3a2414, 0, 0.8, 0); box(g, 0.2, 0.2, 0.09, 0x3a2414, 0, 1.3, 0); box(b, 0.09, 1.0, 0.05, 0x2a5aa0, 0, -0.95, 0.4, o => { o.rotation.z = 0.7; }); },
+    cape: b => { add(b, new THREE.CylinderGeometry(0.37, 0.66, 0.96, 16, 1, true, Math.PI * 0.55, Math.PI * 0.9), 0x8a2f6a, 0, -1.1, -0.04); ring(b, 0.34, 0.05, 0xf0c030, 0, -0.64, 0); ball(b, 0.08, 0xf0c030, 0, -0.66, 0.36); },
+    creel: b => { cyl(b, 0.34, 0.25, 0.7, 0xb8874e, 0, -1.0, -0.55); ring(b, 0.34, 0.045, 0x7a4a2a, 0, -0.65, -0.55); for (const [x, r] of [[-0.14, 0.4], [0.02, -0.1], [0.17, -0.45]]) { add(b, new THREE.SphereGeometry(0.1, 8, 6), 0x7fb0d0, x, -0.56, -0.55, o => { o.scale.y = 2.3; o.rotation.z = r; }); cone(b, 0.11, 0.18, 0x5a8aa8, x - Math.sin(r) * 0.28, -0.3, -0.55, o => { o.rotation.z = r + Math.PI; }, 4); } straps(b, 0x5e3820); },
+    melonBag: b => { add(b, new THREE.SphereGeometry(0.4, 14, 10), 0x2f8a3a, 0, -1.0, -0.55); for (let i = 0; i < 7; i++) add(b, new THREE.TorusGeometry(0.4, 0.025, 5, 24), 0x1d5a28, 0, -1.0, -0.55, o => { o.rotation.y = i * Math.PI / 7; }); cyl(b, 0.03, 0.05, 0.14, 0x6b4526, 0, -0.56, -0.55); straps(b, 0xd8412f); },
+    // 도롱이: 짚을 촘촘히 엮어 어깨에 두르고, 아래 끝은 풀어 늘어뜨린다. 엉덩이까지 내려온다
+    strawCoat: b => {
+      const at = (a, r, y) => new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r), OPEN = Math.PI * 0.27, ARC = Math.PI * 2 - OPEN * 2;
+      const straw = (p, q, r, c) => { const d = q.clone().sub(p), m = add(b, new THREE.CylinderGeometry(r * 0.45, r, d.length(), 4), c, 0, 0, 0); m.position.copy(p).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); };
+      const tone = [0xcfb06a, 0xbd9a52, 0xd9bd7a, 0xa8864a], jit = i => (i * 37 % 11) / 11;
+      add(b, new THREE.CylinderGeometry(0.35, 0.53, 0.68, 24, 1, true, OPEN, ARC), 0xb59452, 0, -0.97, 0); // 엮은 바탕
+      for (let i = 0; i < 56; i++) { const a = OPEN + (i + 0.5) / 56 * ARC; straw(at(a, 0.36, -0.64), at(a + (jit(i) - 0.5) * 0.05, 0.55 + jit(i + 3) * 0.02, -1.26 - jit(i + 5) * 0.1), 0.016, tone[i % 4]); } // 바탕의 짚 결
+      for (let i = 0; i < 64; i++) { const a = OPEN + (i + 0.5) / 64 * ARC; straw(at(a, 0.53, -1.22), at(a + (jit(i + 2) - 0.5) * 0.09, 0.57 + jit(i) * 0.06, -1.52 - jit(i + 7) * 0.2), 0.013, tone[(i + 1) % 4]); } // 풀어 늘어뜨린 끝
+      for (const [y, r] of [[-0.8, 0.42], [-1.0, 0.475], [-1.2, 0.53]]) add(b, new THREE.TorusGeometry(r, 0.016, 5, 36, ARC), 0x8a6a34, 0, y, 0, o => { o.rotation.set(Math.PI / 2, 0, OPEN - Math.PI * 1.5); }); // 엮은 새끼줄
+      ring(b, 0.35, 0.055, 0x9a7a3e, 0, -0.63, 0); // 목둘레
+      for (const k of [1, -1]) straw(new THREE.Vector3(k * 0.03, -0.65, 0.38), new THREE.Vector3(k * 0.11, -0.93, 0.4), 0.018, 0x8a6a34); // 앞에서 매는 끈
+    },
+    backGuitar: b => { const g = group(b, 0, -0.95, -0.52); g.rotation.z = 0.7; const disc = (r, y) => cyl(g, r, r, 0.16, 0xc8823c, 0, y, 0, o => { o.rotation.x = Math.PI / 2; }, 18); disc(0.36, -0.2); disc(0.27, 0.2); cyl(g, 0.11, 0.11, 0.18, 0x3a2414, 0, -0.04, 0, o => { o.rotation.x = Math.PI / 2; }); box(g, 0.11, 0.9, 0.08, 0x3a2414, 0, 0.8, 0); box(g, 0.2, 0.2, 0.09, 0x3a2414, 0, 1.3, 0); strap(b, 0x2a5aa0, [[-0.2, -0.75, -0.36], [-0.2, -0.595, -0.27], [-0.2, -0.585, 0], [-0.19, -0.595, 0.26], [-0.12, -0.75, 0.33], [0.06, -0.95, 0.37], [0.24, -1.13, 0.35], [0.37, -1.2, 0.2], [0.42, -1.22, -0.06], [0.28, -1.2, -0.38]]); },
     lei: b => { for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, f = Math.cos(a); ball(b, 0.1, [0xff5a8a, 0xffd030, 0xffffff, 0xff8c1a][i % 4], Math.sin(a) * 0.36, -0.52 - Math.max(0, f) * 0.24, f * 0.42); } },
     redNose: b => { ball(b, 0.11, 0xe81c1c, 0, -0.34, 0.31); },
   };

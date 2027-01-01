@@ -71,8 +71,8 @@ const Rest = (() => {
     const torso = group(upright);
     add(torso, new T.CylinderGeometry(0.33, 0.46, 1.05, 12), cream, 0, 0.8, 0); add(torso, new T.CylinderGeometry(0.4, 0.41, 0.14, 12), blue, 0, 0.72, 0);
     add(torso, new T.SphereGeometry(0.3, 14, 12), skin, 0, 1.6, 0); add(torso, new T.ConeGeometry(0.68, 0.4, 16), straw, 0, 1.93, 0);
-    const sitLegs = group(upright), legs = [-1, 1].map(k => { const g = group(upright, k * 0.18, 0.85, 0); bar(g, [0, 0, 0], [0, -0.82, 0], 0.15, blue); return g; });
-    for (const k of [-1, 1]) bar(sitLegs, [k * 0.22, 0.34, 0], [k * 0.26, 0.2, 0.95], 0.15, blue);
+    const sitLegs = group(upright), legs = [-1, 1].map(k => { const g = group(upright, k * 0.18, 0.85, 0); bar(g, [0, 0.22, 0], [0, -0.82, 0], 0.15, blue); return g; });
+    for (const k of [-1, 1]) bar(sitLegs, [k * 0.22, 0.37, 0], [k * 0.26, 0.37, 0.95], 0.15, blue); // 앉으면 SIT 만큼 내려와 바닥에 닿는다
     // 팔: 평소, 낚시, 기타
     const armsIdle = group(torso), armsFish = group(torso), armsGuitar = group(torso);
     const swing = [-1, 1].map(k => { const g = group(armsIdle, k * 0.36, 1.25, 0); bar(g, [0, 0, 0], [k * 0.16, -0.65, 0.12], 0.09, cream); return g; });
@@ -109,7 +109,7 @@ const Rest = (() => {
     const show = moving => {
       const p = seat ? 'sit' : moving ? 'walk' : fishing ? 'fish' : pose, up = p === 'walk' || p === 'stand';
       lie.visible = p === 'lie'; upright.visible = p !== 'lie';
-      torso.position.y = up ? 0.75 : 0; legs.forEach(l => { l.visible = up; }); sitLegs.visible = !up;
+      const down = up || seat ? 0 : Interact.SIT; sitLegs.position.y = down; torso.position.y = up ? 0.75 : down; legs.forEach(l => { l.visible = up; }); sitLegs.visible = !up;
       const hold = carry && p !== 'guitar' && p !== 'lie';
       armsIdle.visible = p !== 'guitar' && p !== 'fish' && !hold; armsFish.visible = p === 'fish' || hold; armsGuitar.visible = guitar.visible = p === 'guitar';
       notes.forEach(n => { n.visible = p === 'guitar'; }); fire.visible = lit;
@@ -186,7 +186,7 @@ const Rest = (() => {
       // 낚시를 시작하면 to 쪽을 보고 낚싯대를 쥔다. 손의 위치를 돌려준다.
       fishAt(to) {
         this.stop(); unperch(); fishing = true; pose = 'stand'; man.rotation.y = Math.atan2(to.x - man.position.x, to.z - man.position.z); show(false);
-        man.updateMatrixWorld(true); return man.localToWorld(new T.Vector3(0, 1.15, 0.7));
+        man.updateMatrixWorld(true); return man.localToWorld(new T.Vector3(0, 1.15 + Interact.SIT, 0.7));
       },
       endFishing() { fishing = false; if (camp.visible) show(false); },
       update(t, dt) {

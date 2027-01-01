@@ -1723,6 +1723,7 @@
     }
     for (const b of bottles) {
       if (!b.mesh.visible) continue;
+      b.mesh.children[0].visible = Math.hypot(b.x - boat.x, b.z - boat.z) < 600; // 먼 병은 빛줄기만 그린다
       const y = World.seaHeight(b.x, b.z, clock, amp); b.mesh.position.y = y - 0.1; b.mesh.rotation.set(Math.sin(clock + b.i) * 0.2, clock * 0.3 + b.i, Math.cos(clock * 0.8 + b.i) * 0.2); b.beam.material.opacity = 0.16 + Math.sin(clock * 2 + b.i) * 0.06;
       if (playing && Math.hypot(b.x - boat.x, b.z - boat.z) < 7.5) { b.mesh.visible = false; st.bot.push(b.i); note('병 속의 편지', b.text); Sound.pickup(); pop = 1; save(); }
     }
