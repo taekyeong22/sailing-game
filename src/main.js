@@ -1387,7 +1387,13 @@
   };
   // 갈매기 절벽: 바위의 갈매기가 날아와 팔에 앉고, 머리 둘레를 한 바퀴 돌고, 다시 앉는다
   let gull = null;
-  const gullBird = () => { if (!gull) scene.traverse(o => { if (o.userData.playGull) gull = o; }); return gull; };
+  // 바위에 앉아 있는 갈매기 가운데 뱃사공과 가장 가까운 한 마리가 온다
+  const gullBird = () => {
+    if (gull && gull.userData.away) return gull;
+    let best = Infinity; const at = new THREE.Vector3();
+    scene.traverse(o => { if (!o.userData.playGull) return; o.getWorldPosition(at); const d = at.distanceTo(camp.position); if (d < best) { best = d; gull = o; } });
+    return gull;
+  };
   const gullStep = dt => {
     const playing7 = !!outAct && outAct.name === 'gull', b = playing7 || (gull && gull.userData.away) ? gullBird() : null;
     if (!b) return;
@@ -1395,7 +1401,10 @@
     let flap = true;
     if (playing7) {
       const p = camp.position, a = actor(p).rotation.y, u = outT % 8, hand = new THREE.Vector3(p.x + Math.sin(a) * 0.95, p.y + 1.85, p.z + Math.cos(a) * 0.95);
-      if (u < 1.6) { b.parent.localToWorld(to.copy(home)).lerp(hand, u / 1.6); to.y += Math.sin(u / 1.6 * Math.PI) * 1.2; }
+      if (u < 1.6) { // 날아올 때 바위를 덜 뚫게 뱃사공 쪽 위로 솟았다가 손 위에서 내려온다
+        const k = u / 1.6, from = b.parent.localToWorld(home.clone()), out = hand.clone().sub(from).setY(0).setLength(3);
+        to.copy(new THREE.CubicBezierCurve3(from, from.clone().add(out).setY(from.y + 3), hand.clone().setY(Math.max(from.y, hand.y) + 2), hand).getPoint(k));
+      }
       else if (u < 4) { to.copy(hand); to.y += Math.max(0, Math.sin((u - 1.6) * 8)) * 0.22; flap = false; }
       else if (u < 7) { const k = (u - 4) / 3, r = a + k * Math.PI * 2, d = 0.95 + Math.sin(k * Math.PI) * 0.8; to.set(p.x + Math.sin(r) * d, p.y + 1.85 + Math.sin(k * Math.PI) * 1.5, p.z + Math.cos(r) * d); }
       else { to.copy(hand); flap = false; }
@@ -1410,7 +1419,7 @@
       b.position.add(step);
     }
     if (playing7 && !flap) { const p = b.parent.worldToLocal(camp.position.clone()); b.rotation.y = Math.atan2(p.x - b.position.x, p.z - b.position.z); }
-    b.userData.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (flap ? Math.sin(clock * 18) * 0.7 : -0.15); });
+    b.userData.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (flap ? Math.sin(clock * 18) * 0.7 : -1.2); }); // 앉으면 날개를 접는다
   };
   const useScenery = sc => {
     endAct(); friends.stop(); // 등에 탄 채로 지형물에 앉지 않게
