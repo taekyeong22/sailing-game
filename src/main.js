@@ -68,7 +68,7 @@
   };
 
   const resize = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(Math.min(devicePixelRatio, 1.75) * quality); gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 68 : 55; cam.updateProjectionMatrix(); };
-  let quality = 1, fast = 0, drops = 0; addEventListener('resize', resize); resize();
+  let quality = 1, fast = 0, raised = false, stuck = false; gl.info.autoReset = false; addEventListener('resize', resize); resize();
 
   // ---------- 조작 ----------
   const keys = {}, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
@@ -251,7 +251,7 @@
   $('note').onclick = () => { noteT = 0; $('note').classList.remove('show'); $('note').style.pointerEvents = ''; };
   const book = $('book');
   const mixer = $('mixer');
-  const openBook = t => { letGo(); openSheet(false); openMap(false); Journal.open(t, st); book.showModal(); };
+  const openBook = t => { letGo(); openSheet(false); openMap(false); fx.plain(); Journal.open(t, st); book.showModal(); };
   const toggleBook = () => { if (book.open) book.close(); else openBook(); };
   $('bookBtn').onclick = toggleBook; $('bookX').onclick = () => book.close(); book.addEventListener('click', e => {
     const r = book.getBoundingClientRect();
@@ -1777,16 +1777,32 @@
     saveT += dt; if (saveT > 5) { saveT = 0; save(); }
   };
 
+  const fx = FX.create(gl, scene, cam, { sea, sky, sunL, isl: isl.group, ship });
   const frame = now => {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000; last = now;
     const dt = clamp(raw, 0, 0.05);
-    // 많이 느릴 때만 해상도를 조금 낮추고, 한동안 부드러우면 되돌린다. 되돌린 뒤 또 느려지면 그대로 둔다
-    slow = raw > 0.04 && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && quality > 0.75) { quality -= 0.125; slow = 0; fast = 0; drops++; resize(); }
-    fast = raw < 0.022 ? fast + 1 : 0; if (fast > 600 && quality < 1 && drops < 3) { quality += 0.125; fast = 0; resize(); }
+    // 많이 느릴 때만 무거운 효과를 먼저 끄고 해상도를 조금 낮추며, 한동안 부드러우면 되돌린다. 되돌린 뒤 또 느려지면 그대로 둔다
+    // 효과가 남아 있으면 조금만 느려져도 먼저 끈다. 집 안은 효과를 쓰지 않으므로 단계를 건드리지 않는다
+    const lag = !inside && fx.able && fx.tier < FX.HEAVY.length ? 0.028 : 0.04;
+    slow = raw > lag && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow > 90) {
+      let cut = !inside && fx.lower();
+      if (!cut && raw > 0.04 && quality > 0.75) { quality -= 0.125; resize(); cut = true; }
+      if (cut && raised) stuck = true; // 되돌렸다가 또 느려지면 그대로 둔다
+      slow = 0; fast = 0;
+    }
+    fast = raw < 0.022 ? fast + 1 : 0;
+    if (fast > 600 && !stuck) {
+      fast = 0;
+      if (quality < 1) { quality += 0.125; resize(); raised = true; } else if (!inside && fx.raise()) raised = true;
+    }
     if (!book.open && !pals.open) step(dt); // 주머니를 열어도 항해는 계속된다
-    if (inside) gl.render(room, roomCam); else gl.render(scene, cam);
+    gl.info.reset();
+    if (inside) { fx.plain(); gl.render(room, roomCam); }
+    else if (book.open) { fx.plain(); gl.render(scene, cam); } // 일지 그림이 지금 시각의 효과를 담지 않게
+    else fx.render(shore ? camp.position : boat);
   };
   requestAnimationFrame(frame);
-  window.game = { boat, st, step, begin, camp, friends, folk, get info() { return gl.info.render; } };
+  window.game = { fx, boat, st, step, begin, camp, friends, folk, get info() { return gl.info.render; } };
 }

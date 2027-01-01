@@ -130,7 +130,7 @@ const World = (() => {
   };
   const makeSky = () => new T.Mesh(new T.SphereGeometry(1500, 48, 32), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, depthTest: false, uniforms: skyU,
-    vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=0.; }', // 뒤집은 카메라에서도 잘리지 않게
     fragmentShader: `varying vec3 d; uniform vec3 uTop,uHor,uSun,uSunCol; uniform float uNight,uT,uCloud,uDrift;
       float h(vec3 p){ return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5); }
       float h2(vec2 q){ q=fract(q*vec2(.1031,.1030)); q+=dot(q,q.yx+33.33); return fract((q.x+q.y)*q.x*43.); }
@@ -211,6 +211,7 @@ const World = (() => {
     uIsl: { value: ISLANDS.map(s => new T.Vector4(s.x, s.z, s.r, s.shape ? -1 - shaped.indexOf(s) : s.seed)) },
     uShore: { value: shoreMap(shaped) },
   };
+  if (typeof FX !== 'undefined') Object.assign(seaU, FX.SEA);
   // 해안 파도의 높이를 화면 밖에서도 잰다 (배를 얹는 데 쓴다). 셰이더의 shoreD, breaker 와 같은 식이다.
   const fr = v => v - Math.floor(v);
   const m289 = v => v - 289 * Math.floor(v / 289 + 0.001);
@@ -302,7 +303,7 @@ const World = (() => {
             // 부서진 물이 모래 위로 올라왔다가 빠진다
             w.y+=.3*smoothstep(3.5,0.,ed)*smoothstep(.55,.8,b.y)*(1.-smoothstep(.85,1.,b.y)); }
           p=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `uniform sampler2D uShore; uniform vec4 uW[4],uIsl[${ISLANDS.length}],uBoat; uniform float uT,uAmp,uNight,uGlow;
+      fragmentShader: `uniform sampler2D uRef; uniform mat4 uRefMat; uniform float uRefOn,uCaus; uniform sampler2D uShore; uniform vec4 uW[4],uIsl[${ISLANDS.length}],uBoat; uniform float uT,uAmp,uNight,uGlow;
         uniform vec3 uTop,uHor,uSun,uSunCol,uDeep,uLit; uniform float uRough,uCloud; uniform vec2 uFog; varying vec3 p;
 
         float m289(float x){ return x-289.*floor(x/289.+.001); }
@@ -398,6 +399,17 @@ const World = (() => {
           c=mix(c,vec3(.17,.5,.52),smoothstep(.35,.95,sh)*.75*day*mix(.3,1.,smoothstep(.3,.6,uSun.y)));
           c=mix(c,sky*mix(vec3(1.),vec3(.62,.74,.9),day*(1.-sh)),clamp(.06*day+fr*(.8+.4*(1.-near)),0.,.82));
           c*=mix(vec3(1.),vec3(.82,.9,.95),day*(1.-sh)*exp(-dist*.045));
+          // 배와 섬이 물에 비친다 (물결이 휘게 한다)
+          if(uRefOn>.5){ vec4 rc=uRefMat*vec4(p.x,0.,p.z,1.);
+            if(rc.w>0.){ vec2 uv=rc.xy/rc.w*.5+.5+N.xz*vec2(.11,.2)*(.35+.65*exp(-dist*.02));
+              vec3 rr=pow(max(texture2D(uRef,clamp(uv,.002,.998)).rgb,0.),vec3(2.2));
+              float k=clamp(.2+.8*pow(1.-clamp(V.y,0.,1.),2.5),0.,.85)*(1.-.75*smoothstep(4.,0.,mind))*exp(-dist*.0018);
+              c=mix(c,rr*vec3(.82,.93,.96),k); } }
+          // 얕은 물의 빛무늬: 물가에서 멀어질수록 옅어진다
+          if(uCaus>.5 && mind<16.){ vec2 w=p.xz*.8+N.xz*.9; w+=vec2(n(w*.6+uT*.3),n(w*.6+5.-uT*.27))*1.8;
+            float a=1.-abs(n(w+uT*vec2(.35,.18))*2.-1.), b=1.-abs(n(w*1.35-uT*vec2(.16,.4))*2.-1.);
+            float deep=smoothstep(16.,1.,mind);
+            c+=vec3(.7,1.,.85)*(pow(a,7.)+pow(b,7.))*.5*deep*deep*day*exp(-dist*.014); }
 
           vec3 L=uNight>.5?normalize(vec3(-uSun.x,abs(uSun.y)*.8+.18,-uSun.z)):uSun;
           float sp=max(dot(Rf,L),0.);
@@ -491,7 +503,9 @@ const World = (() => {
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
-    return new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+    const land = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+    land.userData.ground = true; // 화면 효과(fx.js)가 땅을 알아보는 표시
+    return land;
   };
   const add = (p, geo, mat, x, y, z, f) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); if (f) f(m); p.add(m); return m; };
   const rockGeo = new T.DodecahedronGeometry(1, 0);
@@ -688,10 +702,10 @@ const World = (() => {
     const inst = (geo, list) => {
       const m = new T.InstancedMesh(geo, lambert(0xffffff), list.length), o = new T.Object3D();
       list.forEach(([x, y, z, a, b, c, col], i) => { o.position.set(x, y, z); o.scale.set(a, b, c); o.rotation.y = i * 1.7; o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, C(col).multiplyScalar(0.92 + rnd() * 0.16)); });
-      m.frustumCulled = false; G.add(m);
+      m.frustumCulled = false; G.add(m); return m;
     };
-    inst(new T.CylinderGeometry(0.22, 0.34, 3.4, 5), trunks); inst(new T.ConeGeometry(1, 1.25, 7), pines);
-    inst(new T.IcosahedronGeometry(1, 0), balls); inst(rockGeo, rocks);
+    inst(new T.CylinderGeometry(0.22, 0.34, 3.4, 5), trunks); inst(new T.ConeGeometry(1, 1.25, 7), pines).userData.leaf = true;
+    inst(new T.IcosahedronGeometry(1, 0), balls).userData.leaf = true; inst(rockGeo, rocks).userData.rock = true;
     return { group: G, update: (t, night, at, sight) => {
       glow.emissiveIntensity = night * 1.6; anim.forEach(f => f(t, night));
       for (const l of lands) {

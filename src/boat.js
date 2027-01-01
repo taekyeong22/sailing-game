@@ -51,7 +51,7 @@ const makeBoat = () => {
   const fx = [...Array(fp.count)].map((_, i) => fp.getX(i) + 0.75);
 
   // 뱃사공, 짐, 등불
-  const man = new T.Group(); man.position.set(0, 0.95, -2.9); root.add(man);
+  const man = new T.Group(); man.position.set(0, 0.95, -2.9); root.add(man); man.userData.hero = true;
   const cream = lambert(0xf4ead4, { flatShading: false }), skin = lambert(0xe0a878, { flatShading: false });
   add(man, new T.CylinderGeometry(0.3, 0.46, 1.1, 10), cream, 0, 0.55, 0); add(man, new T.CylinderGeometry(0.36, 0.37, 0.16, 10), lambert(0x2f5f8a), 0, 0.62, 0);
   add(man, new T.SphereGeometry(0.29, 12, 10), skin, 0, 1.34, 0); add(man, new T.ConeGeometry(0.68, 0.42, 14), lambert(0xe2bd68), 0, 1.66, 0);

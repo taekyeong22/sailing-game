@@ -63,6 +63,7 @@ const Rest = (() => {
     const skin = lambert(0xe0a878), cream = lambert(0xf4ead4), blue = lambert(0x2f5f8a), straw = lambert(0xe2bd68), wood = lambert(0x8a5a34), dark = lambert(0x5e3820);
     const group = (p, x = 0, y = 0, z = 0) => { const g = new T.Group(); g.position.set(x, y, z); p.add(g); return g; };
     const camp = group(scene), man = group(camp), fire = group(camp);
+    man.userData.hero = true;
     camp.visible = false;
 
     // 몸통
