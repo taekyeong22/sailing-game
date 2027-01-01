@@ -204,13 +204,16 @@ const Homes = (() => {
       k.box(k.WOOD, 2.2, 1.8, 0.6, 2.5, 0.9, -3.6); for (let n = 0; n < 8; n++) { const x = 1.75 + (n % 4) * 0.5, y = 0.6 + Math.floor(n / 4) * 0.8; k.ball([0xd8412f, 0x3f7fae, 0xf4f8fb, 0xf2c14e][n % 4], 0.22, x, y, -3.25); }
       k.cyl(0x8a7a50, 0.7, 0.55, 0.5, 2.6, 0.25, 0.4, 14); for (let n = 0; n < 5; n++) k.ball([0x6f9a4a, 0xf08878, 0xbfd8ff][n % 3], 0.28, 2.35 + (n % 3) * 0.25, 0.65, 0.2 + (n % 2) * 0.35); for (const r of [-0.5, 0.5]) k.cyl(k.W2, 0.03, 0.03, 1.1, 2.6, 0.95, 0.4, 5, 0, r); }));
 
+  // 먼바다 섬의 방은 farlands.js 에 있다
+  if (typeof Farlands !== 'undefined') Object.assign(HOMES, Farlands.HOMES);
+
   // 첫째 집(k = 0)은 Rooms 의 방을 그대로 쓴다
   const at = (i, k) => (k > 0 && HOMES[i] && HOMES[i][k - 1]) || null;
 
   const make = (i, k0) => {
-    const room = at(i, k0), T = THREE, { add, lambert } = World, g = new T.Group(), mats = new Map();
+    const room = at(i, k0), T = THREE, { add, lambert } = World, g = room.own ? room.own() : new T.Group(), mats = new Map();
     const L = c => { if (!mats.has(c)) mats.set(c, lambert(c)); return mats.get(c); };
-    const [floor, wall, trim] = room.colors, H = room.h;
+    const [floor, wall, trim] = room.colors || [], H = room.h;
     const k = { WOOD: 0x6b4526, W2: 0x8a5a34, IRON: 0x34343a };
     k.box = (c, w, h, d, x, y, z, ry = 0, rz = 0) => add(g, new T.BoxGeometry(w, h, d), L(c), x, y, z, m => m.rotation.set(0, ry, rz));
     k.cyl = (c, r0, r1, h, x, y, z, n = 14, rx = 0, rz = 0) => add(g, new T.CylinderGeometry(r0, r1, h, n), L(c), x, y, z, m => m.rotation.set(rx, 0, rz));
@@ -220,6 +223,10 @@ const Homes = (() => {
     k.ring = (c, r, t, x, y, z, rx = 0) => add(g, new T.TorusGeometry(r, t, 8, 24), L(c), x, y, z, m => { m.rotation.x = rx; });
     k.glow = (c, r, x, y, z) => add(g, new T.SphereGeometry(r, 12, 9), new T.MeshBasicMaterial({ color: c }), x, y, z);
     k.table = (x, z, r, h, c = k.W2) => { k.cyl(c, r, r, 0.14, x, h, z, 18); k.cyl(k.WOOD, 0.14, 0.2, h, x, h / 2, z, 8); };
+
+    // 나가는 발판
+    const mat = () => { const { MAT } = Rooms; k.box(0xc4623f, 1.6, 0.08, 0.8, MAT.x, 0.04, MAT.z); k.box(0xf2c14e, 1.25, 0.09, 0.5, MAT.x, 0.05, MAT.z); };
+    if (room.own) { mat(); return g; } // 벽과 바닥까지 직접 그린 방
 
     // 바닥: 벽 길에 앞쪽 점을 이은 모양
     const pts = [...room.path, ...FRONT], shape = new T.Shape(pts.map(([x, z]) => new T.Vector2(x, -z)));
@@ -247,9 +254,7 @@ const Homes = (() => {
       }
     }
     room.build(k);
-    // 나가는 발판
-    const { MAT } = Rooms;
-    k.box(0xc4623f, 1.6, 0.08, 0.8, MAT.x, 0.04, MAT.z); k.box(0xf2c14e, 1.25, 0.09, 0.5, MAT.x, 0.05, MAT.z);
+    mat();
     return g;
   };
   return { HOMES, at, within, make };

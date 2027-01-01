@@ -6,7 +6,7 @@ const Gestures = (() => {
     7: ['lie', 'steer', 'read'], 8: ['lie', 'peek', 'warm'], 9: ['lie', 'pour', 'touch'], 10: ['fan', 'drink', 'pick'], 11: ['lie', 'lid', 'scope'], 12: ['stretch', 'shake', 'drink'],
     13: ['lie', 'music', 'clap'], 14: ['turn', 'lie', 'dip'], 16: ['eat', 'knead', 'lie'], 17: ['scope', 'touch', 'lie'], 18: ['wind', 'turn', 'lie'], 19: ['dip', 'eat', 'lie'],
     24: ['lie', 'warm', 'scope'], 25: ['lie', 'peek', 'listen'], 26: ['drink', 'warm', 'peek'], 27: ['lie', 'touch', 'carry'],
-    28: ['lie', 'wipe', 'touch'], 29: ['lie', 'eat', 'knit'], 30: ['lie', 'write', 'lantern'], 31: ['lie', 'drink', 'water'],
+    28: ['lie', 'wipe', 'touch'], 29: ['water', 'eat', 'knit'], 30: ['write', 'write', 'lantern'], 31: ['lie', 'drink', 'water'],
     20: ['grind', 'blow', 'lie'], 21: ['lie', 'knock', 'pick'], 22: ['read', 'pick', 'write'], 23: ['pour', 'peek', 'lie'],
   };
   // 지형지물 (Interact.SCENERY 순서)

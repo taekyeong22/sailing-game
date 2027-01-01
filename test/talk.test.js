@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 global.Newlands = require('../src/newlands.js');
 const Talk = require('../src/talk.js');
+global.Farlands = require('../src/farlands.js');
 const Homes = require('../src/homes.js');
 const Villagers = require('../src/villagers.js');
 const Weather = require('../src/weather.js');

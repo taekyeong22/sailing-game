@@ -12,8 +12,17 @@ const Houses = (() => {
     [16], [17], [18], [19], [20], [21], [22], [23], // 새 섬의 집 모양은 newlands.js
     [24], [25], [26], [27], [28], [29], [30], [31],
   ];
-  const make = i => {
-    if (typeof Newlands !== 'undefined' && i >= Newlands.BASE) return Newlands.house(i - Newlands.BASE);
+  const make = (i, n = 0) => {
+    if (typeof Newlands !== 'undefined' && i >= Newlands.BASE) {
+      const home = Newlands.house(i - Newlands.BASE), look = n && typeof Farlands !== 'undefined' && Farlands.LOOK[i];
+      if (look) { // 둘째 집부터는 문 옆에 주인 옷 색의 깃발을 세운다
+        const T = THREE, { add, lambert: L } = World, [top, , , , hat] = look[n - 1];
+        add(home, new T.CylinderGeometry(0.07, 0.07, 3.6, 8), L(0x6a4a30), -2.4, 1.8, 2.1);
+        add(home, new T.BoxGeometry(1.1, 0.65, 0.06), L(top), -1.82, 3.2, 2.1);
+        add(home, new T.BoxGeometry(1.1, 0.16, 0.07), L(hat), -1.82, 3.2, 2.1);
+      }
+      return home;
+    }
     const k = KIND.find(q => q[0] === i); if (!k) return null;
     const [, wall, wc, roof, rc, deco] = k, T = THREE, { add, lambert: L } = World, g = new T.Group();
     const box = (c, w, h, d, x, y, z, ry = 0, rz = 0) => add(g, new T.BoxGeometry(w, h, d), L(c), x, y, z, m => { m.rotation.set(0, ry, rz); });
@@ -72,10 +81,10 @@ const Houses = (() => {
       ...trunks.map(t => ({ x: t[0], z: t[2], r: t[3] })), ...rocks.map(t => ({ x: t[0], z: t[2], r: Math.max(t[3], t[5]) })),
       ...G.children.slice(from).filter(o => o.isGroup || o.isMesh).map(o => ({ x: o.position.x, z: o.position.z, r: o.userData.r || (o.isGroup ? 5 : 2) })),
     ];
-    fronts.set(s.i, spots(s, n, World.smoothGround, World.inland, blocked).map(p => {
+    fronts.set(s.i, spots(s, n, World.smoothGround, World.inland, blocked).map((p, k) => {
       p.y = World.ground(s, p.x, p.z);
       // 문은 물가 쪽을 본다
-      const g = make(s.i), turn = Math.atan2(p.x - s.x, p.z - s.z);
+      const g = make(s.i, k), turn = Math.atan2(p.x - s.x, p.z - s.z);
       g.position.set(p.x, p.y - 0.15, p.z); g.rotation.y = turn; g.userData.r = 2.8; G.add(g);
       const [u, up, v] = g.userData.door, c = Math.cos(turn), n = Math.sin(turn);
       return { x: p.x + n * 3.6, z: p.z + c * 3.6, tag: { x: p.x + u * c + v * n, y: p.y - 0.15 + up, z: p.z - u * n + v * c } };

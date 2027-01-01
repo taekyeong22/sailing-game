@@ -13,10 +13,10 @@ const Villagers = (() => {
     [18, 3, 0x6a4a36, 0x3a2a22, 0xd9a02e, 'beret', 0x3a2a22], [19, 3, 0xe8e0f0, 0x6a7aa8, 0x3a4a80, 'band', 0xffffff],
     [20, 3, 0x5a86b8, 0xd9c49a, 0xffffff, 'straw', 0xd9b450], [21, 2, 0xf08070, 0x3a90a0, 0xfff0e0, 'flower', 0xf25f7a],
     [22, 2, 0x6a3a4a, 0x3a2a30, 0xd9a02e, 'hood', 0x8a4a5a], [23, 2, 0xf4f0e4, 0x6a9a8a, 0xf48fb1, 'cone', 0xc9b46a],
-    [24, 1, 0x3f6aa8, 0x2a3a5a, 0xf4fbff, 'fur', 0xf4fbff], [25, 1, 0x4f8a4a, 0x6a5238, 0xe8ff70, 'leaf', 0x6aae4a],
-    [26, 1, 0x8a929a, 0x4a525c, 0xd9c49a, 'cone', 0xb8b4a0], [27, 1, 0xf4eee8, 0xd8a0a8, 0xe87890, 'straw', 0xf0dca8],
-    [28, 1, 0x6a4a9a, 0x35285a, 0x9affe0, 'hood', 0x8a6ac0], [29, 1, 0x2f8a78, 0xd9c49a, 0xf2c14e, 'band', 0xd8603a],
-    [30, 1, 0xc4432f, 0x3a2a2a, 0xf2c14e, 'beret', 0xa8301c], [31, 1, 0x5a9a8a, 0x8a7a50, 0xf4efe0, 'turban', 0x6a8a48],
+    [24, 1, 0x3f6aa8, 0x2a3a5a, 0xf4fbff, 'fur', 0xf4fbff], [25, 3, 0x4f8a4a, 0x6a5238, 0xe8ff70, 'leaf', 0x6aae4a],
+    [26, 1, 0x8a929a, 0x4a525c, 0xd9c49a, 'cone', 0xb8b4a0], [27, 3, 0xf4eee8, 0xd8a0a8, 0xe87890, 'straw', 0xf0dca8],
+    [28, 1, 0x6a4a9a, 0x35285a, 0x9affe0, 'hood', 0x8a6ac0], [29, 4, 0x2f8a78, 0xd9c49a, 0xf2c14e, 'band', 0xd8603a],
+    [30, 5, 0xc4432f, 0x3a2a2a, 0xf2c14e, 'beret', 0xa8301c], [31, 1, 0x5a9a8a, 0x8a7a50, 0xf4efe0, 'turban', 0x6a8a48],
   ];
   const of = i => OUT.find(o => o[0] === i);
   // 방문한 섬. 이 기록이 없는 예전 저장은 발견한 섬을 방문한 것으로 본다.
@@ -34,7 +34,7 @@ const Villagers = (() => {
     drum: [5, 16, 10], sand: [11, 21, 16], hammer: [7, 18, 11], net: [4, 13, 1], feed: [7, 23], hammock: [11, 9, 14],
     icefish: [24], carve: [24], sled: [24], firefly: [25], mulberry: [25], leaffan: [25], lamp: [26], tealeaf: [26], bell: [26],
     rake: [27], sack: [27], saltpile: [27], pick: [28], polish: [28], xylo: [28], mend: [29], row: [29], crab: [29],
-    lantern: [30], hanglamp: [30], mooncake: [30], kelp: [31], scrub: [31], conch: [31],
+    lantern: [30], hanglamp: [30], mooncake: [30], mushroom: [25], glassblow: [25], boil: [27], dye: [27], smoker: [29], carveoar: [29], shells: [29], bamboo: [30], oven: [30], lute: [30], puppet: [30], kelp: [31], scrub: [31], conch: [31],
     stroll: null, nap: null, gym: null,
   };
   // 그 섬에서 지금 할 수 있는 일. 비 오는 날은 모두 우산을 쓰고, 체조는 아침에만 한다.
@@ -194,6 +194,35 @@ const Villagers = (() => {
       conch() { const horn = cone(hand, 0xf6d0c0, 0.26, 0.72, 0, 1.72, 0.75, -1.57); put(hand, new T.TorusGeometry(0.22, 0.07, 8, 16), 0xffe4d8, 0, 1.72, 1.12);
         const waves = [0, 1, 2].map(i => put(set, new T.TorusGeometry(0.22, 0.02, 6, 20), 0xffffff, 0, 1.75, 1.3));
         pose = (u, t) => { const h = Math.max(0, Math.sin(t * 1.5)); A(-2.1)(u); u.body.rotation.x = -h * 0.16; horn.position.y = 1.72 - 1.48 + h * 0.08; waves.forEach((w, i) => { const q = (t * 0.9 + i / 3) % 1; w.visible = h > 0.2; w.position.z = 1.3 + q * 0.9; w.scale.setScalar(1 + q * 2.4); }); }; },
+      // 먼바다 섬의 둘째 집부터 사는 주민들의 일
+      mushroom() { for (const [x, z, s] of [[-0.6, 1.3, 1], [0.15, 1.6, 0.7], [0.75, 1.2, 0.85]]) { cyl(set, cloth, 0.08 * s, 0.11 * s, 0.4 * s, x, 0.2 * s, z); ball(set, 0xc8382e, 0.26 * s, x, 0.44 * s, z).scale.y = 0.6; ball(set, cloth, 0.05, x, 0.6 * s, z + 0.1); }
+        cyl(hand, 0xb5854f, 0.26, 0.18, 0.28, -0.45, 0.95, 0.5);
+        pose = (u, t) => { const k = Math.max(0, Math.sin(t * 2)); A(-0.7, -1 - k * 0.5)(u); u.body.rotation.x = 0.2 + k * 0.2; }; },
+      glassblow() { cyl(set, 0x9a5a40, 0.45, 0.55, 0.8, 0.9, 0.4, 1.3); ball(set, 0xff8a2a, 0.22, 0.9, 0.85, 1.3); stick(hand, iron, 1.1, 0, 1.62, 0.95, 1.57, 0, 0.03); const bulb = ball(hand, 0xa8e8e0, 0.17, 0, 1.62, 1.55);
+        pose = (u, t) => { const k = (1 - Math.cos(t * 1.7)) / 2; A(-1.6)(u); u.body.rotation.x = -k * 0.08; bulb.scale.setScalar(0.7 + k * 0.8); }; },
+      boil() { cyl(set, 0x8b8279, 0.75, 0.85, 0.4, 0, 0.2, 1.4); cyl(set, 0x44444c, 0.7, 0.5, 0.45, 0, 0.6, 1.4); cyl(set, 0xffffff, 0.62, 0.62, 0.05, 0, 0.83, 1.4); stick(hand, wood, 1.3, 0, 1.25, 0.85, 0.75);
+        for (let i = 0; i < 5; i++) bob(ball(set, 0xffffff, 0.09, -0.4 + i * 0.2, 1.2 + (i % 3) * 0.2, 1.4), 0.16, 2, i);
+        pose = (u, t) => { const k = t * 2.6; A(-1.15)(u); hand.position.x = Math.cos(k) * 0.22; hand.position.z = Math.sin(k) * 0.14; u.body.rotation.x = 0.12; }; },
+      dye() { cyl(set, 0x8a6244, 0.65, 0.55, 0.55, 0, 0.28, 1.35); cyl(set, 0xe86a8a, 0.56, 0.56, 0.05, 0, 0.56, 1.35); const cloth2 = box(hand, 0xf48fb1, 0.6, 0.85, 0.05, 0, 1.1, 1.0);
+        for (const x of [-1.5, 1.5]) stick(set, wood, 2.2, x, 1.1, 0.6); box(set, 0xf6a8bc, 0.7, 0.9, 0.04, -0.9, 1.65, 0.6);
+        pose = (u, t) => { const h = (1 - Math.cos(t * 2.2)) / 2; A(-0.8 - h * 1.1)(u); hand.position.y = 1.48 + h * 0.55; cloth2.rotation.x = Math.sin(t * 4) * 0.12; u.body.rotation.x = (1 - h) * 0.22; }; },
+      smoker() { for (let i = 0; i < 3; i++) cyl(set, i % 2 ? 0xc99159 : 0xb08050, 0.5 - i * 0.08, 0.55 - i * 0.08, 0.3, 0.2, 0.75 + i * 0.28, 1.5); stick(set, wood, 0.65, 0.2, 0.3, 1.5, 0, 0, 0.08); cyl(hand, iron, 0.16, 0.18, 0.34, 0, 1.25, 0.85);
+        for (let i = 0; i < 4; i++) bob(ball(hand, 0xe8e8e8, 0.07 + i * 0.015, 0.05 * i, 1.55 + i * 0.16, 1.0 + i * 0.1), 0.08, 3, i);
+        for (let i = 0; i < 6; i++) bob(ball(set, 0xf2c14e, 0.05, Math.cos(i * 1.7) * 0.8 + 0.2, 1.2 + (i % 3) * 0.3, 1.5 + Math.sin(i * 1.7) * 0.4), 0.2, 4, i);
+        pose = (u, t) => { A(-1.2 + Math.sin(t * 3) * 0.2)(u); }; },
+      carveoar() { for (const x of [-0.7, 0.7]) stick(set, wood, 0.7, x, 0.35, 1.2, 0, 0, 0.08); stick(set, pale, 2.4, 0, 0.74, 1.2, 0, 1.57, 0.06); box(set, pale, 0.7, 0.07, 0.34, 1.25, 0.74, 1.2); box(hand, iron, 0.42, 0.1, 0.18, 0, 0.9, 0.85);
+        pose = (u, t) => { const k = Math.sin(t * 4); A(-0.9)(u); u.body.rotation.x = 0.28; hand.position.x = k * 0.3; }; },
+      shells() { for (let i = 0; i < 9; i++) ball(set, [0xffd0dc, 0xfff6ee, 0x9ad8e8][i % 3], 0.11, -0.8 + (i % 5) * 0.4, 0.07, 1.1 + ((i * 3) % 4) * 0.22).scale.y = 0.5; cyl(hand, 0x4ac0a8, 0.22, 0.17, 0.26, -0.45, 0.9, 0.45);
+        pose = (u, t) => { const k = Math.max(0, Math.sin(t * 2.4)); A(-0.6, -0.8 - k * 0.5)(u); u.body.rotation.x = k * 0.5; u.body.rotation.z = Math.sin(t * 1.2) * 0.08; }; },
+      bamboo() { for (let i = 0; i < 4; i++) stick(set, 0x8fae4a, 2, -1.1 + i * 0.13, 0.08, 0.9 + i * 0.1, 1.57, 0, 0.06); stick(set, 0x8fae4a, 1.5, 0.15, 0.75, 1.15, 0, 0.25, 0.08); box(hand, iron, 0.4, 0.22, 0.05, 0.15, 1.55, 1.05);
+        pose = (u, t) => { const k = Math.max(0, Math.sin(t * 3)); A(-1, -1.8 + k * 0.9)(u); hand.position.y = 1.48 - k * 0.35; u.body.rotation.x = k * 0.18; }; },
+      oven() { cyl(set, 0x9a5a40, 0.6, 0.7, 0.9, 0, 0.45, 1.5); ball(set, 0x9a5a40, 0.6, 0, 0.9, 1.5).scale.y = 0.55; box(set, 0xff8a2a, 0.4, 0.3, 0.06, 0, 0.35, 0.85); const fan = box(hand, 0xe8d890, 0.5, 0.55, 0.05, 0.35, 0.8, 0.65);
+        pose = (u, t) => { const k = Math.sin(t * 7); A(-0.5, -0.9)(u); u.body.rotation.x = 0.28; fan.rotation.y = k * 0.6; }; },
+      lute() { const b = ball(hand, 0xa8603a, 0.34, 0, 1.15, 0.6); b.scale.set(0.9, 1.15, 0.45); stick(hand, wood, 0.85, 0.3, 1.65, 0.6, 0, -0.6, 0.05); stool();
+        for (let i = 0; i < 4; i++) bob(ball(set, 0xfff2a0, 0.07, -0.9 + i * 0.55, 2.2 + (i % 2) * 0.3, 0.7), 0.22, 2.4, i * 1.3);
+        pose = (u, t) => { sit(u); A(-0.9 + Math.sin(t * 8) * 0.12, -1.3)(u); u.body.rotation.z = Math.sin(t * 1.6) * 0.08; }; },
+      puppet() { for (const x of [-0.9, 0.9]) stick(set, wood, 1.7, x, 0.85, 1.5); box(set, cloth, 1.8, 1, 0.04, 0, 1.15, 1.52); for (const s of [-1, 1]) { stick(hand, wood, 0.7, s * 0.35, 1.45, 0.95, 0.6, 0, 0.02); ball(hand, s < 0 ? 0x3a2a30 : 0xc4432f, 0.14, s * 0.35, 1.75, 1.2); }
+        pose = (u, t) => { const k = Math.sin(t * 3); A(-1.4 + k * 0.25, -1.4 - k * 0.25)(u); hand.position.y = 1.48 + Math.abs(k) * 0.08; }; },
       stroll() {},
     };
     G[id]();
@@ -202,7 +231,9 @@ const Villagers = (() => {
   // 일하는 자리 둘레에 비어 있어야 하는 곳 (주민이 보는 쪽이 +z)
   const ROOM = [[0, 0], [0, 1.2], [0, 2.2], [1.3, 0.6], [-1.3, 0.6], [0, -1]];
   const make = (o, k = 0) => {
-    const [, , top, bot, trim, hat, hc] = o, T = THREE, { add } = World, g = new T.Group();
+    // 둘째 집부터의 주민이 옷이 따로 있으면 그것을 입는다
+    const own = k && typeof Farlands !== 'undefined' && Farlands.LOOK[o[0]];
+    const [top, bot, trim, hat, hc] = own ? own[k - 1] : o.slice(2), T = THREE, { add } = World, g = new T.Group();
     const L = c => { if (!mats.has(c)) mats.set(c, World.lambert(c)); return mats.get(c); };
     const body = new T.Group(); g.add(body);
     const skin = 0xf0c49a, hair = [0x2a201c, 0x5a3a22, 0x9a9a9a, 0x3a2a20][k % 4];

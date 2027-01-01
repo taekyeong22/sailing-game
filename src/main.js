@@ -779,6 +779,8 @@
     if (spot.seat) { const [x, y, z, ry] = spot.seat; me.position.set(x, y, z); me.rotation.y = ry; }
     else me.rotation.y = Gestures.face(Math.atan2(spot.at[0] - me.position.x, spot.at[2] - me.position.z), Math.atan2(roomCam.position.x - me.position.x, roomCam.position.z - me.position.z));
     const n = roomSpots().indexOf(spot), name = inside.secret ? Gestures.SECRET[inside.i] : inside.hut ? spot.motion : Gestures.HOUSE[inside.i][n];
+    // 주민이 여럿인 먼바다 섬의 집은 상호작용마다 따로 그린 자세와 소품이 있다
+    const play = !inside.secret && (inside.hut ? spot.play : Farlands.PLAY[inside.i] && Farlands.PLAY[inside.i][n]);
     // 말풍선 대신 동작으로 보여준다. 새 물건을 만들지 않고 방에 있는 물건을 움직인다
     const stuff = inside.made[0].children.filter(m => m.isMesh).map(m => {
       if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
@@ -799,6 +801,7 @@
       }
     }
     Interact.pose(me, spot.pose);
+    if (play) { inside.used = { spot, back, t: 0, act: play(me, inside.made[0]), own: true }; stepAside(spot.at); Sound.pickup(); return; }
     let act = Gestures.start(me, name, inside.i === 19 && name === 'dip' ? 0.55 : 0, { mode: picked.mode, items, center, aim: !!spot.hold });
     if (own) {
       const gest = act, c = { man: me, world: inside.made[0], cam: roomCam, parts: inside.parts };
@@ -931,7 +934,7 @@
     glints.end();
     // 친구의 몸짓: 따라올 때는 걷고, 뱃사공이 눕거나 앉으면 따라 한다. base 는 발 디딘 높이.
     const petMove = (walking, base) => {
-      const rest = inside.used && inside.used.spot.pose;
+      const rest = inside.used && (inside.used.act && inside.used.act.rest || inside.used.spot.pose);
       const o = Animals.move(pal, walking ? 'walk' : rest === 'lie' ? 'sleep' : rest === 'sit' ? 'sit' : 'idle', clock, clock * 11, dt);
       pal.rotation.x = o.rx; pal.rotation.z = o.rz; pal.position.y = base + o.y;
       Animals.settle(pal, () => base);
