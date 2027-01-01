@@ -80,7 +80,7 @@ button.on,button.on:hover{background:#b9540f}
   #mixer{right:10px;top:244px}
 }
 @media(max-width:700px) and (orientation:portrait){
-  #title{left:20px;right:20px;top:auto;bottom:0;width:auto;text-align:center;padding-bottom:36px;color:var(--paper);text-shadow:0 1px 10px rgba(4,30,42,.7)}
+  #title{left:20px;right:20px;top:auto;bottom:0;width:auto;text-align:center;padding-bottom:18vh;color:var(--paper);text-shadow:0 1px 10px rgba(4,30,42,.7)}
   #title h1{font-size:60px;margin-bottom:10px}
 }
 @media(max-height:480px){#title h1{font-size:44px;margin-bottom:8px}#title p{font-size:16px;margin-bottom:12px}#note{top:12px}}

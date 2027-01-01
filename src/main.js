@@ -1661,7 +1661,7 @@
     if (hasSave) note('돛은 손으로 움직여요', '돛이나 돛대를 위아래로 끌면 오르내려요.');
     if (!hasSave) { note('돛은 손으로 움직여요', '돛이나 돛대를 위아래로 끌면 오르내리고, 좌우로 끌면 방향이 바뀌어요.'); note('바람 읽기', '나침반의 하늘색 화살이 바람입니다. 돛의 볼록한 면을 그쪽으로 돌리면 빨라져요.'); }
   };
-  $('start').onclick = begin; if (hasSave) $('start').textContent = '이어서 항해하기';
+  $('start').onclick = begin;
   addEventListener('visibilitychange', () => { Sound.pause(document.hidden); letGo(); save(); }); addEventListener('pagehide', save);
 
   // ---------- 진행 ----------
