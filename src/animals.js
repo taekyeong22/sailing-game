@@ -417,7 +417,7 @@ const Animals = (() => {
     const drive = dt => {
       const a = act; a.t += dt;
       const m = camp.position, p = pal.position, h = camp.heading, fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h), k = Math.min(1, a.t / a.dur), t = a.t;
-      const up = camp.pose === 'stand' || camp.moving ? 0.75 : 0; // 뱃사공이 서 있는 높이
+      const up = camp.pose === 'stand' || camp.moving ? 0.75 : camp.pose === 'lie' ? 0 : Interact.SIT; // 뱃사공 몸의 높이. 앉으면 SIT 만큼 내려간다
       const toMan = () => Math.atan2(m.x - p.x, m.z - p.z), near = Math.min(1, t * 4);
       const aside = { x: lerp(a.from.x, a.front.x, near), z: lerp(a.from.z, a.front.z, near) };
       const lying = camp.pose === 'lie' && !camp.moving; // 누운 동안에는 낮은 자리에 둔다
@@ -464,7 +464,7 @@ const Animals = (() => {
         }
         case 'chorus': face2(); pal.scale.set(SIZE * (1 + Math.abs(Math.sin(t * 7)) * 0.2), SIZE, SIZE); p.y += Math.abs(Math.sin(t * 3.5)) * 0.35; break;
         case 'lap': on(0, 0.3, 0.55, SIZE * 0.8); pal.rotation.set(0, h + Math.PI / 2, Math.sin(t * 2.4) * 0.05); break;
-        case 'hug': on(0, up ? 0.35 : 0, 0.85, SIZE * 1.5); pal.rotation.set(-0.15, h + Math.PI, Math.sin(t * 2) * 0.1); break;
+        case 'hug': on(0, up > 0 ? 0.35 : 0, 0.85, SIZE * 1.5); pal.rotation.set(-0.15, h + Math.PI, Math.sin(t * 2) * 0.1); break;
         case 'onsen': on(1.15, 0.05, 0.1); p.y = ground(m.x, m.z) + 0.25 + Math.sin(t * 2) * 0.04; pal.rotation.y = h - 0.3; a.steam.forEach((s, i) => { const u = (t * 0.35 + i / 5) % 1; s.position.set(Math.sin(i * 2.5) * 1.3, 0.7 + u * 2, Math.cos(i * 2.5) * 1.3); s.scale.setScalar(Math.sin(u * Math.PI)); }); break;
         case 'pillow': on(0, 0, -1.55, SIZE * 1.2); pal.rotation.set(0, h + Math.PI / 2, 0); pal.scale.y = SIZE * (0.75 + Math.sin(t * 1.6) * 0.03); break;
         case 'hold': on(0, lying ? 0.7 : 0.55 + up, lying ? 0 : 0.6, SIZE * 0.7); pal.rotation.y = h + 0.6; p.y += Math.sin(t * 2) * 0.03; break;
