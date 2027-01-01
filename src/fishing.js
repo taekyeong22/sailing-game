@@ -17,6 +17,7 @@ const Fishing = (() => {
     개복치: ['#9aa6b5', 'sun'], 고래상어: ['#46607d', 'shark', 'dot'],
   };
   const NEED = 3, TIME = 12, ZONE = 0.34; // 초록 칸에 머물 시간, 낚아 올릴 수 있는 시간(초), 초록 칸 너비
+  const KICK = 0.32; // 한 번 두드릴 때 표시가 튀어 오르는 빠르기
 
   const pick = rnd => {
     let r = rnd() * FISH.reduce((s, f) => s + f[1], 0);
@@ -24,15 +25,16 @@ const Fishing = (() => {
     return { name, size: Math.round(lo + rnd() * (hi - lo)) };
   };
   // 상태: wait → bite → (초록 칸에 NEED 초 머물면) caught, 시간이 다 되면 missed
-  // pos 는 막대의 표시(0~1). 누르고 있으면 올라가고 떼면 내려간다.
+  // pos 는 막대의 표시(0~1). 두드릴 때마다 조금 올라가고 가만두면 내려간다.
   const create = (rnd = Math.random) => {
     const s = { state: 'wait', left: 3 + rnd() * 6, fish: null, pos: 0.1, vel: 0, held: 0, zone: 0.25 + rnd() * 0.4 };
     s.inside = () => s.pos >= s.zone && s.pos <= s.zone + ZONE;
-    s.tick = (dt, hold) => {
+    s.tap = () => { if (s.state === 'bite') s.vel = Math.min(0.75, Math.max(0, s.vel) + KICK); };
+    s.tick = dt => {
       if (s.state === 'wait') { s.left -= dt; if (s.left <= 0) { s.state = 'bite'; s.left = TIME; } return s.state; }
       if (s.state !== 'bite') return s.state;
       s.left -= dt;
-      s.vel = (s.vel + (hold ? 2.2 : -1.8) * dt) * Math.exp(-3 * dt);
+      s.vel = (s.vel - 1.2 * dt) * Math.exp(-3 * dt);
       s.pos += s.vel * dt;
       if (s.pos <= 0 || s.pos >= 1) { s.pos = Math.min(1, Math.max(0, s.pos)); s.vel = 0; }
       s.held = s.inside() ? s.held + dt : 0;

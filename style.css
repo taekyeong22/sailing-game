@@ -5,6 +5,7 @@ html,body{height:100%}
 body{margin:0;overflow:hidden;background:#0b6480;color:var(--paper);font:16px/1.55 "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-user-select:none;user-select:none;word-break:keep-all}
 h1,h2,h3,p,ul{margin:0}
 h1,h2,h3{font-family:"Song Myung","Gowun Batang","AppleMyungjo",serif;font-weight:400}
+html,body,#fish{touch-action:manipulation} /* 두 번 눌러 확대되지 않게 */
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
 button{font:inherit;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--glass);color:var(--paper);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 button:hover{background:rgba(8,42,56,.9)}

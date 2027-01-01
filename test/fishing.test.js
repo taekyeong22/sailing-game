@@ -4,7 +4,7 @@ const Fishing = require('../src/fishing.js');
 const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
 
 // 표시가 초록 칸 가운데를 따라가도록 눌렀다 뗀다
-const reel = f => f.tick(0.05, f.pos + f.vel * 0.25 < f.zone + Fishing.ZONE / 2);
+const reel = f => { if (f.pos + f.vel * 0.25 < f.zone + Fishing.ZONE / 2 - 0.04) f.tap(); return f.tick(0.05); };
 
 test('입질 뒤 초록 칸에 3초 머물면 잡는다', () => {
   const f = Fishing.create(seq(0, 0.3, 0, 0.5));

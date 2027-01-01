@@ -78,7 +78,7 @@
     if (zone) { if (e.code === 'Escape') endZone(); return; }
     if (e.code === 'Escape') { openSheet(false); openMap(false); }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-    if (angler && !book.open && e.code === 'Space' && (e.target.tagName !== 'BUTTON' || e.target.id === 'restFishBtn' || e.target.id === 'actBtn')) { e.preventDefault(); if (angler.state === 'bite') reeling = true; else if (!e.repeat) pull(); return; }
+    if (angler && !book.open && e.code === 'Space' && (e.target.tagName !== 'BUTTON' || e.target.id === 'restFishBtn' || e.target.id === 'actBtn')) { e.preventDefault(); if (angler.state === 'bite') { if (!e.repeat) angler.tap(); } else if (!e.repeat) pull(); return; }
     if (MAP[e.code] && !book.open) { keys[MAP[e.code]] = 1; e.preventDefault(); }
     if (e.repeat) return;
     if (e.code === 'KeyB' && shore && !inside) goAboard();
@@ -89,12 +89,17 @@
   addEventListener('keyup', e => { if (MAP[e.code]) keys[MAP[e.code]] = 0; });
   const letGo = () => { for (const k in keys) keys[k] = 0; };
   addEventListener('blur', letGo);
-  // 게이지를 누르고 있는 동안 표시가 올라간다
-  let reeling = false;
-  const unreel = () => { reeling = false; };
-  document.getElementById('reel').addEventListener('pointerdown', e => { e.preventDefault(); reeling = true; });
-  for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, unreel);
-  addEventListener('keyup', e => { if (e.code === 'Space') unreel(); });
+  // 입질이 오면 화면 아무 데나 두드려 표시를 올린다. 버튼과 열린 창은 그대로 눌린다.
+  let calmUntil = 0; // 낚시가 끝난 직후의 남은 연타는 버린다
+  const mashing = () => (angler && angler.state === 'bite') || performance.now() < calmUntil;
+  const onPlay = t => !(t.closest && t.closest('button, dialog, input'));
+  addEventListener('pointerdown', e => {
+    if (!mashing() || !onPlay(e.target)) return;
+    e.preventDefault(); e.stopPropagation(); angler?.tap();
+  }, true);
+  // 아이폰에서 연타가 확대나 글자 선택이 되지 않게
+  for (const n of ['touchstart', 'touchend']) addEventListener(n, e => { if (mashing() && onPlay(e.target) && e.cancelable) e.preventDefault(); }, { passive: false, capture: true });
+  for (const n of ['dblclick', 'contextmenu', 'selectstart']) addEventListener(n, e => { if (angler) e.preventDefault(); }, true);
   document.querySelectorAll('[data-k]').forEach(b => {
     const k = b.dataset.k, off = () => { keys[k] = 0; b.classList.remove('on'); };
     b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} keys[k] = 1; b.classList.add('on'); });
@@ -137,6 +142,7 @@
     cv.setPointerCapture(e.pointerId);
     if (e.isPrimary) fingers.clear(); // 놓친 손가락 기록은 버린다
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (angler && fingers.size > 1) { drag = tap = null; pinch = 0; return; } // 낚시 중에는 확대하지 않는다
     if (fingers.size > 1) { drag = tap = trimming = null; pinch = spread(); mid = middle(); return; }
     tap = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
     // 돛을 잡으면: 위아래로 끌어 올리고 내리고, 좌우로 끌면 잡은 곳이 손가락을 따라온다
@@ -199,6 +205,7 @@
   cv.addEventListener('pointermove', e => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (inside) return; // 집 안에서는 화면을 돌리거나 확대하지 않는다
+    if (angler && fingers.size > 1) { pinch = 0; return; }
     if (fingers.size > 1) { const d = spread(), m = middle(); if (pinch > 0 && d > 0) closer(pinch / d, mid, m); pinch = d; mid = m; return; }
     if (trimming && trimming.id === e.pointerId) {
       if (!trimming.axis) { // 처음 움직인 방향으로 정한다
@@ -217,7 +224,7 @@
     if (!drag || e.pointerId !== drag.id) return; yaw = wrap(yaw - (e.clientX - drag.x) * 0.006); pitch = clamp(pitch + (e.clientY - drag.y) * 0.004, 0.06, 1.1); drag.x = e.clientX; drag.y = e.clientY; idle = 0; });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, e => { drag = null; release2(e); }));
   addEventListener('gesturestart', e => e.preventDefault()); // 화면 전체가 확대되지 않게
-  cv.addEventListener('wheel', e => { e.preventDefault(); if (!inside) closer(Math.exp(e.deltaY * 0.001), { x: e.clientX, y: e.clientY }); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (!inside && !angler) closer(Math.exp(e.deltaY * 0.001), { x: e.clientX, y: e.clientY }); }, { passive: false });
 
   // ---------- 화면 정보 ----------
   let taught = false;
@@ -306,7 +313,7 @@
     }
     bobber.position.set(p.x, 0, p.z);
     angler = Fishing.create(); bobber.visible = true; $('fish').hidden = false; $('pullBtn').textContent = '당기기';
-    say('낚싯줄을 던졌어요', ''); $('reel').hidden = true; $('pullBtn').hidden = true; reeling = false; document.body.classList.add('fishing');
+    say('낚싯줄을 던졌어요', ''); $('reel').hidden = true; $('pullBtn').hidden = true; document.body.classList.add('fishing');
   };
   const startFishing = () => {
     if (angler) return;
@@ -317,15 +324,15 @@
     const s = angler.state;
     if (s === 'caught') { const f = angler.fish; st.fish = Fishing.record(st.fish, f); st.bag = Bag.addFish(st.bag, f.name); say(`${f.name} ${f.size}cm`, ''); Sound.pickup(); save(); }
     else say('놓쳤어요', '');
-    $('reel').hidden = true; $('pullBtn').hidden = false; $('pullBtn').textContent = '다시 던지기'; reeling = false;
+    $('reel').hidden = true; $('pullBtn').hidden = false; $('pullBtn').textContent = '다시 던지기'; calmUntil = performance.now() + 700;
   };
   const pull = () => {
-    if (!angler) return;
+    if (!angler || performance.now() < calmUntil) return; // 남은 연타로 다시 던지지 않는다
     if (angler.state !== 'wait' && angler.state !== 'bite') castLine();
   };
   $('pullBtn').onclick = pull; $('pullBtn').onkeydown = e => { if (e.repeat) e.preventDefault(); }; // 바다에서 낚시를 그만두면 돛은 내려져 있다
   const quitFishing = () => { const sea = !shore && angler; stopFishing(); if (sea) note('돛은 손으로 움직여요', '돛대를 위로 끌어 올리세요.'); };
-  $('stopBtn').onclick = quitFishing;
+  $('stopBtn').onclick = () => { if (performance.now() >= calmUntil) quitFishing(); };
 
   // ---------- 섬에서 쉬기 ----------
   const nearIsland = () => World.ISLANDS.find(s => World.inland(s, boat.x, boat.z) * s.r > -22);
@@ -1648,8 +1655,8 @@
       if (f || r) { goal = null; const a = camA + 0.55 + yaw, p = camp.position; camp.goTo(p.x - Math.sin(a) * f * 1.2 + Math.cos(a) * r * 1.2, p.z - Math.cos(a) * f * 1.2 - Math.sin(a) * r * 1.2); pressed(); }
     }
     if (angler && (angler.state === 'wait' || angler.state === 'bite')) {
-      const before = angler.state, now = angler.tick(dt, reeling);
-      if (before !== now) { if (now === 'bite') { say('입질이 왔어요!', ''); $('reel').hidden = false; reeling = false; Sound.bite(); } else settle(); }
+      const before = angler.state, now = angler.tick(dt);
+      if (before !== now) { if (now === 'bite') { say('입질이 왔어요!', ''); $('reel').hidden = false; Sound.bite(); } else settle(); }
       if (angler.state === 'bite') { $('zone').style.cssText = `left:${angler.zone * 100}%;width:${Fishing.ZONE * 100}%`; $('mark').style.left = `${angler.pos * 100}%`; $('prog').firstElementChild.style.width = `${Math.min(1, angler.held / Fishing.NEED) * 100}%`; }
     }
     if (angler) { const bite = angler.state === 'bite'; bobber.position.y = World.seaHeight(bobber.position.x, bobber.position.z, clock, amp) - (bite ? 0.35 + Math.abs(Math.sin(clock * 14)) * 0.2 : 0); }
