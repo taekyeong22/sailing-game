@@ -5,13 +5,14 @@
 
   // ---------- 저장 ----------
   const boat = { x: 0, z: 0, heading: 0.32, speed: 0, turn: 0, sail: 0.7 };
-  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), given: {}, back: {}, grow: {}, coin: 0, own: [], wear: [], bond: {}, giftAt: {}, vol: { ...Sound.BASE }, sound: true, done: false };
+  const st = { day: Weather.dayOf(new Date()), wind: 0, isl: [], bot: [], fish: {}, visit: [], pals: [], pal: -1, gem: [], bag: Bag.empty(), given: {}, back: {}, grow: {}, coin: 0, own: [], wear: [], bond: {}, giftAt: {}, vol: { ...Sound.BASE }, sound: true, fx: {}, done: false };
   let hasSave = false;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && [s.x, s.z, s.heading, s.day, s.wind].every(Number.isFinite)) {
       Object.assign(boat, { x: s.x, z: s.z, heading: s.heading });
       st.wind = s.wind; st.sound = s.sound !== false; st.done = !!s.done;
+      for (const n of FX.NAMES) if (s.fx && s.fx[n] === false) st.fx[n] = false; // 끈 것만 적는다. 이전 저장은 모두 켬
       st.isl = (s.isl || []).filter(i => World.ISLANDS[i]); st.bot = (s.bot || []).filter(i => World.BOTTLES[i]);
       for (const [n] of Fishing.FISH) { const f = s.fish && s.fish[n]; if (f && Number.isFinite(f.n) && Number.isFinite(f.best)) st.fish[n] = { n: f.n, best: f.best }; }
       Object.assign(st, Animals.clean(s.pals, s.pal));
@@ -259,8 +260,20 @@
   });
   const toggleSound = () => { st.sound = !st.sound; Sound.set(st.sound); label(); save(); };
   const label = () => { $('muteBtn').textContent = st.sound ? '소리 끄기' : '소리 켜기'; };
-  const openMixer = v => { if (v) { closePet(); openSheet(false); openMap(false); } mixer.hidden = !v; document.body.classList.toggle('mixing', v); $('soundBtn').setAttribute('aria-expanded', v); };
+  const openMixer = v => { if (v) { closePet(); openSheet(false); openMap(false); } mixer.hidden = !v; if (v) boxes(); document.body.classList.toggle('mixing', v); $('soundBtn').setAttribute('aria-expanded', v); };
   $('soundBtn').onclick = () => openMixer(mixer.hidden); $('mixerX').onclick = () => openMixer(false); $('muteBtn').onclick = toggleSound;
+  // 화면 효과 고르기
+  const boxes = () => {
+    document.querySelectorAll('[data-fx]').forEach(b => { b.checked = st.fx[b.dataset.fx] !== false; });
+    $('fxAll').textContent = FX.NAMES.every(n => st.fx[n] !== false) ? '모두 끄기' : '모두 켜기';
+  };
+  const chooseFx = (v, names) => {
+    for (const n of names) { if (v) delete st.fx[n]; else st.fx[n] = false; fx.set(v, n); }
+    if (v) fx.reset();
+    boxes(); save();
+  };
+  document.querySelectorAll('[data-fx]').forEach(b => { b.onchange = () => chooseFx(b.checked, [b.dataset.fx]); });
+  $('fxAll').onclick = () => chooseFx(!FX.NAMES.every(n => st.fx[n] !== false), FX.NAMES);
   const sliders = () => { for (const k in st.vol) $(`v-${k}`).value = st.vol[k]; Sound.volumes(st.vol); };
   for (const k in st.vol) $(`v-${k}`).oninput = e => { st.vol[k] = +e.target.value; Sound.volumes(st.vol); save(); };
   sliders(); label(); Sound.set(st.sound);
@@ -1778,16 +1791,17 @@
   };
 
   const fx = FX.create(gl, scene, cam, { sea, sky, sunL, isl: isl.group, ship });
+  for (const n in st.fx) fx.set(false, n);
   const frame = now => {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000; last = now;
     const dt = clamp(raw, 0, 0.05);
     // 많이 느릴 때만 무거운 효과를 먼저 끄고 해상도를 조금 낮추며, 한동안 부드러우면 되돌린다. 되돌린 뒤 또 느려지면 그대로 둔다
-    // 효과가 남아 있으면 조금만 느려져도 먼저 끈다. 집 안은 효과를 쓰지 않으므로 단계를 건드리지 않는다
-    const lag = !inside && fx.able && fx.tier < FX.HEAVY.length ? 0.028 : 0.04;
+    // 끌 효과가 남아 있으면 조금만 느려져도 먼저 끈다
+    const lag = fx.left ? 0.028 : 0.04;
     slow = raw > lag && raw < 0.5 ? slow + 1 : Math.max(0, slow - 1);
     if (slow > 90) {
-      let cut = !inside && fx.lower();
+      let cut = fx.lower();
       if (!cut && raw > 0.04 && quality > 0.75) { quality -= 0.125; resize(); cut = true; }
       if (cut && raised) stuck = true; // 되돌렸다가 또 느려지면 그대로 둔다
       slow = 0; fast = 0;
@@ -1795,11 +1809,11 @@
     fast = raw < 0.022 ? fast + 1 : 0;
     if (fast > 600 && !stuck) {
       fast = 0;
-      if (quality < 1) { quality += 0.125; resize(); raised = true; } else if (!inside && fx.raise()) raised = true;
+      if (quality < 1) { quality += 0.125; resize(); raised = true; } else if (fx.raise()) raised = true;
     }
     if (!book.open && !pals.open) step(dt); // 주머니를 열어도 항해는 계속된다
     gl.info.reset();
-    if (inside) { fx.plain(); gl.render(room, roomCam); }
+    if (inside) fx.renderRoom(room, roomCam, roomSun);
     else if (book.open) { fx.plain(); gl.render(scene, cam); } // 일지 그림이 지금 시각의 효과를 담지 않게
     else fx.render(shore ? camp.position : boat);
   };

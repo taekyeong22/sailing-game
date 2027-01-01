@@ -275,3 +275,12 @@ body:not(.rest) #sheet>div button{min-width:120px}
 #prog{height:8px;margin-top:6px;border-radius:4px;background:#0002;overflow:hidden}
 #prog i{display:block;height:100%;width:0;background:#4fbf6a}
 #fishP:empty{display:none}
+
+/* 설정: 소리와 화면 효과 */
+#hud #mixer{top:12px;max-height:calc(100% - 24px);overflow:auto}
+#mixer>button{display:block;width:100%;margin-top:6px}
+#mixer button{touch-action:pan-y} /* 버튼에서 시작해 밀어도 창이 넘어가게 */
+#mixer>b{display:block;margin-top:6px}
+#fxBox{display:grid;grid-template-columns:1fr 1fr;column-gap:8px;border:0;margin:0;padding:0}
+#mixer #fxBox label{min-height:36px;gap:7px;font-size:15px}
+#mixer #fxBox input{flex:none;width:20px;height:20px}

@@ -32,3 +32,31 @@ test('fx.js 는 world.js 보다 먼저 읽는다', () => {
   const html = fs.readFileSync(`${__dirname}/../index.html`, 'utf8');
   assert.ok(html.indexOf('src/fx.js') > 0 && html.indexOf('src/fx.js') < html.indexOf('src/world.js'));
 });
+
+test('설정에서 직접 켜면 느려서 끈 단계도 되돌린다', () => {
+  const s = FX.ladder();
+  s.lower(); s.lower(); s.reset();
+  assert.ok(FX.NAMES.every(n => s.has(n)));
+});
+
+test('설정 창의 켜기 칸은 효과와 하나씩 맞는다', () => {
+  const html = fs.readFileSync(`${__dirname}/../index.html`, 'utf8');
+  assert.deepStrictEqual([...html.matchAll(/data-fx="(\w+)"/g)].map(m => m[1]).sort(), [...FX.NAMES].sort());
+});
+
+test('모든 스크립트가 문법 오류 없이 읽힌다', () => {
+  for (const f of fs.readdirSync(`${__dirname}/../src`).filter(f => f.endsWith('.js'))) {
+    assert.doesNotThrow(() => new Function(fs.readFileSync(`${__dirname}/../src/${f}`, 'utf8')), f);
+  }
+});
+
+test('직접 꺼 둔 효과는 건너뛰고 켜진 것만 끈다', () => {
+  const s = FX.ladder();
+  s.set(false, 'reflect', 'ao');
+  assert.strictEqual(s.lower(), true);
+  assert.strictEqual(s.has('shadow'), false);
+  assert.strictEqual(s.lower(), false);
+  assert.strictEqual(s.left, false);
+  assert.strictEqual(s.raise(), true);
+  assert.strictEqual(s.raise(), false);
+});

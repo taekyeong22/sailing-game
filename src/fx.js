@@ -13,8 +13,12 @@ const FX = (() => {
       get tier() { return tier; },
       has: n => on[n] && !HEAVY.slice(0, tier).includes(n),
       set: (v, ...names) => (names.length ? names : NAMES).forEach(n => { if (n in on) on[n] = v; }),
-      lower: () => tier < HEAVY.length && (tier++, true),
-      raise: () => tier > 0 && (tier--, true),
+      // 꺼 둔 효과는 건너뛰고, 실제로 하나를 껐거나 되살렸을 때만 true
+      lower: () => { while (tier < HEAVY.length) if (on[HEAVY[tier++]]) return true; return false; },
+      // 설정에서 직접 켜면 느려서 꺼 둔 것도 다시 켠다
+      reset: () => { tier = 0; },
+      raise: () => { while (tier > 0) if (on[HEAVY[--tier]]) return true; return false; },
+      get left() { return HEAVY.slice(tier).some(n => on[n]); },
     };
   };
 
@@ -28,7 +32,7 @@ const FX = (() => {
 
   // kind: ground(땅), rock(바위), leaf(잎·풀), hero(뱃사공)
   const patch = (mat, kind, U) => {
-    const ground = kind === 'ground', rock = kind === 'rock';
+    const floor = kind === 'floor', ground = kind === 'ground' || floor, rock = kind === 'rock';
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = 'varying vec3 vFxW;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
@@ -40,7 +44,7 @@ const FX = (() => {
       let f = `varying vec3 vFxW; uniform float uNoise,uRough2,uNormal,uSSS,uRim,uDay; uniform vec3 uSunV,uSunC;\n${NOISE}\n` + s.fragmentShader;
       if (ground) f = f.replace('#include <color_fragment>', `#include <color_fragment>
         float fxD=length(vViewPosition);
-        float fxWet=1.-smoothstep(.35,1.25,vFxW.y+(fxn(vFxW*.7)-.5)*.8);
+        float fxWet=${floor ? '0.' : '1.-smoothstep(.35,1.25,vFxW.y+(fxn(vFxW*.7)-.5)*.8)'}; // 실내 바닥은 젖지 않는다
         if(uNoise>.5){
           float big=fxn(vFxW*.11), mid=fxn(vFxW*.75), fine=fxn(vFxW*5.5);
           diffuseColor.rgb*=1.+(big-.5)*.42+(mid-.5)*.22+(fine-.5)*.18*(1.-smoothstep(12.,45.,fxD));
@@ -168,6 +172,10 @@ const FX = (() => {
     // 한 번 훑으면서 재질 손보기, 그림자 켜기, 빛나는 것 모으기를 같이 한다
     const done = new WeakSet(), lit = new Set();
     let wide = false;
+    // 집 안과 비밀 공간의 바닥: 넓고 윗면이 땅 높이인 것
+    let indoor = false;
+    const box = new T.Box3(), dim = new T.Vector3();
+    const floorish = o => { box.setFromObject(o).getSize(dim); return box.max.y < 0.15 && box.max.y > -0.3 && dim.x > 4 && dim.z > 4; };
     const walk = (o, hero, onLand, onShip) => {
       hero = hero || !!o.userData.hero; onLand = onLand || o === isl; onShip = onShip || o === ship.root;
       const m = o.isMesh && o.material;
@@ -175,9 +183,14 @@ const FX = (() => {
         if (able && !done.has(m)) {
           done.add(m);
           const c = m.color;
-          const kind = hero ? 'hero' : o.userData.ground ? 'ground' : o.userData.rock ? 'rock'
+          if (indoor && !hero && floorish(o)) {
+            // 벽과 같이 쓰는 재질이라 바닥 것만 따로 떼어 손본다
+            o.material = m.clone(); done.add(o.material); patch(o.material, 'floor', U);
+          } else {
+          const kind = hero ? 'hero' : indoor ? null : o.userData.ground ? 'ground' : o.userData.rock ? 'rock'
             : o.userData.leaf || (onLand && c.g > c.r * 1.15 && c.g > c.b * 1.1) ? 'leaf' : null;
           if (kind) patch(m, kind, U);
+          }
         }
         if (m.emissiveIntensity > 0.5 && m.emissive.r > 0.5 && m.emissive.b < 0.5) lit.add(m);
         // 배는 원래 그림자가 있다. 땅은 받기만 하고 드리우지 않아 넓은 면이 얼룩지지 않는다
@@ -212,16 +225,32 @@ const FX = (() => {
       gl.setRenderTarget(null);
     };
     // 이 기기에서 못 그리면 효과를 버리고 예전처럼 바로 그린다
+    const unpatch = root => root.traverse(o => { const m = o.material; if (o.isMesh && done.has(m)) { delete m.onBeforeCompile; delete m.customProgramCacheKey; m.needsUpdate = true; } });
     const fail = () => {
       if (!able) return;
       able = false; plain();
-      scene.traverse(o => { const m = o.material; if (o.isMesh && done.has(m)) { delete m.onBeforeCompile; delete m.customProgramCacheKey; m.needsUpdate = true; } });
+      unpatch(scene);
       console.warn('화면 효과를 끕니다.');
     };
     let broken = false; // 그리는 중에 알게 되므로 다음 화면에서 끈다
     gl.debug.onShaderError = (x, program, vertex, fragment) => { broken = true; console.error(x.getProgramInfoLog(program), x.getShaderInfoLog(vertex), x.getShaderInfoLog(fragment)); };
 
-    const boosted = [], lights = [];
+    const finish = (view, has, outside) => {
+      if (has('bloom')) {
+        bright.uniforms.t.value = rt.texture; pass(bright, mips[0][0]);
+        mips.forEach(([a, b], i) => {
+          if (i) { blur.uniforms.t.value = mips[i - 1][0].texture; blur.uniforms.d.value.set(0, 0); pass(blur, a); }
+          blur.uniforms.t.value = a.texture; blur.uniforms.d.value.set(1 / a.width, 0); pass(blur, b);
+          blur.uniforms.t.value = b.texture; blur.uniforms.d.value.set(0, 1 / a.height); pass(blur, a);
+        });
+      }
+      C.t.value = rt.texture; C.z.value = rt.depthTexture; mips.forEach(([a], i) => { C['b' + i].value = a.texture; });
+      C.ip.value.copy(view.projectionMatrixInverse); C.pr.value.copy(view.projectionMatrix); C.vm.value.copy(view.matrixWorldInverse); C.px.value.set(1 / W, 1 / H);
+      C.uAO.value = +has('ao'); C.uBloom.value = +has('bloom'); C.uFogOn.value = +(outside && has('fog'));
+      pass(comp, null);
+    };
+
+    const boosted = [], lights = [], flames = [];
     // focus: 그림자를 모을 곳 (바다에서는 배, 섬에서는 뱃사공)
     const render = focus => {
       if (broken) fail();
@@ -254,20 +283,49 @@ const FX = (() => {
       for (const [o, v] of lights) o.intensity = v;
       fog?.color.copy(tint);
 
-      if (has('bloom')) {
-        bright.uniforms.t.value = rt.texture; pass(bright, mips[0][0]);
-        mips.forEach(([a, b], i) => {
-          if (i) { blur.uniforms.t.value = mips[i - 1][0].texture; blur.uniforms.d.value.set(0, 0); pass(blur, a); }
-          blur.uniforms.t.value = a.texture; blur.uniforms.d.value.set(1 / a.width, 0); pass(blur, b);
-          blur.uniforms.t.value = b.texture; blur.uniforms.d.value.set(0, 1 / a.height); pass(blur, a);
-        });
-      }
-      C.t.value = rt.texture; C.z.value = rt.depthTexture; mips.forEach(([a], i) => { C['b' + i].value = a.texture; });
-      C.ip.value.copy(cam.projectionMatrixInverse); C.pr.value.copy(cam.projectionMatrix); C.vm.value.copy(cam.matrixWorldInverse); C.px.value.set(1 / W, 1 / H);
-      C.uAO.value = +has('ao'); C.uBloom.value = +has('bloom'); C.uFogOn.value = +has('fog');
-      pass(comp, null);
+      finish(cam, has, true);
     };
-    return { render, plain, set: steps.set, on: steps.on, has: steps.has, lower: () => able && steps.lower(), raise: () => able && steps.raise(), get able() { return able; }, get tier() { return steps.tier; } };
+    // 집 안과 비밀 공간. 비침, 물 빛무늬, 안개, 젖은 반짝임, 잎 역광은 바다와 해가 있어야 해서 쓰지 않는다
+    const renderRoom = (room, view, sun) => {
+      if (broken) { fail(); unpatch(room); }
+      if (able) alloc();
+      if (!able) { plain(); sun.castShadow = false; gl.render(room, view); return; }
+      const has = steps.has;
+      wide = has('shadow'); lit.clear();
+      room.updateMatrixWorld(true);
+      indoor = true; walk(room, false, false, false); indoor = false;
+      room.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) o.castShadow = o.receiveShadow = wide; });
+      sun.castShadow = wide;
+      const c = sun.shadow.camera;
+      if (wide && c.right !== 9) {
+        Object.assign(c, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 }); c.updateProjectionMatrix();
+        sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.05;
+      }
+      U.uNoise.value = +has('noise'); U.uNormal.value = +has('normal'); U.uRim.value = +has('rim'); U.uRough2.value = U.uSSS.value = 0;
+      view.updateMatrixWorld();
+      U.uSunV.value.copy(sun.position).normalize().transformDirection(view.matrixWorldInverse);
+      lights.length = 0;
+      if (wide) for (const o of room.children) if (o === sun || o.isHemisphereLight) { lights.push([o, o.intensity]); o.intensity *= o === sun ? 1.15 : 0.82; }
+      // 등불과 불씨가 번지게 잠깐 밝게 한다
+      boosted.length = 0; flames.length = 0;
+      if (has('bloom')) room.traverse(o => {
+        const m = o.material; if (!o.isMesh) return;
+        if (m.isMeshLambertMaterial && m.emissiveIntensity > 0.2 && m.emissive.r + m.emissive.g + m.emissive.b > 0.3) { if (!boosted.some(b => b[0] === m)) boosted.push([m, m.emissiveIntensity]); }
+        else if (m.isMeshBasicMaterial && m.color.r > 0.8 && m.color.b < 0.6 && m.color.g > 0.08 && !flames.some(f => f[0] === m)) flames.push([m, m.color.clone()]);
+      });
+      for (const [m] of boosted) m.emissiveIntensity *= 3;
+      for (const [m] of flames) m.color.multiplyScalar(2.2);
+      // 안개 색처럼 배경색도 화면 색 공간으로 바꿔야 예전 색이 나온다
+      const bg = room.background, was = bg && bg.clone();
+      bg?.convertLinearToSRGB();
+      gl.setRenderTarget(rt); gl.render(room, view);
+      bg?.copy(was);
+      for (const [m, v] of boosted) m.emissiveIntensity = v;
+      for (const [m, v] of flames) m.color.copy(v);
+      for (const [o, v] of lights) o.intensity = v;
+      finish(view, has, false);
+    };
+    return { render, renderRoom, reset: steps.reset, plain, set: steps.set, on: steps.on, has: steps.has, lower: () => able && steps.lower(), raise: () => able && steps.raise(), get able() { return able; }, get left() { return able && steps.left; }, get tier() { return steps.tier; } };
   };
   return { NAMES, HEAVY, ladder, create, SEA };
 })();
