@@ -245,7 +245,7 @@ const Homes = (() => {
     const home = handle.map(m => m.position.clone()), high = plate.map(m => m.position.y);
     const sparks = k.puffs(8, 0xffe88a, 0.06, { emissive: 0xc89020, opacity: 1 });
     return t => {
-      const a = Math.sin(t * 2.6) * 0.75, down = Math.min(1, t / 2) * 0.1;
+      const a = Math.sin(t * 2.6) * 0.75, down = Math.min(1, t / 2) * 0.04;
       handle.forEach((m, i) => { const dx = home[i].x - 2.6; m.position.set(2.6 + dx * Math.cos(a), home[i].y - down, -dx * Math.sin(a)); m.rotation.y = a; });
       plate.forEach((m, i) => { m.position.y = high[i] - down; });
       k.arm(k.L, -2.15 + a * 0.35, 0.12); k.arm(k.R, -2.15 - a * 0.35, -0.12); k.torso.rotation.y = a * 0.2;
