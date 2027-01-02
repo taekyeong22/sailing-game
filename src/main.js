@@ -208,9 +208,9 @@
   });
   cv.addEventListener('pointermove', e => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    // 집 안에서는 화면을 돌리거나 확대하지 않는다. 비밀 공간만 끌어서 둘러본다 (살짝 떨린 것은 누르기로 둔다)
+    // 실내에서는 확대하지 않고, 끌어서 둘러보기만 한다 (살짝 떨린 것은 누르기로 둔다)
     if (inside) {
-      if (inside.secret && drag && e.pointerId === drag.id && (!tap || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) >= 10)) {
+      if (drag && e.pointerId === drag.id && (!tap || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) >= 10)) {
         tap = null; turnRoom(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY;
       }
       return;
@@ -655,7 +655,7 @@
     const v = Newlands.VIEWS[inside.i - Newlands.BASE], mid = r => (r[0] + r[1]) / 2;
     return { ...v, look: [mid(v.x), mid(v.y), mid(v.z)], dir: inside.i - Newlands.BASE === 4 ? [3, 24, 17] : VIEW.secret.dir };
   };
-  // 비밀 공간은 끌어서 둘러본다. turn: 좌우로 돌린 각, tilt: 처음 높이에서 올리고 내린 각
+  // 실내는 끌어서 둘러본다. turn: 좌우로 돌린 각, tilt: 처음 높이에서 올리고 내린 각
   const TURN = 0.9, LOW = 0.24, HIGH = 1.05, UPRIGHT = new T.Vector3(0, 1, 0);
   // 돌리거나 낮추면 앞을 가리는 바깥 벽을 성기게 그려 뒤가 비치게 한다
   const CUT = { uCut: { value: 0 }, uCutDir: { value: new T.Vector2() }, uCutMid: { value: new T.Vector2() }, uCutAt: { value: new T.Vector2() }, uCutR: { value: 0 } };
@@ -680,14 +680,12 @@
   const frameRoom = () => {
     const w = viewOf();
     const look = new T.Vector3(...w.look), dir = new T.Vector3(...w.dir).normalize(), v = new T.Vector3();
-    if (inside.secret) {
-      const base = Math.asin(dir.y), up = clamp(base + inside.tilt, Math.min(LOW, base), Math.max(HIGH, base)), flat = Math.hypot(dir.x, dir.z);
-      inside.tilt = up - base;
-      dir.set(dir.x / flat * Math.cos(up), Math.sin(up), dir.z / flat * Math.cos(up)).applyAxisAngle(UPRIGHT, inside.turn);
-      CUT.uCut.value = clamp(Math.max(Math.abs(inside.turn) / 0.4, -inside.tilt / 0.2), 0, 1);
-      CUT.uCutDir.value.set(dir.x, dir.z).normalize(); CUT.uCutMid.value.set(w.look[0], w.look[2]);
-      CUT.uCutR.value = 0.35 * Math.min(w.x[1] - w.x[0], w.z[1] - w.z[0]);
-    }
+    const base = Math.asin(dir.y), up = clamp(base + inside.tilt, Math.min(LOW, base), Math.max(HIGH, base)), flat = Math.hypot(dir.x, dir.z);
+    inside.tilt = up - base;
+    dir.set(dir.x / flat * Math.cos(up), Math.sin(up), dir.z / flat * Math.cos(up)).applyAxisAngle(UPRIGHT, inside.turn);
+    CUT.uCut.value = clamp(Math.max(Math.abs(inside.turn) / 0.4, -inside.tilt / 0.2), 0, 1);
+    CUT.uCutDir.value.set(dir.x, dir.z).normalize(); CUT.uCutMid.value.set(w.look[0], w.look[2]);
+    CUT.uCutR.value = 0.35 * Math.min(w.x[1] - w.x[0], w.z[1] - w.z[0]);
     roomCam.aspect = innerWidth / innerHeight; roomCam.updateProjectionMatrix();
     const wide = innerHeight <= 500 && innerWidth > innerHeight, tallest = wide ? 0.92 : 0.72;
     for (let d = 14; d < 90; d += 0.25) {
@@ -743,8 +741,8 @@
     piece(new T.ConeGeometry(0.22, 0.4, 4), gold, -0.95, 2.7, 0.4).rotation.x = Math.PI;
     frame.position.set(exit.x, exit.y || 0, exit.z); made.push(frame); g.add(frame);
     room.add(g);
-    // 비밀 공간의 벽과 장식만 비치게 손본다. 사람과 동물은 그대로 둔다
-    CUT.uCut.value = 0; if (secret && i !== 22) made[0].traverse(o => { if (o.isMesh) seeThrough(o.material); });
+    // 방의 벽과 장식만 비치게 손본다. 사람과 동물은 그대로 둔다 (도서관섬 비밀 공간은 벽이 없는 펼친 책)
+    CUT.uCut.value = 0; if (!secret || i !== 22) made[0].traverse(o => { if (o.isMesh) seeThrough(o.material); });
     inside = { turn: 0, tilt: 0, i, k: door.k || 0, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, door, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0 };
     for (const k in parts) inside.base[k] = parts[k].rotation.clone();
     inside.to = inside.at;
