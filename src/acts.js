@@ -296,6 +296,23 @@ const Acts = (() => {
     21: (k, c) => { const fish = k.find('tag', 'fish').map(k.keep), from = fish.map(f => f.position.clone()), to = V(k, 0, 0, 0);
       return t => { const g = Math.min(1, t / 2.2), e = g * g * (3 - 2 * g); fish.forEach((f, i) => { const a = i / fish.length * 6.283 + t * 0.8, r = 1 + (i % 3) * 0.3; to.set(c.man.position.x + Math.cos(a) * r, c.man.position.y + 0.6 + (i % 4) * 0.42, c.man.position.z + Math.sin(a) * r); f.position.lerpVectors(from[i], to, e); f.rotation.y = e * (-a - PI / 2); }); }; },
   };
+  // 큰 책장을 붙잡고 넘기면 접혀 있던 성이 일어서고 종이 새가 난다
+  PLACE[22] = (k, c) => {
+    const [leaf, pop, birds] = ['leaf', 'pop', 'birds'].map(t => k.keep(k.find('tag', t)[0]));
+    const L = k.L, R = k.R; k.keep(c.man);
+    const clamp = v => Math.max(0, Math.min(1, v)), smooth = v => v * v * (3 - 2 * v);
+    return t => {
+      const e = smooth(clamp((t - 0.5) / 2)), rise = smooth(clamp((t - 2.1) / 1));
+      leaf.rotation.z = e * 2.7; leaf.visible = e < 1;
+      pop.scale.y = 0.04 + 0.96 * rise;
+      birds.visible = rise > 0.3; birds.position.set(Math.sin(t * 0.7) * 0.35, Math.sin(t * 1.6) * 0.18 - (1 - rise) * 2, 0);
+      // 책장 끝을 따라 앞쪽 가장자리를 걸어간다
+      c.man.rotation.y = rise > 0 ? -2.6 : -2;
+      k.body(V(k, 3.6 - e * 2.2, 0.62, 3.75));
+      const up = rise > 0 ? 2.9 : 1 + Math.sin(e * PI) * 1.9, spread = rise > 0 ? 0.45 : 0;
+      k.arm(L, -up, spread); k.arm(R, -up, -spread);
+    };
+  };
   const secret = (i, c) => {
     if (!PLACE[i]) return null;
     const k = kit(c.man, c.world), step = PLACE[i](k, c);

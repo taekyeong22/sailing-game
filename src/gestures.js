@@ -16,7 +16,7 @@ const Gestures = (() => {
     'wish', 'peek', 'lantern', 'sweep', 'ring', 'pick', 'cheer', 'pet'];
   // 비밀 공간 (Interact.SECRET 순서)
   const SECRET = ['read', 'pet', 'pull', 'knock', 'peek', 'fan', 'pet', 'pet', 'hammer', 'wish', 'pick', 'dance',
-    'lid', 'knock', 'dip', 'read', 'eat', 'wish', 'turn', 'lantern', 'bow', 'clap', 'read', 'lantern',
+    'lid', 'knock', 'dip', 'read', 'eat', 'wish', 'turn', 'lantern', 'bow', 'clap', 'touch', 'lantern',
     'pet', 'peek', 'listen', 'pick', 'listen', 'pet', 'read', 'pet'];
   const NAMES = ['rest', 'lie', 'drink', 'eat', 'warm', 'wish', 'peek', 'read', 'touch', 'turn', 'sniff', 'listen', 'water', 'dip', 'cheer', 'grill', 'stack', 'gull',
     'ring', 'pull', 'grind', 'lid', 'wipe', 'stir', 'wind', 'knock', 'pet', 'pick', 'drum', 'paint', 'sweep', 'knit', 'hammer', 'scope', 'shake', 'fan', 'music',
@@ -280,7 +280,7 @@ const Gestures = (() => {
     return r < 0.8 && p.y > 0.2 && spots.some(({ at }) => Math.hypot(p.x - at[0], p.z - at[2]) < 0.9 && p.y < at[1] + 0.3);
   };
   // 조각을 잘못 떼어 낼 곳은 손동작만 한다 (Huts.LIST 번호:누르는 곳, 섬.집:누르는 곳, 섬:누르는 곳)
-  const BARE = ['hut7:0', 'hut7:1', 'hut9:0', 'hut10:1', 'house12:1', '5.1:1', '10.1:0', '11.1:1', '12.1:1', '14.1:0', '14.1:1', '18.1:1'];
+  const BARE = ['hut11:0', 'hut11:1', 'hut11:2', 'hut7:0', 'hut7:1', 'hut9:0', 'hut10:1', 'house12:1', '5.1:1', '10.1:0', '11.1:1', '12.1:1', '14.1:0', '14.1:1', '18.1:1'];
   return { HOUSE, SCENERY, SECRET, NAMES, start, face, choose, keep, BARE };
 })();
 if (typeof module !== 'undefined') module.exports = Gestures;

@@ -1,6 +1,6 @@
-// 초가섬의 빈 초가집 11채: 저마다 다른 방
+// 주인 없는 집: 초가섬의 빈 초가집 11채와 도서관섬의 큰 도서관. 저마다 다른 방
 const Huts = (() => {
-  const ISLAND = 2, PI = Math.PI, BOX = [-4.2, 4.2, -3.6, 3.6];
+  const ISLAND = 2, LIBRARY = 11, LIBRARY_ISLAND = 22, PI = Math.PI, BOX = [-4.2, 4.2, -3.6, 3.6];
   // at 반짝이는 곳, from 걸어가 서는 곳, motion 동작, seat [x, y, z, 방향]
   const S = (at, from, motion, pose = 'stand', seat = null) => ({ at, from, motion, pose, seat, fx: null });
   const LIST = [
@@ -117,6 +117,75 @@ const Huts = (() => {
       for (const y of [1.7, 2.6]) { h.box(h.WOOD, 2.8, 0.12, 0.55, -2.6, y, -3.8); for (let k = 0; k < 4; k++) h.cyl([0xb06a42, 0x6e3f2a, 0x8fae9a][(k + (y > 2 ? 1 : 0)) % 3], 0.16, 0.28, 0.45, -3.7 + k * 0.72, y + 0.3, -3.8); }
     } },
   ];
+  // ---------- 도서관 ----------
+  const BOOKS = [0xb8323a, 0x2f6f9a, 0x4a8a5a, 0xd9a02e, 0x7a4a9a, 0xf4e8c8], PAPER = 0xfaf0d8;
+  // 상호작용 연출: 자세를 잡고 소품을 만든 뒤 움직인다. stop() 이 모두 치우고 되돌린다.
+  const act = (me, world, set) => {
+    const k = Acts.kit(me, world); [k.L, k.R, k.torso].forEach(k.keep);
+    const step = set(k), held = { t: 0 };
+    const update = t => { held.t = t; step(t); };
+    update(0);
+    return { update, stop: k.stop };
+  };
+  // 앉아서 책 읽기: 무릎 위에 책을 펴 들고 책장을 넘긴다
+  const readBook = (me, world) => act(me, world, k => {
+    const book = k.group(k.torso, 0, 1.0, 0.72); book.rotation.x = -0.65;
+    k.put(book, k.B(1, 0.07, 0.65), 0x5a2a7a);
+    for (const s of [-1, 1]) k.put(book, k.B(0.46, 0.05, 0.6), PAPER, s * 0.24, 0.07, 0).rotation.z = s * 0.18;
+    const leaf = k.group(book, 0, 0.12, 0); k.put(leaf, k.B(0.44, 0.015, 0.58), 0xfff8e8, 0.22, 0, 0);
+    return t => { const u = t % 3; leaf.rotation.z = u < 0.7 ? 0.18 + u / 0.7 * (PI - 0.36) : 0.18; k.arm(k.L, -1.25, 0.15); k.arm(k.R, u < 0.7 ? -1.55 : -1.25, -0.15); k.torso.rotation.x = 0.18; };
+  });
+  // 사다리 위에서 책 꺼내기
+  const highBook = (me, world) => act(me, world, k => {
+    k.keep(me); me.rotation.y = PI;
+    const book = k.group(k.R, 0.1, -0.75, 0.08);
+    k.put(book, k.B(0.16, 0.55, 0.42), 0xb8323a); k.put(book, k.B(0.12, 0.5, 0.44), PAPER, 0.04, 0, 0);
+    return t => { const u = Math.min(1, t / 1.2), look = Math.max(0, Math.min(1, (t - 1.6) / 0.6)); book.visible = t > 0.6; k.arm(k.R, -2.9 + look * 1.5, -0.1); k.arm(k.L, -2.3 + u * 0.1, 0.25); book.rotation.y = look * (PI / 2); k.torso.rotation.x = look * 0.14; };
+  });
+  // 큰 책 펼치기: 책장이 넘어가고 빛 조각이 피어오른다
+  const BIG = { x: 2.4, z: 0.4, turn: -0.35 };
+  const bigBook = (me, world) => act(me, world, k => {
+    k.keep(me); me.rotation.y = Math.atan2(BIG.x - me.position.x, BIG.z - me.position.z);
+    const spine = k.group(world, BIG.x, 1.27, BIG.z); spine.rotation.y = BIG.turn;
+    const leaf = k.group(spine); k.put(leaf, k.B(0.74, 0.02, 0.96), 0xfff8e8, 0.37, 0, 0);
+    const bits = [...Array(36)].map((_, j) => { const g = k.group(world); k.put(g, new k.T.OctahedronGeometry(0.05 + (j % 5) * 0.014), j % 3 ? 0xffe27a : 0x9adcff, 0, 0, 0, { emissive: j % 3 ? 0xc89020 : 0x2a7ab0 }); return g; });
+    return t => {
+      const u = (t * 0.8) % 1; leaf.rotation.z = 0.08 + u * (PI - 0.16);
+      k.arm(k.L, -1.35, 0.2); k.arm(k.R, -1.35 - Math.sin(u * PI) * 0.5, -0.2); k.torso.rotation.x = 0.16;
+      bits.forEach((b, j) => { const v = (t * 0.28 + j / 36) % 1, a = j * 2.4 + t, r = 0.15 + v * 0.9; b.position.set(BIG.x + Math.cos(a) * r, 1.4 + v * 2.6, BIG.z + Math.sin(a) * r); b.scale.setScalar(Math.max(0.01, Math.min(1, t) * (1 - v))); });
+    };
+  });
+  const LIB_LADDER = { climb: [[1.45, 0, -2.25], [1.45, 2.3, -2.4]], face: PI };
+  LIST.push({ name: '큰 도서관', own: true, floor: 0x6a4432,
+    block: [[-4.3, -4, 4.3, -2.75], [-4.3, -2, -3.45, 3], [-0.9, 0.1, 1.2], [2.4, 0.4, 0.9], [-3, 2.4, 0.65], [3.4, -1.5, 0.55]],
+    spots: [
+      { ...S([-0.9, 1.6, 0.1], [0.3, 1.6], 'read', 'sit', [0.3, 0.02, 1.6, 0.3]), play: readBook },
+      { ...S([1.45, 3.5, -2.55], [1.45, -1.7], 'pick'), ...LIB_LADDER, play: highBook },
+      { ...S([2.4, 1.9, 0.4], [1.7, 1.3], 'peek'), play: bigBook }],
+    build: h => {
+      h.box(0xd9a02e, 5.9, 0.012, 4.7, 0.2, 0.012, 0.4); h.box(0x8a3f4a, 5.6, 0.02, 4.4, 0.2, 0.02, 0.4);
+      h.box(0x4a3028, 9, 5.6, 0.25, 0, 2.8, -4.1); h.box(0x432a24, 0.25, 5.6, 5.6, -4.5, 2.8, -1.2);
+      // 책장: side 면 왼쪽 벽을 따라 돌려 세운다
+      const shelf = (x, z, side, n) => {
+        const at = (c, w, ht, d, dx, y, dz) => (side ? h.box(c, d, ht, w, x + dz, y, z - dx) : h.box(c, w, ht, d, x + dx, y, z + dz));
+        at(0x7a4a2c, 2.5, 5.3, 0.45, 0, 2.65, 0);
+        for (let r = 0; r < 5; r++) { at(0xa87a4a, 2.6, 0.1, 0.62, 0, 0.32 + r * 1.02, 0.14); for (let j = 0; j < 9; j++) { const ht = 0.62 + ((j * 7 + r * 3 + n) % 5) * 0.05; at(BOOKS[(j * 5 + r * 3 + n) % 6], 0.22, ht, 0.26, -1.07 + j * 0.268, 0.38 + r * 1.02 + ht / 2, 0.3); } }
+      };
+      [-2.7, 0, 2.7].forEach((x, n) => shelf(x, -3.75, false, n)); [-0.7, 1.9].forEach((z, n) => shelf(-4.15, z, true, n + 3));
+      // 사다리
+      for (let j = 0; j < 11; j++) h.box(0xc89a5a, 0.85, 0.09, 0.1, 1.45, 0.3 + j * 0.42, -2.6 - j * 0.04);
+      for (const x of [1.02, 1.88]) h.box(0xc89a5a, 0.09, 5, 0.09, x, 2.4, -2.85);
+      // 책상, 펼친 책, 초록 등
+      h.table(-0.9, 0.1, 1.15, 0.95); for (const [x, r] of [[-1.15, 0.12], [-0.72, -0.12]]) h.box(PAPER, 0.42, 0.07, 0.6, x, 1.06, 0.1, 0.25, r);
+      h.cyl(0xd9a02e, 0.04, 0.04, 0.6, -0.4, 1.3, -0.45, 6); h.cone(0x2a6a4a, 0.32, 0.3, -0.4, 1.72, -0.45, 12); h.glow(0xffe2a0, 0.12, -0.4, 1.52, -0.45);
+      // 큰 책 받침
+      h.cyl(h.WOOD, 0.1, 0.35, 1, BIG.x, 0.5, BIG.z, 8); h.box(0x5a2a7a, 1.7, 0.16, 1.15, BIG.x, 1.07, BIG.z, BIG.turn);
+      for (const s of [-1, 1]) h.box(PAPER, 0.76, 0.12, 1, BIG.x + s * 0.38 * Math.cos(BIG.turn), 1.18, BIG.z - s * 0.38 * Math.sin(BIG.turn), BIG.turn);
+      // 지구본, 쌓인 책, 날아다니는 책
+      h.cyl(0xd9a02e, 0.04, 0.04, 0.5, -3, 0.25, 2.4, 6); h.ball(0x3a7ac0, 0.55, -3, 1, 2.4); h.ball(0x5ab860, 0.2, -2.7, 1.2, 2.7);
+      for (let j = 0; j < 7; j++) h.box(BOOKS[j % 6], 0.75 - (j % 3) * 0.08, 0.15, 0.55, 3.4, 0.08 + j * 0.15, -1.5, j * 0.4);
+      for (let j = 0; j < 7; j++) { const x = -2.8 + (j * 37 % 11) * 0.5, y = 3.7 + (j * 5 % 4) * 0.4, z = -1.6 + (j * 3 % 5) * 0.4; for (const s of [-1, 1]) h.box(PAPER, 0.24, 0.03, 0.34, x + s * 0.11, y, z, 0.4, s * 0.45); }
+    } });
   const make = n => {
     const T = THREE, { add, lambert } = World, g = new T.Group(), mats = new Map();
     const L = c => { if (!mats.has(c)) mats.set(c, lambert(c)); return mats.get(c); };
@@ -132,9 +201,10 @@ const Huts = (() => {
     h.jar = (x, z, s, c = 0x6e3f2a) => { h.ball(c, 0.6 * s, x, 0.6 * s, z, 1.12); h.cyl(0x55301f, 0.34 * s, 0.34 * s, 0.14, x, 1.28 * s, z); };
     h.rope = (x0, y0, z0, x1, y1, z1, c = 0xd9c9a0) => { const a = new T.Vector3(x0, y0, z0), b = new T.Vector3(x1, y1, z1), m = h.cyl(c, 0.035, 0.035, a.distanceTo(b), 0, 0, 0, 5); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.sub(a).normalize()); };
     // 바닥과 뒤, 왼쪽 벽 (흙벽에 나무 기둥)
-    const floor = [0x9a6b3e, 0xc9a36a, 0xc9ad7a, 0xb99a68, 0x8a7458, 0xa67c4e, 0x6e6258, 0xb08a58, 0xc9ad7a, 0x9a8250, 0x8f775c][n];
-    h.box(floor, 9, 0.2, 8, 0, -0.1, 0); h.box(0xead9b0, 9, 3.8, 0.25, 0, 1.9, -4.1); h.box(0xe4d0a2, 0.25, 3.8, 4, -4.5, 1.9, -2);
-    for (const x of [-4.4, 0, 4.4]) h.box(h.WOOD, 0.28, 4, 0.28, x, 2, -4); h.box(h.WOOD, 9.2, 0.32, 0.32, 0, 3.95, -4); h.box(h.WOOD, 0.32, 0.32, 4, -4.45, 3.95, -2);
+    const floor = LIST[n].floor || [0x9a6b3e, 0xc9a36a, 0xc9ad7a, 0xb99a68, 0x8a7458, 0xa67c4e, 0x6e6258, 0xb08a58, 0xc9ad7a, 0x9a8250, 0x8f775c][n];
+    h.box(floor, 9, 0.2, 8, 0, -0.1, 0);
+    if (!LIST[n].own) { h.box(0xead9b0, 9, 3.8, 0.25, 0, 1.9, -4.1); h.box(0xe4d0a2, 0.25, 3.8, 4, -4.5, 1.9, -2);
+    for (const x of [-4.4, 0, 4.4]) h.box(h.WOOD, 0.28, 4, 0.28, x, 2, -4); h.box(h.WOOD, 9.2, 0.32, 0.32, 0, 3.95, -4); h.box(h.WOOD, 0.32, 0.32, 4, -4.45, 3.95, -2); }
     LIST[n].build(h);
     // 나가는 발판
     h.box(0xc4623f, 1.6, 0.08, 0.8, Rooms.MAT.x, 0.04, Rooms.MAT.z); h.box(0xf2c14e, 1.25, 0.09, 0.5, Rooms.MAT.x, 0.05, Rooms.MAT.z);
@@ -143,8 +213,8 @@ const Huts = (() => {
   LIST.forEach(r => { r.box = BOX; });
   // 섬의 초가집 문. 세계를 만들 때 집 자리와 앞을 보는 방향을 알려 준다.
   const fronts = [];
-  const register = (n, x, z, turn) => { fronts[n] = { x: x + Math.sin(turn) * 4.4, z: z + Math.cos(turn) * 4.4, hx: x, hz: z, hut: n }; };
-  const doors = i => (i === ISLAND ? fronts : []);
-  return { ISLAND, LIST, make, register, doors };
+  const register = (n, x, z, turn, out = 4.4) => { fronts[n] = { x: x + Math.sin(turn) * out, z: z + Math.cos(turn) * out, hx: x, hz: z, hut: n }; };
+  const doors = i => (i === ISLAND ? fronts.slice(0, LIBRARY) : i === LIBRARY_ISLAND && fronts[LIBRARY] ? [fronts[LIBRARY]] : []);
+  return { ISLAND, LIBRARY, LIBRARY_ISLAND, LIST, make, register, doors };
 })();
 if (typeof module !== 'undefined') module.exports = Huts;

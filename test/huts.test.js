@@ -5,9 +5,9 @@ const Gestures = require('../src/gestures.js');
 global.Newlands = require('../src/newlands.js');
 const Rooms = require('../src/rooms.js');
 
-test('빈 초가집 11채는 이름이 서로 다르고 누를 곳이 셋씩이다', () => {
-  assert.strictEqual(Huts.LIST.length, 11);
-  assert.strictEqual(new Set(Huts.LIST.map(r => r.name)).size, 11);
+test('주인 없는 집 12채(초가 11, 도서관 1)는 이름이 서로 다르고 누를 곳이 셋씩이다', () => {
+  assert.strictEqual(Huts.LIST.length, 12);
+  assert.strictEqual(new Set(Huts.LIST.map(r => r.name)).size, 12);
   for (const r of Huts.LIST) assert.strictEqual(r.spots.length, 3, r.name);
 });
 
@@ -35,4 +35,13 @@ test('초가섬에만 문이 있다', () => {
   Huts.register(0, 10, 20, 0);
   assert.deepStrictEqual(Huts.doors(Huts.ISLAND)[0], { x: 10, z: 24.4, hx: 10, hz: 20, hut: 0 });
   assert.deepStrictEqual(Huts.doors(0), []);
+});
+
+test('도서관 문은 도서관섬에만 있고, 초가섬 문에는 섞이지 않는다', () => {
+  Huts.register(Huts.LIBRARY, 100, 200, Math.PI, 10.8);
+  assert.strictEqual(Huts.doors(Huts.LIBRARY_ISLAND).length, 1);
+  assert.strictEqual(Huts.doors(Huts.LIBRARY_ISLAND)[0].hut, Huts.LIBRARY);
+  assert.ok(Huts.doors(Huts.ISLAND).every(d => d.hut !== Huts.LIBRARY));
+  assert.strictEqual(Newlands.BASE + 6, Huts.LIBRARY_ISLAND);
+  assert.strictEqual(Huts.LIST[Huts.LIBRARY].name, '큰 도서관');
 });

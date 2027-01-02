@@ -710,7 +710,7 @@
     if (secret) {
       const space = Secrets.space(i, Gestures.keep([Interact.SECRET[i]])), [, bg, amb, sun, hemi] = Secrets.LOOK[i];
       made.push(space); loot = space.userData.loot; loot.visible = Bag.ready(st.back, i, Date.now());
-      light(bg, amb, 0x504030, sun, hemi); lamp.color.setHex({ 5: 0xff5a20, 8: 0x80d0ff, 11: 0xffc050, 13: 0x8a70ff, 15: 0xff9040 }[i] || 0xfff0c0); lamp.intensity = { 4: 6, 6: 6, 7: 6, 9: 6, 10: 6, 8: 14 }[i] || (i >= 24 ? 8 : 24); lamp.position.set(1.4, 2.8, -1.4);
+      light(bg, amb, 0x504030, sun, hemi); lamp.color.setHex({ 5: 0xff5a20, 8: 0x80d0ff, 11: 0xffc050, 13: 0x8a70ff, 15: 0xff9040 }[i] || 0xfff0c0); lamp.intensity = { 4: 6, 6: 6, 7: 6, 9: 6, 10: 6, 8: 14, 22: 4 }[i] || (i >= 24 ? 8 : 24); lamp.position.set(1.4, 2.8, -1.4);
     } else if (door.k) {
       host = Villagers.make(Villagers.of(i), door.k); host.position.set(hut.host[0], 0, hut.host[1]); host.rotation.y = -0.45;
       made.push(Homes.make(i, door.k), host); light(0x15202c, 0xfff3df, 0x7a6450, null, 2.3); lamp.intensity = 0;
@@ -744,7 +744,7 @@
     frame.position.set(exit.x, exit.y || 0, exit.z); made.push(frame); g.add(frame);
     room.add(g);
     // 비밀 공간의 벽과 장식만 비치게 손본다. 사람과 동물은 그대로 둔다
-    CUT.uCut.value = 0; if (secret) made[0].traverse(o => { if (o.isMesh) seeThrough(o.material); });
+    CUT.uCut.value = 0; if (secret && i !== 22) made[0].traverse(o => { if (o.isMesh) seeThrough(o.material); });
     inside = { turn: 0, tilt: 0, i, k: door.k || 0, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, door, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0 };
     for (const k in parts) inside.base[k] = parts[k].rotation.clone();
     inside.to = inside.at;
