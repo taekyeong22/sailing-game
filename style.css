@@ -293,3 +293,6 @@ body:not(.rest) #sheet>div button{min-width:120px}
 #tmap p{margin:0 0 14px;font-size:18px;line-height:1.55;word-break:keep-all}
 #tmap button{min-height:44px;padding:0 22px;background:#7a4a22;color:#fbeec4}
 @media(max-width:360px){#bagTabs button{padding:0 5px;font-size:13px}}
+
+/* 가로 화면과 컴퓨터에서도 여행하기 버튼을 가운데 아래에 둔다 */
+@media(min-width:701px),(orientation:landscape){#title{left:0;right:0;width:auto;top:auto;bottom:0;margin-left:0;text-align:center;padding-bottom:6vh}#title p{margin-left:auto;margin-right:auto}}
