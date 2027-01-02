@@ -60,6 +60,7 @@
   World.add(bobber, new T.CylinderGeometry(0.05, 0.05, 0.7, 6), World.lambert(0xf7f1e3), 0, 0.6, 0);
 
   const foamy = Wake.create(scene, World.seaU.uFog);
+  const mist = Mist.create(scene, World.ISLANDS);
 
   // 모두 찾으면 떠오르는 풍등
   let lanterns = null;
@@ -1841,7 +1842,8 @@
     hemi.intensity *= 1 - sight.cloud * 0.2; sunL.intensity *= 1 - sight.cloud * 0.7;
     scene.fog.color.lerp(grey, sight.cloud * 0.85); World.skyU.uHor.value.copy(scene.fog.color); World.skyU.uTop.value.lerp(grey, sight.cloud * 0.7);
     World.seaU.uDeep.value.lerp(grey, sight.cloud * 0.25); World.seaU.uLit.value.lerp(grey, sight.cloud * 0.45);
-    scene.fog.near = lerp(250, 20, sight.fog); scene.fog.far = lerp(950, 170, sight.fog); World.seaU.uFog.value.set(scene.fog.near, scene.fog.far);
+    scene.fog.near = lerp(520, 20, sight.fog); scene.fog.far = lerp(1150, 170, sight.fog); World.seaU.uFog.value.set(scene.fog.near, scene.fog.far);
+    mist(clock, cam.position, scene.fog, sight.fog, fx.has('fog')); // 먼 섬을 감싸는 안개
     fall(aim.fall, shore ? camp.position : boat, dt, clock);
     sea.position.set(boat.x, 0, boat.z); sky.position.copy(cam.position);
     isl.update(clock, L.night, boat, scene.fog.far); gulls.group.visible = L.night < 0.6; gulls.update(clock, boat); pod.update(clock, dt, playing ? boat : { ...boat, speed: 0 }); ship.update(clock, dt, shore ? { ...boat, sail: 0 } : boat, wind, L.night);

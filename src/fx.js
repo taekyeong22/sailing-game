@@ -143,7 +143,7 @@ const FX = (() => {
           vec3 ray=normalize((vec4(p,0.)*vm).xyz);
           float s=pow(max(dot(normalize(vec3(ray.x,0.,ray.z)),normalize(vec3(uSun.x,0.,uSun.z))),0.),5.);
           vec3 fc=mix(mix(uHor,uTop,.3),uSunCol*.95+.05,s*.6*(1.-uNight));
-          float a=(1.-exp(-max(d-90.,0.)*.0024))*mix(1.,.45,clamp(ray.y*5.,0.,1.));
+          float a=(1.-exp(-max(d-220.,0.)*.0008))*mix(1.,.45,clamp(ray.y*5.,0.,1.));
           c=mix(c,fc,clamp(a,0.,.85)); }
         if(uBloom>.5) c+=(texture2D(b0,v).rgb+texture2D(b1,v).rgb+texture2D(b2,v).rgb+texture2D(b3,v).rgb)*.32;
         gl_FragColor=vec4(pow(c,vec3(1./2.2)),1.);
