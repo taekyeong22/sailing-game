@@ -29,32 +29,37 @@ const Weather = (() => {
     const T = THREE, W = 50, H = 24, kinds = {};
     const dot = document.createElement('canvas'); dot.width = dot.height = 32;
     const g = dot.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 16, 14, 0, 7); g.fill();
+    // 위치는 한 번만 보내고 움직임은 그래픽 칩이 계산한다. 매 화면 다시 보내면 휴대폰이 멈칫할 수 있다.
     const make = (kind, n) => {
-      const per = kind === 'rain' ? 2 : 1, pos = new Float32Array(n * per * 3);
+      const rain = kind === 'rain', per = rain ? 2 : 1, pos = new Float32Array(n * per * 3), extra = new Float32Array(n * per);
       for (let i = 0; i < n; i++) {
         const x = (Math.random() - 0.5) * W, y = Math.random() * H, z = (Math.random() - 0.5) * W;
-        pos.set(per === 2 ? [x, y, z, x + 0.12, y + 1.1, z] : [x, y, z], i * per * 3);
+        // 비는 두 점이 빗줄기 하나: extra 는 윗점의 높이. 눈은 extra 가 좌우로 흔들리는 박자.
+        if (rain) { pos.set([x, y, z, x + 0.12, y, z], i * 6); extra[i * 2 + 1] = 1.1; }
+        else { pos.set([x, y, z], i * 3); extra[i] = i; }
       }
-      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-      const mesh = per === 2 ? new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0xd6e6f2, transparent: true, opacity: 0.5, depthWrite: false }))
-        : new T.Points(geo, new T.PointsMaterial({ color: 0xffffff, size: 0.32, map: new T.CanvasTexture(dot), transparent: true, opacity: 0.95, depthWrite: false }));
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('extra', new T.BufferAttribute(extra, 1));
+      const mat = rain ? new T.LineBasicMaterial({ color: 0xd6e6f2, transparent: true, opacity: 0.5, depthWrite: false })
+        : new T.PointsMaterial({ color: 0xffffff, size: 0.32, map: new T.CanvasTexture(dot), transparent: true, opacity: 0.95, depthWrite: false });
+      const U = { uFall: { value: 0 }, uSway: { value: 0 } };
+      mat.onBeforeCompile = s => {
+        Object.assign(s.uniforms, U);
+        s.vertexShader = 'attribute float extra; uniform float uFall, uSway;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          transformed.y = mod(transformed.y - uFall, ${H.toFixed(1)});
+          ${rain ? 'transformed.y += extra;' : 'transformed.x -= cos(uSway + extra) * 0.46;'}`);
+      };
+      mat.customProgramCacheKey = () => 'fall-' + kind;
+      const mesh = rain ? new T.LineSegments(geo, mat) : new T.Points(geo, mat);
       mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh);
-      return { mesh, per, n };
+      return { mesh, U, fallen: 0 };
     };
     return (kind, center, dt, t) => {
       for (const k in kinds) kinds[k].mesh.visible = k === kind;
       if (!kind) return;
       const f = kinds[kind] || (kinds[kind] = make(kind, kind === 'rain' ? 1100 : 800));
       f.mesh.visible = true; f.mesh.position.set(center.x, 0, center.z);
-      const a = f.mesh.geometry.attributes.position, p = a.array, speed = kind === 'rain' ? 26 : 2.6;
-      for (let i = 0; i < f.n; i++) {
-        const o = i * f.per * 3;
-        let y = p[o + 1] - speed * dt;
-        if (y < 0) y += H;
-        p[o + 1] = y;
-        if (f.per === 2) p[o + 4] = y + 1.1; else p[o] += Math.sin(t * 1.3 + i) * dt * 0.6;
-      }
-      a.needsUpdate = true;
+      f.fallen = (f.fallen + (kind === 'rain' ? 26 : 2.6) * dt) % H;
+      f.U.uFall.value = f.fallen; f.U.uSway.value = (t * 1.3) % (Math.PI * 2);
     };
   };
 
