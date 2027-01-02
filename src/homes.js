@@ -183,10 +183,16 @@ const Homes = (() => {
         for (let n = 0; n < 5; n++) { k.cyl(n % 2 ? 0xf08878 : 0xe86a90, 0.06, 0.12, 0.9 + (n % 3) * 0.35, 3 + Math.cos(n * 1.3) * 0.35, 0.6, -1.2 + Math.sin(n * 1.3) * 0.35, 6, 0, (n - 2) * 0.2); k.ball(0xf7a0b8, 0.14, 3 + Math.cos(n * 1.3) * 0.35 - (n - 2) * 0.1, 1.15 + (n % 3) * 0.18, -1.2 + Math.sin(n * 1.3) * 0.35); } })],
     22: [R('제본실', STEPS, 'solid', 3.8, [0x6a4a3a, 0xc8b090, 0x5a2f3a], [1.2, -1.4],
       [[-3.2, -1.8, -1.2, 0], [1.8, -3.8, 4, -3], [2.6, 0, 0.9]],
-      [S([-2.2, 1.3, -0.9], [-0.9, -0.7], 'write'), S([2.9, 2.2, -3.5], [2.6, -2.2], 'read'), S([2.6, 1.8, 0], [1.2, 0.1], 'turn')],
+      [{ ...S([-2.2, 1.3, -0.9], [-0.9, -0.7], 'write'), say: ['책 꿰매기', '빨간 실로 책장을 꿰매요.'], play: (me, w) => stitch(me, w) },
+        { ...S([2.9, 2.2, -3.5], [0.2, -2.3], 'read'), say: ['새 책', '새 책 한 권이 완성됐어요.'], play: (me, w) => newBook(me, w) },
+        { ...S([2.6, 2.4, 0], [1.2, 0.1], 'turn'), say: ['압축기 돌리기', '손잡이를 돌려 책을 꾹 눌러요.'], play: (me, w) => press(me, w) }],
       k => { k.box(k.W2, 1.9, 0.16, 1.7, -2.2, 0.8, -0.9); for (const x of [-3, -1.4]) k.box(k.WOOD, 0.14, 0.75, 1.5, x, 0.38, -0.9); for (let n = 0; n < 4; n++) k.box(n % 2 ? 0xfaf6ea : 0xe8dcc0, 0.6, 0.06, 0.45, -2.6 + (n % 2) * 0.8, 0.92 + Math.floor(n / 2) * 0.07, -1.3 + Math.floor(n / 2) * 0.6, n * 0.2);
         for (let n = 0; n < 14; n++) k.box([0x8a2f3a, 0x27476e, 0x35603a, 0xc8a040][n % 4], 0.75 - (n % 3) * 0.08, 0.18, 0.55, 2.3 + Math.floor(n / 7) * 1.1, 0.1 + (n % 7) * 0.19, -3.4, (n % 3 - 1) * 0.15);
-        k.cyl(k.IRON, 0.5, 0.6, 0.9, 2.6, 0.45, 0, 10); k.box(k.IRON, 1.2, 0.14, 0.9, 2.6, 0.97, 0); k.cyl(k.IRON, 0.08, 0.08, 0.8, 2.6, 1.45, 0, 8); k.box(k.WOOD, 1.3, 0.09, 0.09, 2.6, 1.85, 0, 0.5); })],
+        // 나무 압축기: 두 판 사이에 책을 넣고 위의 손잡이를 돌린다
+        k.box(k.W2, 1.5, 0.8, 1.3, 2.6, 0.4, 0); k.box(0xc89a5a, 1.4, 0.14, 1.2, 2.6, 0.87, 0); for (let n = 0; n < 3; n++) k.box([0x27476e, 0xa8323a, 0x35603a][n], 0.95, 0.13, 0.75, 2.6, 1.01 + n * 0.13, 0);
+        const move = (m, tag) => { m.userData.tag = tag; };
+        move(k.box(0xc89a5a, 1.4, 0.16, 1.2, 2.6, 1.42, 0), 'plate'); for (const z of [-0.72, 0.72]) k.box(k.WOOD, 0.16, 1.5, 0.14, 2.6, 1.55, z); k.box(k.WOOD, 0.24, 0.2, 1.6, 2.6, 2.3, 0);
+        move(k.cyl(k.IRON, 0.09, 0.09, 1.1, 2.6, 2.05, 0, 10), 'plate'); move(k.box(k.IRON, 1.7, 0.09, 0.09, 2.6, 2.62, 0), 'handle'); for (const x of [1.75, 3.45]) move(k.cyl(0xc8a040, 0.11, 0.11, 0.2, x, 2.62, 0, 10), 'handle'); })],
     23: [R('등불 공방', HEX, 'columns', 3.6, [0x8a9a6a, 0xf4e8f0, 0x5a8a5a], [1.8, -0.4],
       [[-3, -1.8, 0.9], [-0.8, -3.6, 1.4, -2.6], [3, 1, 0.8]],
       [S([-3, 1.5, -1.8], [-1.7, -1.3], 'paint'), S([0.3, 2.8, -3.3], [0.3, -1.9], 'lantern'), sit([3, 1.1, 1], [1.7, 1.1], 'water', 1.9, 1.1, PI / 2)],
@@ -208,6 +214,58 @@ const Homes = (() => {
   if (typeof Farlands !== 'undefined') Object.assign(HOMES, Farlands.HOMES);
 
   // 첫째 집(k = 0)은 Rooms 의 방을 그대로 쓴다
+  // ---------- 제본실에서 하는 일 ----------
+  // 자리를 잡고 소품을 만든 뒤 움직인다. stop() 이 모두 치우고 되돌린다.
+  const work = (me, world, x, z, turn, set) => {
+    const k = Acts.kit(me, world); [k.L, k.R, k.torso].forEach(k.keep);
+    me.position.set(x, 0, z); me.rotation.y = turn; me.updateMatrixWorld(true);
+    const step = set(k), update = t => { step(t); k.upkeep(); };
+    update(0);
+    return { update, stop: k.stop };
+  };
+  // 실로 책 꿰매기: 바늘 쥔 손을 당길 때마다 빨간 실이 따라온다
+  const stitch = (me, world) => work(me, world, -0.75, -0.8, -Math.PI / 2, k => {
+    const put = (c, w, h, d, x, y, z) => k.put(k.group(world, x, y, z), k.B(w, h, d), c);
+    for (let j = 0; j < 5; j++) put(j % 2 ? 0xfaf6ea : 0xefe4c8, 0.85, 0.07, 1.05, -1.75, 0.94 + j * 0.075, -0.8);
+    put(0xa8323a, 0.09, 0.42, 1.08, -1.3, 1.09, -0.8);
+    for (const z of [-1.15, -0.8, -0.45]) put(0xe0303a, 0.05, 0.4, 0.05, -1.26, 1.12, z);
+    const hand = k.hand(k.R); k.put(hand, k.B(0.07, 0.5, 0.07), 0xf4f4f8, 0, 0.12, 0, { emissive: 0x555566 });
+    const thread = k.put(k.group(world), k.C(0.022, 0.022, 1, 6), 0xe0303a, 0, 0, 0, { emissive: 0x701018 });
+    const from = new k.T.Vector3(-1.26, 1.32, -0.45), to = new k.T.Vector3(), way = new k.T.Vector3(), up = new k.T.Vector3(0, 1, 0);
+    return t => {
+      const u = (1 - Math.cos(t * 3)) / 2;
+      k.arm(k.L, -1, 0.2); k.arm(k.R, -1.15 - u * 1.15, -0.15); k.torso.rotation.x = 0.2 - u * 0.1;
+      me.updateMatrixWorld(true); hand.getWorldPosition(to); way.copy(to).sub(from);
+      thread.position.copy(from).addScaledVector(way, 0.5); thread.scale.y = way.length(); thread.quaternion.setFromUnitVectors(up, way.normalize());
+    };
+  });
+  // 압축기 돌리기: 손잡이를 돌리면 윗판이 내려가 책을 누른다
+  const press = (me, world) => work(me, world, 1.35, 0.15, Math.PI / 2, k => {
+    const handle = k.find('tag', 'handle').map(k.keep), plate = k.find('tag', 'plate').map(k.keep);
+    const home = handle.map(m => m.position.clone()), high = plate.map(m => m.position.y);
+    const sparks = k.puffs(8, 0xffe88a, 0.06, { emissive: 0xc89020, opacity: 1 });
+    return t => {
+      const a = Math.sin(t * 2.6) * 0.75, down = Math.min(1, t / 2) * 0.1;
+      handle.forEach((m, i) => { const dx = home[i].x - 2.6; m.position.set(2.6 + dx * Math.cos(a), home[i].y - down, -dx * Math.sin(a)); m.rotation.y = a; });
+      plate.forEach((m, i) => { m.position.y = high[i] - down; });
+      k.arm(k.L, -2.15 + a * 0.35, 0.12); k.arm(k.R, -2.15 - a * 0.35, -0.12); k.torso.rotation.y = a * 0.2;
+      sparks.forEach((m, i) => { const u = (t * 0.7 + i / 8) % 1, b = i * 0.8; m.parent.position.set(2.6 + Math.cos(b) * (0.7 + u * 0.4), 1.45 + u * 0.5, Math.sin(b) * (0.7 + u * 0.4)); m.scale.setScalar(Math.max(0.01, 1 - u)); });
+    };
+  });
+  // 완성한 새 책: 책 더미에서 책이 날아와 두 손에 들린다
+  const newBook = (me, world) => work(me, world, 0.2, -2.3, 0.5, k => {
+    const book = k.group(k.torso);
+    for (const [c, w, h, d, x, y, z] of [[0x27476e, 0.9, 1.15, 0.2, 0, 0, 0], [0xfaf6ea, 0.8, 1.05, 0.16, 0.08, 0, 0], [0x27476e, 0.9, 1.15, 0.04, 0, 0, 0.11], [0xe0303a, 0.1, 1.17, 0.23, -0.43, 0, 0], [0xf2c84b, 0.62, 0.05, 0.02, 0.02, -0.43, 0.14], [0xf2c84b, 0.62, 0.05, 0.02, 0.02, 0.43, 0.14]]) k.put(book, k.B(w, h, d), c, x, y, z);
+    k.put(book, new k.T.OctahedronGeometry(0.2), 0xf2c84b, 0.02, 0.05, 0.16, { emissive: 0x8a6000 });
+    const stack = k.torso.worldToLocal(new k.T.Vector3(2.3, 1.6, -3.4)), held = new k.T.Vector3(0, 1.1, 0.62);
+    const stars = k.puffs(6, 0xffe88a, 0.09, { emissive: 0xc89020, opacity: 1 });
+    return t => {
+      const u = Math.min(1, t / 1), e = u * u * (3 - 2 * u);
+      book.position.copy(stack).lerp(held, e); book.position.y += Math.sin(e * Math.PI) * 0.8; book.rotation.set(-0.18 * e, (1 - e) * Math.PI * 2, 0);
+      k.arm(k.L, -1.9, 0.05); k.arm(k.R, -1.9, -0.05);
+      stars.forEach((m, i) => { const v = (t * 0.6 + i / 6) % 1, b = i * 1.05 + t; m.parent.position.set(0.2 + Math.cos(b) * 0.95, 1.4 + v * 1.3, -2.3 + Math.sin(b) * 0.7); m.visible = u >= 1; m.scale.setScalar(Math.max(0.01, Math.sin(v * Math.PI))); });
+    };
+  });
   const at = (i, k) => (k > 0 && HOMES[i] && HOMES[i][k - 1]) || null;
 
   const make = (i, k0) => {

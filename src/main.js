@@ -844,7 +844,7 @@
       }
     }
     Interact.pose(me, spot.pose);
-    if (play) { inside.used = { spot, back, t: 0, act: play(me, inside.made[0]), own: true }; stepAside(spot.at); Sound.pickup(); return; }
+    if (play) { inside.used = { spot, back, t: 0, act: play(me, inside.made[0]), own: true }; stepAside(spot.at); if (spot.say && Array.isArray(spot.say)) note(...spot.say); Sound.pickup(); return; }
     let act = Gestures.start(me, name, inside.i === 19 && name === 'dip' ? 0.55 : 0, { mode: picked.mode, items, center, aim: !!spot.hold });
     if (own) {
       const gest = act, c = { man: me, world: inside.made[0], cam: roomCam, parts: inside.parts };

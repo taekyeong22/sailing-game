@@ -49,3 +49,14 @@ test('주민이 여럿인 먼바다 섬은 상호작용 문구와 옷이 모두 
     assert.strictEqual(Farlands.LOOK[i].length, Villagers.of(i)[1] - 1);
   }
 });
+
+test('제본실은 세 곳 모두 움직임과 설명 글이 있다', () => {
+  const room = Homes.at(22, 1);
+  assert.strictEqual(room.name, '제본실');
+  for (const s of room.spots) {
+    assert.strictEqual(typeof s.play, 'function');
+    assert.strictEqual(s.say.length, 2);
+    assert.ok(s.say.every(t => t.length > 0));
+  }
+  assert.strictEqual(new Set(room.spots.map(s => s.say[0])).size, 3);
+});
