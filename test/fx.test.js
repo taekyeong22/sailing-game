@@ -3,8 +3,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const FX = require('../src/fx.js');
 
-test('효과는 11가지이고 필름 톤은 없다', () => {
-  assert.strictEqual(FX.NAMES.length, 11);
+test('효과는 14가지이고 필름 톤은 없다', () => {
+  assert.strictEqual(FX.NAMES.length, 14);
   assert.ok(!FX.NAMES.includes('aces'));
 });
 
@@ -59,4 +59,12 @@ test('직접 꺼 둔 효과는 건너뛰고 켜진 것만 끈다', () => {
   assert.strictEqual(s.left, false);
   assert.strictEqual(s.raise(), true);
   assert.strictEqual(s.raise(), false);
+});
+
+test('눈은 오는 동안 서서히 쌓이고 그치면 녹는다', () => {
+  const { settle } = require('../src/dressing.js');
+  assert.strictEqual(settle(0, true, 20), 0.5);
+  assert.strictEqual(settle(0.9, true, 20), 1);
+  assert.strictEqual(settle(0.5, false, 15), 0.25);
+  assert.strictEqual(settle(0.1, false, 60), 0);
 });

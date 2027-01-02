@@ -603,8 +603,24 @@ const World = (() => {
     return out;
   };
 
+  // 빛줄기: 옆에서 볼수록 옅어지고, 바깥쪽 끝으로 갈수록 사라진다
+  const shaft = color => new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+    uniforms: { color: { value: new T.Color(color) }, power: { value: 0 } },
+    vertexShader: `varying vec3 n,e,w; varying float along;
+      void main(){ along=uv.y; vec4 m=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); e=-m.xyz;
+        w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*m; }`,
+    fragmentShader: `uniform vec3 color; uniform float power; varying vec3 n,e,w; varying float along;
+      float h(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+      float noise(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
+        return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      void main(){ float soft=pow(abs(dot(normalize(n),normalize(e))),2.5); float dust=.55+.9*noise(w*.35)*noise(w*.11+7.);
+        gl_FragColor=vec4(color,soft*pow(clamp(along,0.,1.),1.6)*dust*power);
+        #include <colorspace_fragment>
+      }`,
+  });
   const makeIslands = () => {
-    const G = new T.Group(), trunks = [], pines = [], balls = [], rocks = [], anim = [], lands = [];
+    const G = new T.Group(), trunks = [], pines = [], balls = [], rocks = [], anim = [], lands = [], panes = [];
     const spot = (s, lo, hi) => { for (let k = 0; k < 60; k++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * s.r, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, e = inland(s, x, z); if (e > lo && e < hi) return [x, ground(s, x, z), z]; } return [s.x, ground(s, s.x, s.z), s.z]; };
     const tree = (s, kind, colors, lo = 0.18, hi = 0.95) => {
       const [x, y, z] = spot(s, lo, hi), k = 0.8 + rnd() * 0.7, c = colors[Math.floor(rnd() * colors.length)];
@@ -650,9 +666,9 @@ const World = (() => {
         add(g, new T.BoxGeometry(5, 3, 4), lambert(0xf7f1e3), 4.5, 0.4, 1.5);
         add(g, new T.ConeGeometry(4, 2, 4), lambert(0xc4563a), 4.5, 2.9, 1.5, m => { m.rotation.y = Math.PI / 4; });
         const beam = new T.Group(); beam.position.y = 18.2; g.add(beam);
-        const bm = new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
-        for (const k of [1, -1]) add(beam, new T.CylinderGeometry(0.5, 7, 110, 14, 1, true), bm, 55 * k, 0, 0, m => { m.rotation.z = Math.PI / 2 * k; m.userData.live = true; });
-        anim.push((t, n) => { beam.rotation.y = t * 0.5; bm.opacity = n * 0.16; beam.visible = n > 0.03; });
+        const bm = shaft(0xffe2a0);
+        for (const k of [1, -1]) add(beam, new T.CylinderGeometry(0.5, 7, 110, 14, 1, true), bm, 55 * k, 0, 0, m => { m.rotation.z = Math.PI / 2 * k; m.userData.live = m.userData.nightOnly = true; });
+        anim.push((t, n) => { beam.rotation.y = t * 0.5; bm.uniforms.power.value = n * 0.75; beam.visible = n > 0.03; });
       } else if (s.kind === 'pine') many(85, () => tree(s, 'pine', GREEN));
       else if (s.kind === 'flower') many(75, () => tree(s, 'ball', ['#f2a0b5', '#ee7f9c', '#f8c4cf', '#e4577d', '#86ad4e']));
       else if (s.kind === 'village') {
@@ -663,7 +679,11 @@ const World = (() => {
           if (typeof Huts !== 'undefined') Huts.register(i, x, z, g.rotation.y); // 들어갈 수 있는 문
           add(g, new T.BoxGeometry(6, 3.4, 4), lambert(0xe9d9b6), 0, 0.9, 0);
           add(g, new T.SphereGeometry(1, 12, 6, 0, 6.3, 0, 1.6), lambert(i % 3 ? 0xd0a24f : 0xbd8e42), 0, 2.4, 0, m => m.scale.set(4.3, 2.2, 3.2));
-          for (const k of [1, -1]) for (const w of [-1.6, 1.6]) add(g, new T.BoxGeometry(1.1, 1.2, 0.1), glow, w, 1.3, 2.02 * k);
+          for (const k of [1, -1]) for (const w of [-1.6, 1.6]) {
+            add(g, new T.BoxGeometry(1.1, 1.2, 0.1), glow, w, 1.3, 2.02 * k);
+            const c = Math.cos(g.rotation.y), n = Math.sin(g.rotation.y); // 창빛이 떨어질 자리 (dressing.js)
+            panes.push({ i: s.i, x: x + w * c + 2.08 * k * n, z: z - w * n + 2.08 * k * c, nx: n * k, nz: c * k, width: 1.1 });
+          }
           add(g, new T.BoxGeometry(1.1, 2, 0.1), lambert(0x7a5638), 0, 0.9, 2.03);
         });
         const a = 2.6, dx = Math.cos(a), dz = Math.sin(a);
@@ -771,7 +791,7 @@ const World = (() => {
     };
     inst(new T.CylinderGeometry(0.22, 0.34, 3.4, 5), trunks); inst(new T.ConeGeometry(1, 1.25, 7), pines).userData.leaf = true;
     inst(new T.IcosahedronGeometry(1, 0), balls).userData.leaf = true; inst(rockGeo, rocks).userData.rock = true;
-    return { group: G, update: (t, night, at, sight) => {
+    return { group: G, lands: lands.map(l => l.parts[0]), panes, update: (t, night, at, sight) => {
       glow.emissiveIntensity = night * 1.6; anim.forEach(f => f(t, night, at, sight));
       for (const l of lands) {
         const far = Math.hypot(l.s.x - at.x, l.s.z - at.z) - l.s.r * 1.6, near = far < sight;

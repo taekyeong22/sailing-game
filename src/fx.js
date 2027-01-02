@@ -1,8 +1,8 @@
-// 화면 효과 11가지: 낮은 해의 그림자, 구석 그늘, 땅 얼룩, 바다 비침, 젖은 반짝임, 각진 요철,
+// 화면 효과 14가지: 풀과 꽃, 쌓인 눈, 창문 빛(dressing.js), 낮은 해의 그림자, 구석 그늘, 땅 얼룩, 바다 비침, 젖은 반짝임, 각진 요철,
 // 등불 번짐, 얕은 물 빛무늬, 잎 역광, 뱃사공 윤곽광, 먼 안개.
 // 콘솔에서 game.fx.set(false, 'ao') 처럼 하나씩 끄고 켤 수 있다.
 const FX = (() => {
-  const NAMES = ['shadow', 'ao', 'noise', 'reflect', 'rough', 'normal', 'bloom', 'caustic', 'sss', 'rim', 'fog'];
+  const NAMES = ['shadow', 'ao', 'noise', 'reflect', 'rough', 'normal', 'bloom', 'caustic', 'sss', 'rim', 'fog', 'grass', 'snow', 'pane'];
   // 느린 기기에서는 무거운 것부터 차례로 끈다
   const HEAVY = ['reflect', 'ao', 'shadow'];
   const ladder = () => {
@@ -24,6 +24,10 @@ const FX = (() => {
 
   // 바다 셰이더가 함께 쓰는 값 (world.js 가 seaU 에 넣는다)
   const SEA = { uRefOn: { value: 0 }, uCaus: { value: 0 }, uRef: { value: null }, uRefMat: { value: null } };
+  // 섬의 물 색. newlands.js, farlands.js, scenery.js 에서 물에 쓴다
+  const WATER = [0x8fd8d8, 0x4fb8d4, 0x7fb8e0, 0x5ab0b8];
+  // 눈이 쌓인 정도 (dressing.js 가 넣는다)
+  const SNOW = { uSnow: { value: 0 } };
 
   const NOISE = `float fxh(vec3 p){ p=fract(p*.3183+vec3(.1,.2,.3)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
     float fxn(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
@@ -31,17 +35,19 @@ const FX = (() => {
                  mix(mix(fxh(i+vec3(0,0,1)),fxh(i+vec3(1,0,1)),f.x),mix(fxh(i+vec3(0,1,1)),fxh(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 
   // kind: ground(땅), rock(바위), leaf(잎·풀), hero(뱃사공)
-  const patch = (mat, kind, U) => {
+  // snow: 눈이 쌓이는 것. 'land' 는 섬, 'ship' 은 배 (배는 움직여도 무늬가 따라가게 제 좌표를 쓴다)
+  const patch = (mat, kind, U, snow) => {
     const floor = kind === 'floor', ground = kind === 'ground' || floor, rock = kind === 'rock';
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, U);
-      s.vertexShader = 'varying vec3 vFxW;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      Object.assign(s.uniforms, U, SNOW);
+      s.vertexShader = 'varying vec3 vFxW,vFxL;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        vFxL=transformed;
         { vec4 w=vec4(transformed,1.);
           #ifdef USE_INSTANCING
           w=instanceMatrix*w;
           #endif
           vFxW=(modelMatrix*w).xyz; }`);
-      let f = `varying vec3 vFxW; uniform float uNoise,uRough2,uNormal,uSSS,uRim,uDay; uniform vec3 uSunV,uSunC;\n${NOISE}\n` + s.fragmentShader;
+      let f = `varying vec3 vFxW,vFxL; uniform float uSnow,uNoise,uRough2,uNormal,uSSS,uRim,uDay; uniform vec3 uSunV,uSunC;\n${NOISE}\n` + s.fragmentShader;
       if (ground) f = f.replace('#include <color_fragment>', `#include <color_fragment>
         float fxD=length(vViewPosition);
         float fxWet=${floor ? '0.' : '1.-smoothstep(.35,1.25,vFxW.y+(fxn(vFxW*.7)-.5)*.8)'}; // 실내 바닥은 젖지 않는다
@@ -75,10 +81,18 @@ const FX = (() => {
           float fr=pow(1.-clamp(dot(normal,V),0.,1.),2.6);
           float side=.35+.65*smoothstep(-.4,.8,dot(normal,uSunV));
           outgoingLight+=vec3(1.,.62,.28)*fr*side*1.5; }`;
+      // 위를 보는 면일수록 눈이 덮고, 경계는 흐트러뜨리고, 작게 반짝인다
+      const white = snow ? `if(uSnow>0.){
+          vec3 nn=normalize(cross(dFdx(vFxW),dFdy(vFxW))), q=${snow === 'ship' ? 'vFxL*3.' : 'vFxW'};
+          float top=abs(nn.y)+(fxn(q*1.7)-.5)*.5+(fxn(q*6.)-.5)*.2, late=fxn(q*.45)*.7;
+          float k=smoothstep(.52,.72,top)*step(.12,vFxW.y)*smoothstep(late,late+.3,uSnow);
+          float lum=clamp(dot(outgoingLight,vec3(.3,.5,.2))/max(dot(diffuseColor.rgb,vec3(.3,.5,.2)),.08),.25,1.15);
+          outgoingLight=mix(outgoingLight,vec3(.86,.9,.97)*lum+step(.985,fxh(floor(q*14.)))*.5*lum,k); }` : '';
       s.fragmentShader = f.replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition); ${add} }
+        ${white}
         #include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'fx-' + kind;
+    mat.customProgramCacheKey = () => 'fx-' + kind + (snow || '');
     mat.needsUpdate = true;
   };
 
@@ -165,8 +179,11 @@ const FX = (() => {
       clip.multiplyScalar(2 / clip.dot(q));
       m[2] = clip.x; m[6] = clip.y; m[10] = clip.z + 1; m[14] = clip.w;
       keep.copy(sky.position); sky.position.y = -keep.y; sea.visible = false;
+      const skip = scene.children.filter(o => o.userData.noReflect && o.visible);
+      skip.forEach(o => { o.visible = false; });
       gl.setRenderTarget(ref); gl.render(scene, mirror);
       sea.visible = true; sky.position.copy(keep);
+      skip.forEach(o => { o.visible = true; });
     };
 
     // 한 번 훑으면서 재질 손보기, 그림자 켜기, 빛나는 것 모으기를 같이 한다
@@ -189,7 +206,9 @@ const FX = (() => {
           } else {
           const kind = hero ? 'hero' : indoor ? null : o.userData.ground ? 'ground' : o.userData.rock ? 'rock'
             : o.userData.leaf || (onLand && c.g > c.r * 1.15 && c.g > c.b * 1.1) ? 'leaf' : null;
-          if (kind) patch(m, kind, U);
+          // 온천·연못 같은 물과 김처럼 비치는 것에는 눈이 쌓이지 않는다
+          const snow = !hero && !indoor && !m.transparent && !WATER.includes(c.getHex()) && (onLand ? 'land' : onShip ? 'ship' : null);
+          if (kind || snow) patch(m, kind, U, snow);
           }
         }
         if (m.emissiveIntensity > 0.5 && m.emissive.r > 0.5 && m.emissive.b < 0.5) lit.add(m);
@@ -220,7 +239,7 @@ const FX = (() => {
     // 효과를 모두 걷어 낸다. 집 안과 항해일지 그림은 이 상태로 그린다
     const plain = () => {
       for (const k of ['uNoise', 'uRough2', 'uNormal', 'uSSS', 'uRim']) U[k].value = 0;
-      SEA.uRefOn.value = SEA.uCaus.value = 0;
+      SEA.uRefOn.value = SEA.uCaus.value = SNOW.uSnow.value = 0;
       wide = false; walk(scene, false, false, false); shadows();
       gl.setRenderTarget(null);
     };
@@ -327,6 +346,6 @@ const FX = (() => {
     };
     return { render, renderRoom, reset: steps.reset, plain, set: steps.set, on: steps.on, has: steps.has, lower: () => able && steps.lower(), raise: () => able && steps.raise(), get able() { return able; }, get left() { return able && steps.left; }, get tier() { return steps.tier; } };
   };
-  return { NAMES, HEAVY, ladder, create, SEA };
+  return { NAMES, HEAVY, ladder, create, SEA, SNOW };
 })();
 if (typeof module !== 'undefined') module.exports = FX;

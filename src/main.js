@@ -61,6 +61,7 @@
 
   const foamy = Wake.create(scene, World.seaU.uFog);
   const mist = Mist.create(scene, World.ISLANDS);
+  const dress = Dressing.create(scene, isl.lands, isl.panes, i => [...doorsOf(i), Secrets.door(i)]); // 풀·꽃, 쌓이는 눈, 창빛
 
   // 모두 찾으면 떠오르는 풍등
   let lanterns = null;
@@ -1845,6 +1846,7 @@
     scene.fog.near = lerp(520, 20, sight.fog); scene.fog.far = lerp(1150, 170, sight.fog); World.seaU.uFog.value.set(scene.fog.near, scene.fog.far);
     mist(clock, cam.position, scene.fog, sight.fog, fx.has('fog')); // 먼 섬을 감싸는 안개
     fall(aim.fall, shore ? camp.position : boat, dt, clock);
+    dress(shore ? camp.position : boat, dt, { snowing: aim.fall === 'snow', night: L.night, has: fx.has, able: fx.able });
     sea.position.set(boat.x, 0, boat.z); sky.position.copy(cam.position);
     isl.update(clock, L.night, boat, scene.fog.far); gulls.group.visible = L.night < 0.6; gulls.update(clock, boat); pod.update(clock, dt, playing ? boat : { ...boat, speed: 0 }); ship.update(clock, dt, shore ? { ...boat, sail: 0 } : boat, wind, L.night);
     seaStep(dt, amp, L.night); // 갈매기가 돛에 붙어 있게 배를 움직인 뒤에
