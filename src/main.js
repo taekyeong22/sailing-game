@@ -148,7 +148,7 @@
     if (fingers.size > 1) { drag = tap = trimming = null; pinch = spread(); mid = middle(); return; }
     tap = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
     // 돛을 잡으면: 위아래로 끌어 올리고 내리고, 좌우로 끌면 잡은 곳이 손가락을 따라온다
-    const grip = onSail(e);
+    const grip = !inside && onSail(e);
     if (grip) { trimming = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), grip, axis: null, moved: false }; drag = tap = null; return; }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
@@ -206,7 +206,13 @@
   });
   cv.addEventListener('pointermove', e => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (inside) return; // 집 안에서는 화면을 돌리거나 확대하지 않는다
+    // 집 안에서는 화면을 돌리거나 확대하지 않는다. 비밀 공간만 끌어서 둘러본다 (살짝 떨린 것은 누르기로 둔다)
+    if (inside) {
+      if (inside.secret && drag && e.pointerId === drag.id && (!tap || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) >= 10)) {
+        tap = null; turnRoom(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY;
+      }
+      return;
+    }
     if (angler && fingers.size > 1) { pinch = 0; return; }
     if (fingers.size > 1) { const d = spread(), m = middle(); if (pinch > 0 && d > 0) closer(pinch / d, mid, m); pinch = d; mid = m; return; }
     if (trimming && trimming.id === e.pointerId) {
@@ -647,12 +653,42 @@
     const v = Newlands.VIEWS[inside.i - Newlands.BASE], mid = r => (r[0] + r[1]) / 2;
     return { ...v, look: [mid(v.x), mid(v.y), mid(v.z)], dir: inside.i - Newlands.BASE === 4 ? [3, 24, 17] : VIEW.secret.dir };
   };
+  // 비밀 공간은 끌어서 둘러본다. turn: 좌우로 돌린 각, tilt: 처음 높이에서 올리고 내린 각
+  const TURN = 0.9, LOW = 0.24, HIGH = 1.05, UPRIGHT = new T.Vector3(0, 1, 0);
+  // 돌리거나 낮추면 앞을 가리는 바깥 벽을 성기게 그려 뒤가 비치게 한다
+  const CUT = { uCut: { value: 0 }, uCutDir: { value: new T.Vector2() }, uCutMid: { value: new T.Vector2() }, uCutAt: { value: new T.Vector2() }, uCutR: { value: 0 } };
+  const seeThrough = mat => {
+    mat.onBeforeCompile = s => {
+      Object.assign(s.uniforms, CUT);
+      s.vertexShader = 'varying vec3 vCutW;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        { vec4 w=vec4(transformed,1.);
+          #ifdef USE_INSTANCING
+          w=instanceMatrix*w;
+          #endif
+          vCutW=(modelMatrix*w).xyz; }`);
+      s.fragmentShader = 'varying vec3 vCutW; uniform float uCut,uCutR; uniform vec2 uCutDir,uCutMid,uCutAt;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if(uCut>0. && vCutW.y>.35 && length(vCutW.xz-uCutMid)>uCutR && dot(vCutW.xz-uCutAt,uCutDir)>.6 && fract(dot(floor(gl_FragCoord.xy),vec2(.25,.5)))<.75*uCut) discard;`);
+    };
+    mat.customProgramCacheKey = () => 'cut';
+  };
+  const turnRoom = (dx, dy) => {
+    inside.turn = clamp(inside.turn - dx * 0.006, -TURN, TURN); inside.tilt += dy * 0.004;
+    frameRoom(); placeExit();
+  };
   const frameRoom = () => {
     const w = viewOf();
     const look = new T.Vector3(...w.look), dir = new T.Vector3(...w.dir).normalize(), v = new T.Vector3();
+    if (inside.secret) {
+      const base = Math.asin(dir.y), up = clamp(base + inside.tilt, Math.min(LOW, base), Math.max(HIGH, base)), flat = Math.hypot(dir.x, dir.z);
+      inside.tilt = up - base;
+      dir.set(dir.x / flat * Math.cos(up), Math.sin(up), dir.z / flat * Math.cos(up)).applyAxisAngle(UPRIGHT, inside.turn);
+      CUT.uCut.value = clamp(Math.max(Math.abs(inside.turn) / 0.4, -inside.tilt / 0.2), 0, 1);
+      CUT.uCutDir.value.set(dir.x, dir.z).normalize(); CUT.uCutMid.value.set(w.look[0], w.look[2]);
+      CUT.uCutR.value = 0.35 * Math.min(w.x[1] - w.x[0], w.z[1] - w.z[0]);
+    }
     roomCam.aspect = innerWidth / innerHeight; roomCam.updateProjectionMatrix();
     const wide = innerHeight <= 500 && innerWidth > innerHeight, tallest = wide ? 0.92 : 0.72;
-    for (let d = 14; d < 90; d += 1) {
+    for (let d = 14; d < 90; d += 0.25) {
       roomCam.position.copy(dir).multiplyScalar(d).add(look); roomCam.lookAt(look); roomCam.updateMatrixWorld(true);
       if (w.x.every(x => w.y.every(y => w.z.every(z => { v.set(x, y, z).project(roomCam); return Math.abs(v.x) < 0.97 && Math.abs(v.y) < tallest; })))) break;
     }
@@ -705,7 +741,9 @@
     piece(new T.ConeGeometry(0.22, 0.4, 4), gold, -0.95, 2.7, 0.4).rotation.x = Math.PI;
     frame.position.set(exit.x, exit.y || 0, exit.z); made.push(frame); g.add(frame);
     room.add(g);
-    inside = { i, k: door.k || 0, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, door, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0 };
+    // 비밀 공간의 벽과 장식만 비치게 손본다. 사람과 동물은 그대로 둔다
+    CUT.uCut.value = 0; if (secret) made[0].traverse(o => { if (o.isMesh) seeThrough(o.material); });
+    inside = { turn: 0, tilt: 0, i, k: door.k || 0, secret, hut, g, made, host, loot, me, pal, walk, at: walk ? Math.min(6, walk.points.length - 1) : 0, door, to: 0, way: [], then: null, used: null, fx: {}, parts, base: {}, phase: 0, speak: 0 };
     for (const k in parts) inside.base[k] = parts[k].rotation.clone();
     inside.to = inside.at;
     $('roomT').textContent = `${camp.island.name} · ${secret ? Secrets.ITEMS[i][1] : hut ? hut.name : '주민의 집'}`; $('roomT').hidden = false;
@@ -719,7 +757,7 @@
     letGo(); hush(); closePet(); room.remove(inside.g);
     // 뱃사공은 바깥의 것을 빌려 쓴 복사본이라 모양을 지우지 않는다
     for (const o of inside.made) o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (o !== inside.host) m.material.dispose(); } });
-    glints.begin(); glints.end(); inside = null; $('roomT').hidden = true; $('exitTag').hidden = true; document.body.classList.remove('indoor');
+    glints.begin(); glints.end(); inside = null; CUT.uCut.value = 0; $('roomT').hidden = true; $('exitTag').hidden = true; document.body.classList.remove('indoor');
   };
   // `나가기` 표시는 문틀 바로 위에 둔다. 다가갔을 때만 보이고, 화면 밖으로는 나가지 않는다
   const placeExit = () => {
@@ -878,6 +916,7 @@
   // 가구의 움직임
   const roomFx = dt => {
     inside.t = (inside.t || 0) + dt;
+    CUT.uCutAt.value.set(inside.me.position.x, inside.me.position.z);
     const t = inside.t, u = inside.used, fx = u && u.spot.fx, part = inside.parts;
     if (part.wheel) part.wheel.rotation.z -= dt * (fx === 'wheel' ? 2.2 : 0.5);
     if (part.fire) part.fire.scale.set(1, (fx === 'fire' ? 1.35 : 1) + Math.sin(t * 11) * 0.09, 1);
@@ -913,7 +952,7 @@
       }
     } else if (f || r) { // 방향키: 막힌 쪽으로는 가지 않는다
       getUp(); inside.way = []; inside.then = null;
-      const k = step / Math.hypot(r, f), x = p.x + r * k, z = p.z - f * k;
+      const k = step / Math.hypot(r, f), c = Math.cos(inside.turn), s = Math.sin(inside.turn), x = p.x + (r * c - f * s) * k, z = p.z - (r * s + f * c) * k; // 돌려 본 화면의 위·오른쪽으로 간다
       if (inside.climb) { /* 다 내려온 뒤에 움직인다 */ } else if (roomStand(x, z)) go(x, z); else if (r && roomStand(x, p.z)) go(x, p.z); else if (f && roomStand(p.x, z)) go(p.x, z);
     }
     while (inside.way.length && step > 1e-4) {
